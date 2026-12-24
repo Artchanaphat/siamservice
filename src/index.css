@@ -1,0 +1,503 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Thai", "Sarabun", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-200: #bae6fd;
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #00adef;
+  --color-brand-600: #0284c7;
+  --color-brand-700: #0369a1;
+  --color-brand-900: #14248f;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    margin: 0;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ============================================================================
+   A4 Split Receipt Print Layout (ต้นฉบับลูกค้า / สำเนาสำหรับร้าน + เส้นปะให้ฉีก)
+   Exact parity with v1-legacy A4 half-page split receipt
+   ============================================================================ */
+.rcx-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: #e2e8f0;
+  position: relative;
+}
+
+.rcx-a4 {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  transform-origin: top left;
+  display: flex;
+  flex-direction: column;
+  color: #111827;
+  font-family: "Sarabun", "Noto Sans Thai", Tahoma, sans-serif;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.16);
+}
+
+.rcx-copy {
+  height: 148.5mm;
+  box-sizing: border-box;
+  padding: 7mm 11mm 5mm;
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  font-size: 9.5pt;
+  line-height: 1.38;
+  overflow: hidden;
+}
+
+.rcx-copy.full {
+  height: 297mm;
+  padding: 15mm 15mm 12mm;
+  font-size: 11pt;
+  gap: 5mm;
+}
+
+.rcx-cut {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 148.5mm;
+  border-top: 0.35mm dashed #64748b;
+  height: 0;
+  text-align: center;
+}
+
+.rcx-cut span {
+  position: relative;
+  top: -2.4mm;
+  background: #ffffff;
+  padding: 0 3mm;
+  font-size: 7.5pt;
+  color: #64748b;
+}
+
+.rcx-h {
+  display: flex;
+  gap: 4mm;
+  align-items: flex-start;
+  padding-bottom: 1.5mm;
+  border-bottom: 0.6mm solid #14248f;
+}
+
+.rcx-logo {
+  width: 17mm;
+  height: 17mm;
+  border-radius: 9999px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 11pt;
+  letter-spacing: -0.02em;
+}
+
+.rcx-copy.full .rcx-logo {
+  width: 24mm;
+  height: 24mm;
+  font-size: 14pt;
+}
+
+.rcx-shop {
+  flex: 1;
+  min-width: 0;
+  font-size: 8.5pt;
+  color: #374151;
+  line-height: 1.45;
+}
+
+.rcx-shop b {
+  display: block;
+  font-size: 13.5pt;
+  color: #14248f;
+  line-height: 1.3;
+}
+
+.rcx-copy.full .rcx-shop b {
+  font-size: 17pt;
+}
+
+.rcx-doc {
+  text-align: right;
+  flex: none;
+}
+
+.rcx-t {
+  font-size: 15pt;
+  font-weight: 700;
+  color: #14248f;
+  line-height: 1.2;
+}
+
+.rcx-copy.full .rcx-t {
+  font-size: 19pt;
+}
+
+.rcx-lbl {
+  display: inline-block;
+  margin: 1mm 0 1.2mm;
+  padding: 0.3mm 3mm;
+  border-radius: 99px;
+  background: #14248f;
+  color: #ffffff;
+  font-size: 8pt;
+  font-weight: 600;
+}
+
+.rcx-lbl.shop {
+  background: #ffffff;
+  color: #14248f;
+  box-shadow: inset 0 0 0 0.3mm #14248f;
+}
+
+.rcx-doc table {
+  margin-left: auto;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+}
+
+.rcx-doc th,
+.rcx-doc td {
+  background: none;
+  border: 0;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.rcx-doc th {
+  font-weight: 400;
+  color: #6b7280;
+  text-align: right;
+  padding: 0 2mm 0 0;
+}
+
+.rcx-doc td {
+  font-weight: 600;
+  text-align: right;
+  padding: 0;
+  color: #111827;
+}
+
+.rcx-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3mm;
+}
+
+.rcx-info > div {
+  border: 0.3mm solid #cfd6e4;
+  border-radius: 2mm;
+  padding: 1.4mm 3mm;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rcx-info span {
+  font-size: 7.5pt;
+  color: #6b7280;
+}
+
+.rcx-info b {
+  font-size: 10pt;
+}
+
+.rcx-info em {
+  font-style: normal;
+  font-size: 8.5pt;
+  color: #374151;
+}
+
+.rcx-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rcx-tbl th {
+  background: #eef1fa;
+  color: #14248f;
+  font-size: 8.5pt;
+  font-weight: 600;
+  text-align: left;
+  padding: 1.1mm 2.5mm;
+}
+
+.rcx-tbl td {
+  padding: 0.6mm 2.5mm;
+  border-bottom: 0.2mm solid #e3e7ef;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+
+.rcx-note td {
+  color: #334155;
+  border-bottom: 0.2mm solid #e3e7ef;
+}
+
+.rcx-note span {
+  font-weight: 600;
+  color: #14248f;
+}
+
+.rcx-tbl .c {
+  text-align: center;
+  width: 12mm;
+}
+
+.rcx-tbl .r {
+  text-align: right;
+  width: 38mm;
+}
+
+.rcx-tbl tfoot td {
+  border-top: 0.45mm solid #14248f;
+  border-bottom: 0;
+  padding-top: 1.4mm;
+  vertical-align: middle;
+}
+
+.rcx-words {
+  font-size: 8.5pt;
+  color: #374151;
+}
+
+.rcx-tbl tfoot .r {
+  white-space: nowrap;
+  width: auto;
+}
+
+.rcx-tbl tfoot .r span {
+  font-size: 8.5pt;
+  color: #374151;
+  margin-right: 3mm;
+}
+
+.rcx-tbl tfoot .r b {
+  font-size: 12.5pt;
+  color: #14248f;
+}
+
+.rcx-bot {
+  margin-top: auto;
+  display: flex;
+  gap: 4mm;
+  align-items: flex-end;
+}
+
+.rcx-copy.full .rcx-bot {
+  margin-top: 4mm;
+}
+
+.rcx-pay {
+  flex: 1;
+  min-width: 0;
+  max-width: 62mm;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5mm;
+  font-size: 9pt;
+}
+
+.rcx-pay > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 3mm;
+  border-bottom: 0.2mm dotted #cfd6e4;
+}
+
+.rcx-pay b {
+  font-variant-numeric: tabular-nums;
+}
+
+.rcx-pay .due {
+  color: #b91c1c;
+  font-weight: 700;
+  border: 0;
+}
+
+.rcx-pay .ok {
+  color: #15803d;
+  border: 0;
+}
+
+.rcx-qr {
+  width: 22mm;
+  text-align: center;
+  font-size: 6.8pt;
+  line-height: 1.25;
+  color: #374151;
+}
+
+.rcx-qr .q {
+  width: 19mm;
+  height: 19mm;
+  margin: 0 auto 0.6mm;
+}
+
+.rcx-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rcx-copy.full .rcx-qr {
+  width: 32mm;
+  font-size: 8pt;
+}
+
+.rcx-copy.full .rcx-qr .q {
+  width: 28mm;
+  height: 28mm;
+}
+
+.rcx-sign {
+  display: flex;
+  gap: 4mm;
+  margin-left: auto;
+}
+
+.rcx-sign > div {
+  width: 33mm;
+  text-align: center;
+  font-size: 8pt;
+  color: #374151;
+}
+
+.rcx-sign i {
+  display: block;
+  border-bottom: 0.3mm dotted #334155;
+  height: 9mm;
+  margin-bottom: 1mm;
+}
+
+.rcx-foot {
+  text-align: center;
+  font-size: 8pt;
+  color: #6b7280;
+}
+
+.rcx-copy.dense {
+  gap: 1.2mm;
+  padding-top: 5mm;
+  padding-bottom: 4mm;
+  font-size: 8.2pt;
+}
+
+.rcx-copy.dense .rcx-tbl td {
+  padding: 0.2mm 2.5mm;
+}
+
+.rcx-copy.dense .rcx-tbl th {
+  padding: 0.5mm 2.5mm;
+}
+
+.rcx-copy.dense .rcx-logo {
+  width: 12mm;
+  height: 12mm;
+  font-size: 8.5pt;
+}
+
+.rcx-copy.dense .rcx-info > div {
+  padding: 0.6mm 3mm;
+}
+
+.rcx-copy.dense .rcx-qr .q {
+  width: 14mm;
+  height: 14mm;
+}
+
+.rcx-copy.dense .rcx-qr {
+  width: 17mm;
+}
+
+.rcx-copy.dense .rcx-sign i {
+  height: 6mm;
+}
+
+.rcx-copy.dense .rcx-h {
+  padding-bottom: 1mm;
+}
+
+/* 80mm Thermal Slip Receipt */
+.rcx-slip {
+  width: 72mm;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #111827;
+  font-family: "Sarabun", "Noto Sans Thai", Tahoma, sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.4;
+  padding: 4mm 3mm;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body.printing-receipt > #root {
+    display: none !important;
+  }
+
+  .rcx-print-root {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .rcx-a4 {
+    transform: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+
+  .rcx-slip {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 2mm 0 !important;
+  }
+}

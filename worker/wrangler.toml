@@ -1,6 +1,6 @@
 # siam-api: หลังบ้านที่อยู่ข้างฐานข้อมูล (D1 อยู่โตเกียว NRT) — deploy อัตโนมัติจาก GitHub (Root directory = worker)
 name = "siam-api"
-main = "index.js"
+main = "src/index.ts"
 compatibility_date = "2025-01-01"
 workers_dev = false
 

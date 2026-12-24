@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+worker/node_modules/
+
+# Build & Wrangler outputs
+dist/
+.wrangler/
+
+# OS & local files
+.DS_Store
+*.local
+.env
+.env.*
+!.env.example
