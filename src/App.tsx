@@ -5,6 +5,7 @@ import { Modal } from './components/Modal.tsx';
 import { DEFAULT_RECEIPT_OPTIONS } from './components/ReceiptPrint.tsx';
 import {
   api,
+  clearQueryCache,
   friendlyErr,
   hasStoredToken,
   setCurrentUserRole,
@@ -141,6 +142,7 @@ function writeBootCache(data: BootCacheData): void {
 }
 
 function clearBootAndDashCaches(): void {
+  clearQueryCache();
   try {
     window.localStorage.removeItem(BOOT_CACHE_KEY);
   } catch {
@@ -373,6 +375,7 @@ export function App() {
       } else if (res.data.seq > lastSeqRef.current) {
         lastSeqRef.current = res.data.seq;
         if (res.data.rows.length > 0) {
+          clearQueryCache();
           setRefreshKey((k) => k + 1);
         }
       }
@@ -394,6 +397,31 @@ export function App() {
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [user]);
+
+  // Silent background prefetch of lazy route chunks + core queries for 0ms menu switching
+  useEffect(() => {
+    if (!user || !currentBranch?.id) return;
+    const branchId = currentBranch.id;
+    const timer = window.setTimeout(() => {
+      void import('./pages/NewBillPage.tsx');
+      void import('./pages/BillsPage.tsx');
+      void import('./pages/CustomersPage.tsx');
+      void import('./pages/OperationsPage.tsx');
+      void import('./pages/FinancePage.tsx');
+      void import('./pages/SettingsPage.tsx');
+
+      // Warm core Bills & Customers queries in the API cache
+      void api
+        .from<Bill>('bills')
+        .select('*,payments(*),dlt_jobs(*),bill_requests(*),bill_edits(*)')
+        .order('bill_at', { ascending: false })
+        .limit(400)
+        .eq('branch_id', branchId);
+      void api.from<Vehicle>('vehicles').select('*').order('id', { ascending: false }).limit(500);
+      void api.from<Customer>('customers').select('*').order('id', { ascending: false }).limit(500);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [user, currentBranch?.id]);
 
   // Sidebar today summary & alerts
   useEffect(() => {

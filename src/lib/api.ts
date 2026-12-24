@@ -11,6 +11,46 @@ import { generateIdempotencyKey } from './format.ts';
 
 const AUTH_STORAGE_KEY = 'siam-auth-cf';
 const API_BASE = '/api/';
+const QUERY_CACHE_TTL_MS = 60_000;
+const READONLY_RPCS = new Set([
+  'owner_overview',
+  'backup_list',
+  'line_secret_status',
+  'line_schedule',
+]);
+
+interface CacheEntry {
+  data: unknown;
+  ts: number;
+}
+
+const queryCache = new Map<string, CacheEntry>();
+const inflightQueries = new Map<string, Promise<ApiResponse<unknown>>>();
+
+export function clearQueryCache(): void {
+  queryCache.clear();
+  inflightQueries.clear();
+}
+
+function runCachedPost<T>(cacheKey: string, path: string, body: unknown): Promise<ApiResponse<T>> {
+  const hit = queryCache.get(cacheKey);
+  if (hit && Date.now() - hit.ts < QUERY_CACHE_TTL_MS) {
+    return Promise.resolve({ data: hit.data as T, error: null });
+  }
+  const existing = inflightQueries.get(cacheKey);
+  if (existing) {
+    return existing as Promise<ApiResponse<T>>;
+  }
+  const promise = postJson<unknown>(path, body).then((res) => {
+    inflightQueries.delete(cacheKey);
+    if (!res.error) {
+      queryCache.set(cacheKey, { data: res.data, ts: Date.now() });
+    }
+    return res;
+  });
+  inflightQueries.set(cacheKey, promise);
+  return promise as Promise<ApiResponse<T>>;
+}
 
 type UnauthorizedCallback = (thaiMessage: string) => void;
 
@@ -136,6 +176,7 @@ export function hasStoredToken(): boolean {
 
 function handleUnauthorized(): void {
   clearStoredToken();
+  clearQueryCache();
   if (sessionExpiredNotified) return;
   sessionExpiredNotified = true;
   unauthorizedHandler?.('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
@@ -338,7 +379,15 @@ export class QueryBuilder<T = Record<string, unknown>> implements PromiseLike<Ap
   }
 
   async run(): Promise<ApiResponse<T>> {
-    const res = await postJson<unknown>('q', this.payload);
+    const isSelect = this.payload.op === 'select';
+    let res: ApiResponse<unknown>;
+    if (isSelect) {
+      const key = `q:${JSON.stringify(this.payload)}`;
+      res = await runCachedPost<unknown>(key, 'q', this.payload);
+    } else {
+      res = await postJson<unknown>('q', this.payload);
+      if (!res.error) clearQueryCache();
+    }
     if (res.error || this.mode === 'many') {
       return res as ApiResponse<T>;
     }
@@ -365,8 +414,17 @@ export const api = {
     return new QueryBuilder<T[]>(table);
   },
 
-  rpc<TRes = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<ApiResponse<TRes>> {
-    return postJson<TRes>(`rpc/${fn}`, args);
+  async rpc<TRes = unknown>(
+    fn: string,
+    args: Record<string, unknown> = {},
+  ): Promise<ApiResponse<TRes>> {
+    if (READONLY_RPCS.has(fn)) {
+      const key = `rpc:${fn}:${JSON.stringify(args)}`;
+      return runCachedPost<TRes>(key, `rpc/${fn}`, args);
+    }
+    const res = await postJson<TRes>(`rpc/${fn}`, args);
+    if (!res.error) clearQueryCache();
+    return res;
   },
 
   auth: {
@@ -396,6 +454,7 @@ export const api = {
         ? await postJson<{ ok: boolean }>('auth/logout')
         : { data: { ok: true }, error: null };
       clearStoredToken();
+      clearQueryCache();
       return res;
     },
 
