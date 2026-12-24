@@ -35,9 +35,11 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
-import { lastFloats, needsCount } from '../lib/daily.ts';
+import { keepTyped, lastFloats, needsCount } from '../lib/daily.ts';
 import { monthMoney } from '../lib/owner-money.ts';
+import type { CloseRow, LiveRow } from '../lib/owner-check.ts';
 import { Modal } from '../components/Modal.tsx';
+import { OwnerDayCheck, type PendingTransfer } from '../components/OwnerDayCheck.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
 export type FinanceTab = 'close' | 'expense' | 'remit' | 'owner';
@@ -65,6 +67,8 @@ interface StaffDrawerDraft {
   countedCash: string;
   note: string;
   closedRow: CashClose | null;
+  /** สาขาและวันที่ของยอดที่พิมพ์ค้างไว้และยังไม่บันทึก */
+  typedFor?: string;
 }
 
 interface OwnerBranchOverview {
@@ -95,6 +99,8 @@ interface OwnerBranchOverview {
     float: number;
     cash_out: number;
     sum: number;
+    rows: CloseRow[];
+    live?: LiveRow[];
     ack: { by: string; note: string; at: string } | null;
   };
   out: {
@@ -122,7 +128,7 @@ interface OwnerBranchOverview {
     recv: number;
   };
   todo: {
-    transfers: Array<{ id: number; bill_no: string; plate: string; amt: number }>;
+    transfers: PendingTransfer[];
     bill_reqs: Array<{ id: number; kind: string; amt: number }>;
     exp_reqs: Array<{ id: number; cat: string; amt: number }>;
     unclosed: string[];
@@ -479,7 +485,7 @@ export function FinancePage({
           closedRow: closed,
         };
       });
-      setDrawerDrafts(drafts);
+      setDrawerDrafts((prev) => keepTyped(prev, drafts, `${branch.id}|${closeDate}`));
     } catch (err) {
       onNotify(friendlyErr(err, 'โหลดข้อมูลปิดยอดไม่สำเร็จ'), 'error');
     } finally {
@@ -562,7 +568,7 @@ export function FinancePage({
       if (res.error) throw new Error(res.error.message);
       setOwnerData(res.data || null);
     } catch (err) {
-      onNotify(friendlyErr(err, 'โหลดภาพรวมเจ้าของไม่สำเร็จ'), 'error');
+      onNotify(friendlyErr(err, 'โหลดหน้าตรวจเงินไม่สำเร็จ'), 'error');
     } finally {
       setOwnerLoading(false);
     }
@@ -605,6 +611,9 @@ export function FinancePage({
         { onConflict: 'branch_id,close_date,staff_name' },
       );
       if (res.error) throw new Error(res.error.message);
+      setDrawerDrafts((prev) =>
+        prev.map((d) => (d.staffName === draft.staffName ? { ...d, typedFor: undefined } : d)),
+      );
       onNotify(`บันทึกปิดยอดของ ${draft.staffName} เรียบร้อย`, 'success');
       onDataChanged();
       void loadCloseData();
@@ -940,7 +949,7 @@ export function FinancePage({
     { key: 'close', label: 'ปิดยอดประจำวัน', icon: Wallet },
     { key: 'expense', label: 'รายจ่าย & คำขอเบิก', icon: Banknote },
     { key: 'remit', label: 'ส่งเงิน & เบิกเงินสด', icon: Landmark },
-    { key: 'owner', label: 'ภาพรวมเจ้าของ', icon: Crown, ownerOnly: true },
+    { key: 'owner', label: 'ตรวจเงิน (เจ้าของ)', icon: Crown, ownerOnly: true },
   ];
 
   const visibleTabs = TABS.filter((t) => !t.ownerOnly || isOwner);
@@ -980,7 +989,7 @@ export function FinancePage({
         <div>
           <h1 className="saas-page-title">การเงินและบัญชีร้าน</h1>
           <p className="saas-page-subtitle">
-            ปิดยอดเงินสดแยกรายพนักงาน รายจ่าย เงินนำส่ง และภาพรวมทุกสาขา
+            ปิดยอดเงินสดแยกรายพนักงาน รายจ่าย เงินนำส่ง และตรวจเงินทุกสาขา
           </p>
         </div>
 
@@ -1091,7 +1100,9 @@ export function FinancePage({
 
               const updateDraft = (patch: Partial<StaffDrawerDraft>) => {
                 setDrawerDrafts((prev) =>
-                  prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)),
+                  prev.map((row, i) => (i === idx
+                      ? { ...row, ...patch, typedFor: `${branch?.id}|${closeDate}` }
+                      : row)),
                 );
               };
 
@@ -1666,7 +1677,7 @@ export function FinancePage({
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <label className="text-xs font-semibold text-slate-500">ข้อมูล ณ วันที่</label>
+              <label className="text-xs font-semibold text-slate-500">ตรวจเงินวันที่</label>
               <ThaiDateInput
                 value={ownerDate}
                 onChange={(iso) => iso && setOwnerDate(iso)}
@@ -1681,18 +1692,40 @@ export function FinancePage({
                 รีเฟรช
               </button>
             </div>
-            {ownerData && (
-              <div className="text-xs text-slate-500">
-                เทียบช่วงเดือนก่อน: {formatDateThai(ownerData.prev_from)} –{' '}
-                {formatDateThai(ownerData.prev_to)}
-              </div>
-            )}
           </div>
 
           {ownerLoading && !ownerData ? (
-            <div className="saas-card saas-empty">กำลังประมวลผลภาพรวมทุกสาขา...</div>
+            <div className="saas-card saas-empty">กำลังโหลดข้อมูลทุกสาขา...</div>
           ) : ownerTotals && ownerData ? (
             <>
+              {/* ตรวจเงินของวัน: อยู่บนสุดเพราะเป็นงานที่เจ้าของต้องทำทุกวัน */}
+              {ownerData.branches.map((b) => (
+                <OwnerDayCheck
+                  key={`${b.id}-${ownerData.day}`}
+                  branch={b}
+                  day={ownerData.day}
+                  rows={b.close.rows}
+                  live={b.close.live}
+                  ack={b.close.ack}
+                  transfers={b.todo.transfers}
+                  unclosed={b.todo.unclosed}
+                  onPickDay={setOwnerDate}
+                  onChanged={() => {
+                    onDataChanged();
+                    void loadOwnerOverview();
+                  }}
+                  onNotify={onNotify}
+                />
+              ))}
+
+              <div className="pt-4">
+                <h2 className="text-base font-bold text-slate-900">ยอดวันนี้และเดือนนี้</h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  เทียบช่วงเดือนก่อน {formatDateThai(ownerData.prev_from)} –{' '}
+                  {formatDateThai(ownerData.prev_to)}
+                </p>
+              </div>
+
               {/* Aggregate KPIs */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="saas-stat-card">
@@ -1760,21 +1793,6 @@ export function FinancePage({
                             บิลวันนี้ {b.today.bills} บิล · รถยนต์ {b.today.car} · จยย. {b.today.moto} · ตรวจสภาพ {b.today.insp}
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span
-                            className={
-                              b.close.ack
-                                ? 'saas-badge saas-badge-emerald'
-                                : b.close.close_n > 0
-                                  ? 'saas-badge saas-badge-sky'
-                                  : 'saas-badge saas-badge-slate'
-                            }
-                          >
-                            {b.close.ack
-                              ? `รับทราบปิดยอดแล้ว (${b.close.ack.by})`
-                              : `ปิดยอดแล้ว ${b.close.close_n}/${Math.max(b.close.staff_n, b.close.close_n)} คน`}
-                          </span>
-                        </div>
                       </div>
 
                       <div className="p-5">
@@ -1809,11 +1827,6 @@ export function FinancePage({
 
                         {/* Follow-ups / Alerts */}
                         <div className="mt-3.5 flex flex-wrap gap-2">
-                          {b.todo.transfers.length > 0 && (
-                            <span className="saas-badge saas-badge-amber">
-                              โอนรอตรวจ {b.todo.transfers.length} รายการ
-                            </span>
-                          )}
                           {b.todo.exp_reqs.length > 0 && (
                             <span className="saas-badge saas-badge-amber">
                               คำขอเบิกรายจ่าย {b.todo.exp_reqs.length} รายการ

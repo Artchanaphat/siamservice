@@ -599,3 +599,26 @@ test('SMS: only the owner can read the key status or change the keys, and keys a
   const st = JSON.stringify(await RPC.sms_secret_status(env, U_OWNER, {}));
   assert.ok(st.includes('1234') && !st.includes('abcdefgh') && !st.includes('zyxwvuts'));
 });
+
+test('owner_overview: live drawer figures name staff who have not closed and show money moved after closing', async () => {
+  const env = makeEnv();
+  const day = '2026-12-20';
+  const at = '2026-12-20T05:00:00.000Z';
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,snapshot) values (901,1,'T-901',?,'[]',5000,'{}')`, at);
+  const pay = (amount, method, by, verified = 1, kind = 'pay') =>
+    ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,by_name,verified,kind) values (901,1,?,?,?,?,?,?)`, at, amount, method, by, verified, kind);
+  pay(1000, 'เงินสด', 'พนักงาน 1');
+  pay(100, 'เงินสด', 'พนักงาน 1', 1, 'refund');
+  pay(700, 'โอน', 'พนักงาน 2');
+  pay(300, 'โอน', 'พนักงาน 3', 0);
+  await runWrite(env, U_OWNER, { op: 'insert', t: 'cash_closes', vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 1', float_cash: 500, counted_cash: 1340, note: 'ทอนผิด' } });
+  ins(`insert into expenses (branch_id,exp_date,amount,paid_from,drawer_staff) values (1,?,50,'drawer','หัวหน้า 1')`, day);
+  const res = await RPC.owner_overview(env, U_OWNER, { p_day: day, p_pass: [] });
+  const c = res.branches.find((b) => b.id === 1).close;
+  const live = Object.fromEntries(c.live.map((x) => [x.staff, [x.cash, x.other, x.out]]));
+  assert.deepEqual(live, { 'พนักงาน 1': [900, 0, 0], 'พนักงาน 2': [0, 700, 0], 'หัวหน้า 1': [0, 0, 50] });
+  assert.equal(c.rows[0].diff, -60);
+  assert.ok(c.rows[0].at);
+  await assert.rejects(() => RPC.owner_overview(env, U_HEAD1, { p_day: day, p_pass: [] }));
+});

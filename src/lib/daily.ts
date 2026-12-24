@@ -52,3 +52,24 @@ export function queueOn(
 export function visiblePage<P extends string>(page: P, queueEnabled: boolean): P | 'track' {
   return page === 'queue' && !queueEnabled ? 'track' : page;
 }
+
+/** โหลดข้อมูลใหม่โดยไม่ล้างยอดที่กำลังพิมพ์อยู่ (scope = สาขาและวันที่ของฟอร์ม) */
+export function keepTyped<
+  T extends {
+    staffName: string;
+    floatCash: string;
+    countedCash: string;
+    note: string;
+    closedRow: { updated_at?: string } | null;
+    typedFor?: string;
+  },
+>(prev: T[], next: T[], scope: string): T[] {
+  const typed = new Map(prev.filter((d) => d.typedFor === scope).map((d) => [d.staffName, d]));
+  const merged = next.map((d) => {
+    const t = typed.get(d.staffName);
+    typed.delete(d.staffName);
+    if (!t || t.closedRow?.updated_at !== d.closedRow?.updated_at) return d;
+    return { ...d, floatCash: t.floatCash, countedCash: t.countedCash, note: t.note, typedFor: scope };
+  });
+  return [...merged, ...[...typed.values()].filter((d) => !d.closedRow)];
+}

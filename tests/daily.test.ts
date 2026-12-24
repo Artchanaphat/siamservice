@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lastFloats, needsCount, splitQueue, queueOn, visiblePage } from '../src/lib/daily.ts';
+import { lastFloats, needsCount, splitQueue, queueOn, visiblePage, keepTyped } from '../src/lib/daily.ts';
 
 test('เงินทอนตั้งต้นใช้ค่าจากวันปิดยอดล่าสุดของพนักงานคนนั้น', () => {
   const m = lastFloats([
@@ -52,4 +52,34 @@ test('any route to a queue that is off lands on job tracking', () => {
   assert.equal(visiblePage('queue', false), 'track');
   assert.equal(visiblePage('queue', true), 'queue');
   assert.equal(visiblePage('dlt', false), 'dlt');
+});
+
+const draft = (staffName: string, over: object = {}) => ({
+  staffName, cash: 0, floatCash: '500', countedCash: '', note: '', closedRow: null as { updated_at?: string } | null, typedFor: undefined as string | undefined, ...over,
+});
+
+test('โหลดใหม่ไม่ล้างยอดที่กำลังพิมพ์ แต่ยอดรับอัปเดตตามจริง', () => {
+  const prev = [draft('ก', { countedCash: '123', note: 'ทอนผิด', typedFor: '1|d' }), draft('ข')];
+  const out = keepTyped(prev, [draft('ก', { cash: 900 }), draft('ข', { cash: 50 })], '1|d');
+  assert.deepEqual([out[0].countedCash, out[0].note, out[0].cash, out[0].typedFor], ['123', 'ทอนผิด', 900, '1|d']);
+  assert.deepEqual([out[1].countedCash, out[1].cash], ['', 50]);
+});
+
+test('เปลี่ยนวันหรือสาขาแล้วไม่เอายอดที่พิมพ์ไว้ตามไปด้วย', () => {
+  const out = keepTyped([draft('ก', { countedCash: '123', typedFor: '1|d' })], [draft('ก')], '1|e');
+  assert.equal(out[0].countedCash, '');
+});
+
+test('มีคนอื่นบันทึกปิดยอดนี้ไปแล้ว ให้แสดงยอดที่บันทึก', () => {
+  const out = keepTyped(
+    [draft('ก', { countedCash: '123', typedFor: '1|d' })],
+    [draft('ก', { countedCash: '900', closedRow: { updated_at: 't2' } })],
+    '1|d',
+  );
+  assert.equal(out[0].countedCash, '900');
+});
+
+test('ลิ้นชักที่เพิ่มเองและพิมพ์ยอดแล้วไม่หายไป', () => {
+  const out = keepTyped([draft('ค', { countedCash: '10', typedFor: '1|d' }), draft('ง')], [draft('ก')], '1|d');
+  assert.deepEqual(out.map((d) => d.staffName), ['ก', 'ค']);
 });

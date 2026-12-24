@@ -211,7 +211,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
             return res;
           })(),
           (async () => {
-            const [cc, sn, ack] = await Promise.all([
+            const [cc, sn, ack, live] = await Promise.all([
               all(env, 'select * from cash_closes where branch_id=? and close_date=? order by staff_name', B, d),
               one(
                 env,
@@ -219,6 +219,18 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
                 B, t0, t1,
               ),
               one(env, 'select ack_by by_,ack_note note,ack_at at from close_acks where branch_id=? and close_date=?', B, d),
+              // ยอดจริงตอนนี้รายพนักงาน ใช้บอกว่าใครยังไม่ปิดยอด หรือมีเงินเข้าออกหลังปิดไปแล้ว
+              all(
+                env,
+                `select staff,round(sum(cash),2) cash,round(sum(other),2) other,round(sum(o),2) out from (
+                  select coalesce(nullif(by_name,''),'ไม่ระบุ') staff,case when instr(coalesce(method,''),'สด')>0 then a else 0 end cash,case when instr(coalesce(method,''),'สด')>0 then 0 else a end other,0 o
+                    from (select by_name,method,case when kind='refund' then -amount else amount end a from payments where branch_id=? and paid_at>=? and paid_at<? and rejected=0 and (verified=1 or kind='refund'))
+                  union all select drawer_staff,0,0,amount from expenses where branch_id=? and exp_date=? and paid_from='drawer'
+                  union all select drawer_staff,0,0,amount from remits where branch_id=? and remit_date=? and method='drawer'
+                  union all select drawer_staff,0,0,amount from cash_outs where branch_id=? and out_date=? and paid_from='drawer'
+                ) where staff<>'' group by staff order by staff`,
+                B, t0, t1, B, d, B, d, B, d,
+              ),
             ]);
             return {
               staff_n: sn.n,
@@ -240,7 +252,9 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
                 counted: x.counted_cash,
                 diff: x.counted_cash == null ? null : x.counted_cash - x.cash - x.float_cash + x.cash_out,
                 note: x.note || '',
+                at: x.updated_at || x.created_at,
               })),
+              live,
               ack: ack ? { by: ack.by_, note: ack.note, at: ack.at } : null,
             };
           })(),
