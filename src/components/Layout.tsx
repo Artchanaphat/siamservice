@@ -1,27 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  BarChart3,
   Bell,
   Building2,
-  Calculator,
   ChevronDown,
-  ClipboardCheck,
   ClipboardList,
-  Crown,
-  Download,
-  FileText,
-  History,
   Home,
   KeyRound,
-  Landmark,
   LogOut,
   Menu,
   PlusCircle,
   Receipt,
   Search,
   Settings,
-  Shield,
-  Truck,
   Users,
   Wallet,
   X,
@@ -69,33 +59,76 @@ interface NavDef {
   shortLabel?: string;
   icon: typeof Home;
   ownerOnly?: boolean;
-  staffOnly?: boolean;
-  group: 'main' | 'finance' | 'tools' | 'admin';
+  group: 'ops' | 'finance';
+  matchPages: NavPage[];
+  badgePages?: NavPage[];
+  shortcut?: string;
 }
 
 const NAV_ITEMS: NavDef[] = [
-  { page: 'home', label: 'หน้าหลัก', shortLabel: 'หน้าหลัก', icon: Home, group: 'main' },
-  { page: 'owner', label: 'ภาพรวมเจ้าของ', icon: Crown, ownerOnly: true, group: 'main' },
-  { page: 'add', label: 'เปิดบิลใหม่', shortLabel: 'เปิดบิล', icon: PlusCircle, group: 'main' },
-  { page: 'cust', label: 'ลูกค้าและรถ', shortLabel: 'ลูกค้า', icon: Users, group: 'main' },
-  { page: 'queue', label: 'คิวตรวจสภาพ', icon: ClipboardCheck, group: 'main' },
-  { page: 'track', label: 'ติดตามงาน', shortLabel: 'ติดตาม', icon: ClipboardList, group: 'main' },
-  { page: 'dlt', label: 'งานขนส่ง', icon: Truck, group: 'main' },
-  { page: 'docs', label: 'เอกสารรับ-ส่ง', icon: FileText, group: 'main' },
-  { page: 'close', label: 'ปิดยอดประจำวัน', shortLabel: 'ปิดยอด', icon: Wallet, group: 'finance' },
-  { page: 'income', label: 'รายได้ + ยอดค้าง', icon: Receipt, group: 'finance' },
-  { page: 'remit', label: 'เงินนำส่ง', icon: Landmark, group: 'finance' },
-  { page: 'inst', label: 'ประกัน / ค่าคอม', icon: Shield, group: 'finance' },
-  { page: 'expense', label: 'รายจ่ายร้าน', icon: Wallet, group: 'finance' },
-  { page: 'dash', label: 'สรุปรายเดือน', icon: BarChart3, group: 'finance' },
-  { page: 'calc', label: 'คำนวณภาษี', icon: Calculator, group: 'tools' },
-  { page: 'bell', label: 'แจ้งเตือน SMS / LINE', icon: Bell, group: 'tools' },
-  { page: 'backup', label: 'ส่งออก Excel', icon: Download, group: 'tools' },
-  { page: 'settings', label: 'ตั้งค่าระบบ', icon: Settings, ownerOnly: true, group: 'admin' },
-  { page: 'audit', label: 'ประวัติการใช้งาน', icon: History, ownerOnly: true, group: 'admin' },
+  {
+    page: 'home',
+    label: 'หน้าหลัก',
+    shortLabel: 'หน้าหลัก',
+    icon: Home,
+    group: 'ops',
+    matchPages: ['home', 'dash'],
+  },
+  {
+    page: 'add',
+    label: 'เปิดบิลใหม่',
+    shortLabel: 'เปิดบิล',
+    icon: PlusCircle,
+    group: 'ops',
+    matchPages: ['add', 'calc'],
+    shortcut: 'F2',
+  },
+  {
+    page: 'income',
+    label: 'รายการบิล',
+    shortLabel: 'รายการบิล',
+    icon: Receipt,
+    group: 'ops',
+    matchPages: ['income', 'docs', 'inst'],
+  },
+  {
+    page: 'cust',
+    label: 'ลูกค้าและรถ',
+    shortLabel: 'ลูกค้า',
+    icon: Users,
+    group: 'ops',
+    matchPages: ['cust'],
+  },
+  {
+    page: 'track',
+    label: 'งานหน้าร้าน & ขนส่ง',
+    shortLabel: 'ติดตาม',
+    icon: ClipboardList,
+    group: 'ops',
+    matchPages: ['queue', 'track', 'dlt'],
+    badgePages: ['queue', 'track', 'dlt'],
+  },
+  {
+    page: 'close',
+    label: 'การเงิน & ปิดยอด',
+    shortLabel: 'ปิดยอด',
+    icon: Wallet,
+    group: 'finance',
+    matchPages: ['close', 'expense', 'remit', 'owner'],
+    badgePages: ['close', 'expense', 'remit'],
+  },
+  {
+    page: 'settings',
+    label: 'ตั้งค่าระบบ',
+    shortLabel: 'ตั้งค่า',
+    icon: Settings,
+    ownerOnly: true,
+    group: 'finance',
+    matchPages: ['settings', 'backup', 'bell', 'audit'],
+  },
 ];
 
-const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'cust', 'add', 'track', 'close'];
+const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'income', 'track', 'close'];
 
 const ROLE_LABELS: Record<AuthUser['role'], string> = {
   owner: 'เจ้าของกิจการ',
@@ -160,9 +193,9 @@ export function Layout({
   }, []);
 
   const isOwner = user.role === 'owner';
+  void queueEnabled;
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (item.ownerOnly && !isOwner) return false;
-    if (item.page === 'queue' && !queueEnabled) return false;
     return true;
   });
 
@@ -189,8 +222,10 @@ export function Layout({
         )}
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive = activePage === item.page;
-          const badge = badges[item.page] ?? 0;
+          const isActive = item.matchPages.includes(activePage);
+          const badge = item.badgePages
+            ? item.badgePages.reduce((sum, p) => sum + (badges[p] ?? 0), 0)
+            : (badges[item.page] ?? 0);
           return (
             <button
               key={item.page}
@@ -217,6 +252,11 @@ export function Layout({
                 }`}
               />
               <span className="flex-1 truncate">{item.label}</span>
+              {item.shortcut && badge === 0 && (
+                <kbd className="hidden rounded-md border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-400 lg:inline-block">
+                  {item.shortcut}
+                </kbd>
+              )}
               {badge > 0 && (
                 <span
                   className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
@@ -291,13 +331,11 @@ export function Layout({
 
       {/* Navigation */}
       <nav
-        className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3 py-3"
+        className="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-3 py-3"
         aria-label="เมนูหลัก"
       >
-        {renderGroup(null, 'main')}
-        {renderGroup('การเงิน', 'finance')}
-        {renderGroup('เครื่องมือ', 'tools')}
-        {renderGroup('จัดการระบบ', 'admin')}
+        {renderGroup('งานหน้าร้าน', 'ops')}
+        {renderGroup('การเงิน & ระบบ', 'finance')}
       </nav>
 
       {/* Today's Mini-Summary */}
@@ -424,6 +462,7 @@ export function Layout({
           >
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              id="global-search-input"
               type="search"
               value={localSearch}
               onChange={(e) => {
@@ -431,9 +470,9 @@ export function Layout({
                 onSearch?.(e.target.value);
               }}
               placeholder="ค้นหาทะเบียนรถ / ชื่อลูกค้า / เบอร์โทร"
-              className="h-10 w-full rounded-xl border border-slate-200/80 bg-slate-100/70 pl-10 pr-8 text-sm text-slate-800 placeholder:text-slate-400 transition-all hover:bg-slate-100 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="h-10 w-full rounded-xl border border-slate-200/80 bg-slate-100/70 pl-10 pr-9 text-sm text-slate-800 placeholder:text-slate-400 transition-all hover:bg-slate-100 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
-            {localSearch && (
+            {localSearch ? (
               <button
                 type="button"
                 onClick={() => {
@@ -445,6 +484,10 @@ export function Layout({
               >
                 <X className="h-3.5 w-3.5" />
               </button>
+            ) : (
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-semibold text-slate-400 shadow-2xs sm:inline-block">
+                /
+              </kbd>
             )}
           </form>
 
@@ -580,30 +623,17 @@ export function Layout({
                       </button>
                     )}
                     {isOwner && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            go('settings');
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
-                        >
-                          <Settings className="h-4 w-4 text-slate-400" />
-                          ตั้งค่าระบบ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            go('audit');
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
-                        >
-                          <History className="h-4 w-4 text-slate-400" />
-                          ประวัติการใช้งาน
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          go('settings');
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                      >
+                        <Settings className="h-4 w-4 text-slate-400" />
+                        ตั้งค่าระบบ
+                      </button>
                     )}
                     <div className="my-1 border-t border-slate-100" />
                     <button
@@ -639,7 +669,7 @@ export function Layout({
           const item = NAV_ITEMS.find((n) => n.page === page);
           if (!item) return null;
           const Icon = item.icon;
-          const isActive = activePage === page;
+          const isActive = item.matchPages.includes(activePage);
           const isPrimary = page === 'add';
           return (
             <button

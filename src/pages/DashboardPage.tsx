@@ -353,7 +353,7 @@ export function DashboardPage({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
-            onClick={() => onNavigate('track')}
+            onClick={() => onNavigate('income')}
             className={`saas-card-interactive flex items-center justify-between p-4 text-left ${
               stats.pendingTransferCount > 0 ? 'border-amber-200/90 bg-amber-50/40' : ''
             }`}
@@ -375,7 +375,7 @@ export function DashboardPage({
 
           <button
             type="button"
-            onClick={() => onNavigate('track')}
+            onClick={() => onNavigate('income')}
             className={`saas-card-interactive flex items-center justify-between p-4 text-left ${
               stats.openDebtCount > 0 ? 'border-rose-200/90 bg-rose-50/40' : ''
             }`}
@@ -450,10 +450,10 @@ export function DashboardPage({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('track')}
+            onClick={() => onNavigate('income')}
             className="text-xs font-semibold text-sky-600 transition-colors hover:text-sky-700"
           >
-            ดูบิลทั้งหมด →
+            ดูรายการบิลทั้งหมด →
           </button>
         </div>
 
@@ -494,7 +494,7 @@ export function DashboardPage({
                   return (
                     <tr
                       key={b.id}
-                      onClick={() => onNavigate('track', { billId: b.id })}
+                      onClick={() => onNavigate('income', { billId: b.id })}
                       className="cursor-pointer"
                     >
                       <td>

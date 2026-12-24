@@ -396,6 +396,43 @@ export function App() {
     [],
   );
 
+  // Global keyboard shortcuts: F2 -> New Bill, / -> Focus global search
+  useEffect(() => {
+    if (!user) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const modalOpen = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+      if (modalOpen) return;
+
+      if (e.key === 'F2') {
+        e.preventDefault();
+        handleNavigate('add');
+        return;
+      }
+
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        const searchEl = document.getElementById('global-search-input') as HTMLInputElement | null;
+        if (searchEl) {
+          e.preventDefault();
+          searchEl.focus();
+          searchEl.select();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user, handleNavigate]);
+
   const handleCopyToNewBill = useCallback((bill: Bill) => {
     setBillPrefill({
       vehicle: {
