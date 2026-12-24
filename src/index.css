@@ -1,24 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Noto Sans Thai", "Inter", "Sarabun", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans Thai", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Institutional Blue Primary Scale */
   --color-brand-50: #f0f9ff;
   --color-brand-100: #e0f2fe;
   --color-brand-200: #bae6fd;
   --color-brand-400: #38bdf8;
-  --color-brand-500: #00adef;
-  --color-brand-600: #0284c7;
-  --color-brand-700: #0369a1;
-  --color-brand-900: #14248f;
+  --color-brand-500: #0284c7;
+  --color-brand-600: #0369a1;
+  --color-brand-700: #075985;
+  --color-brand-900: #0c4a6e;
 
-  --color-sidebar-bg: #0b1220;
-  --color-sidebar-surface: #111a2e;
-  --color-sidebar-border: #1e293b;
-  --color-canvas: #f8fafc;
+  /* Royal Navy Chrome & Warm-Neutral Canvas */
+  --color-sidebar-bg: #0b1324;
+  --color-sidebar-surface: #121c33;
+  --color-sidebar-border: #1e2a45;
+  --color-canvas: #f6f8fb;
+  --color-border-hairline: #e2e8f0;
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
-  --shadow-card-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.07), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
-  --shadow-popover: 0 14px 34px -8px rgba(15, 23, 42, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
+  /* Restrained Offset Shadows (no neon/zero-offset halos) */
+  --shadow-card: 0 1px 2px rgba(11, 19, 36, 0.04), 0 1px 1px rgba(11, 19, 36, 0.02);
+  --shadow-card-hover: 0 4px 12px -2px rgba(11, 19, 36, 0.07), 0 2px 4px -1px rgba(11, 19, 36, 0.03);
+  --shadow-popover: 0 12px 28px -6px rgba(11, 19, 36, 0.14), 0 4px 10px -3px rgba(11, 19, 36, 0.06);
 }
 
 @layer base {
@@ -27,6 +32,7 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   body {
@@ -56,7 +62,7 @@
 @keyframes saas-modal-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -67,7 +73,7 @@
 @keyframes saas-sheet-in {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -94,10 +100,10 @@
   }
 }
 
-/* Dark sidebar custom scrollbar */
+/* Royal Navy sidebar custom scrollbar */
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+  scrollbar-color: rgba(148, 163, 184, 0.2) transparent;
 }
 .sidebar-scroll::-webkit-scrollbar {
   width: 5px;
@@ -106,32 +112,40 @@
   background: transparent;
 }
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.2);
   border-radius: 9999px;
 }
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.36);
+  background: rgba(148, 163, 184, 0.35);
 }
 
 /* ============================================================================
-   Modern SaaS Design System — Reusable Component Primitives
+   Formal Commercial B2B SaaS Design System — Component Primitives
    ============================================================================ */
 @layer components {
   /* Cards & Surfaces */
   .saas-card {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[var(--shadow-card)];
+    @apply rounded-xl border border-[#E2E8F0] bg-white shadow-[var(--shadow-card)];
   }
 
   .saas-card-interactive {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[var(--shadow-card)] transition-all duration-150 hover:border-slate-300/90 hover:shadow-[var(--shadow-card-hover)];
+    @apply rounded-xl border border-[#E2E8F0] bg-white shadow-[var(--shadow-card)] transition-all duration-150 hover:border-slate-300 hover:shadow-[var(--shadow-card-hover)];
   }
 
   .saas-card-muted {
-    @apply rounded-2xl border border-slate-200/70 bg-slate-50/80;
+    @apply rounded-xl border border-[#E2E8F0]/90 bg-[#F8FAFC];
+  }
+
+  .saas-stat-card {
+    @apply rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-[var(--shadow-card)];
   }
 
   .saas-section-header {
-    @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4;
+    @apply flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-3.5;
+  }
+
+  .saas-divider {
+    @apply border-t border-slate-200/80;
   }
 
   /* Page Header & Typography */
@@ -140,7 +154,7 @@
   }
 
   .saas-page-title {
-    @apply text-xl font-bold tracking-tight text-slate-900 sm:text-2xl;
+    @apply text-xl font-semibold tracking-tight text-slate-900 sm:text-[22px];
   }
 
   .saas-page-subtitle {
@@ -155,101 +169,120 @@
     @apply text-2xl font-bold tracking-tight text-slate-900 tabular-nums;
   }
 
+  /* Numbered Form Section Step Badges */
+  .saas-step-badge {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#0369A1] text-xs font-semibold text-white tabular-nums;
+  }
+
+  .saas-step-badge-muted {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 tabular-nums;
+  }
+
   /* Buttons */
   .saas-btn-primary {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-sky-700 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/30 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded-lg bg-[#0369A1] px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors duration-150 hover:bg-[#075985] active:bg-[#0C4A6E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .saas-btn-secondary {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-2xs transition-all duration-150 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/20 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded-lg border border-slate-300/90 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-2xs transition-colors duration-150 hover:border-slate-400/90 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/25 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .saas-btn-ghost {
-    @apply inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/20 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/25 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .saas-btn-danger {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-rose-700 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors duration-150 hover:bg-rose-800 active:bg-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/35 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .saas-btn-success {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-all duration-150 hover:bg-emerald-700 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-[38px] items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors duration-150 hover:bg-emerald-800 active:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/35 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50;
   }
 
   /* Form Controls */
   .saas-input {
-    @apply h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50 disabled:text-slate-400;
+    @apply h-10 w-full rounded-lg border border-slate-300/90 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-400/90 focus:border-[#0284C7] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20 disabled:bg-slate-50 disabled:text-slate-400;
   }
 
   .saas-select {
-    @apply h-10 w-full appearance-none whitespace-nowrap rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-900 transition-colors hover:border-slate-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50 disabled:text-slate-400;
+    @apply h-10 w-full appearance-none whitespace-nowrap rounded-lg border border-slate-300/90 bg-white pl-3 pr-9 text-sm text-slate-900 transition-colors hover:border-slate-400/90 focus:border-[#0284C7] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20 disabled:bg-slate-50 disabled:text-slate-400;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.7rem center;
+    background-position: right 0.65rem center;
     background-size: 1rem 1rem;
   }
 
   .saas-textarea {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50 disabled:text-slate-400;
+    @apply w-full rounded-lg border border-slate-300/90 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-400/90 focus:border-[#0284C7] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20 disabled:bg-slate-50 disabled:text-slate-400;
   }
 
   .saas-label {
-    @apply mb-1.5 block text-xs font-semibold text-slate-600;
+    @apply mb-1.5 block text-xs font-semibold text-slate-700;
   }
 
-  /* Status Badges */
+  /* Restrained Dot-Indicator Status Badges */
   .saas-badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums;
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ring-1 ring-inset;
+  }
+
+  .saas-badge:not(:has(svg))::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+    background-color: currentColor;
+    opacity: 0.85;
   }
 
   .saas-badge-sky {
-    @apply bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200/80;
+    @apply bg-sky-50/90 text-[#0369A1] ring-sky-200/90;
   }
 
   .saas-badge-emerald {
-    @apply bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80;
+    @apply bg-emerald-50/90 text-emerald-800 ring-emerald-200/90;
   }
 
   .saas-badge-amber {
-    @apply bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80;
+    @apply bg-amber-50/90 text-amber-800 ring-amber-200/90;
   }
 
   .saas-badge-rose {
-    @apply bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/80;
+    @apply bg-rose-50/90 text-rose-800 ring-rose-200/90;
   }
 
   .saas-badge-slate {
-    @apply bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80;
+    @apply bg-slate-100/90 text-slate-700 ring-slate-200/90;
   }
 
   .saas-badge-violet {
-    @apply bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200/80;
+    @apply bg-indigo-50/90 text-indigo-800 ring-indigo-200/90;
   }
 
   /* Segmented Tabs */
   .saas-tabs {
-    @apply inline-flex items-center gap-1 rounded-xl bg-slate-100/90 p-1 ring-1 ring-slate-200/60;
+    @apply inline-flex items-center gap-0.5 rounded-lg bg-slate-100 p-1 ring-1 ring-inset ring-slate-200/80;
   }
 
   .saas-tab {
-    @apply inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition-all hover:text-slate-900;
+    @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900;
   }
 
   .saas-tab-active {
-    @apply bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70;
+    @apply bg-white font-semibold text-slate-900 shadow-2xs ring-1 ring-slate-200/80;
   }
 
-  /* Tables */
+  /* Enterprise Data Tables */
   .saas-table-wrap {
-    @apply overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[var(--shadow-card)];
+    @apply overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white shadow-[var(--shadow-card)];
   }
 
   .saas-table {
-    @apply w-full border-collapse text-left text-sm;
+    @apply w-full border-collapse text-left text-sm tabular-nums;
   }
 
   .saas-table thead th {
-    @apply whitespace-nowrap border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 text-xs font-semibold tracking-wide text-slate-500;
+    @apply whitespace-nowrap border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
   }
 
   .saas-table tbody td {
@@ -261,12 +294,12 @@
   }
 
   .saas-table tbody tr {
-    @apply transition-colors hover:bg-slate-50/80;
+    @apply transition-colors hover:bg-slate-50/90;
   }
 
   /* Empty State */
   .saas-empty {
-    @apply flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-12 text-center;
+    @apply flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300/80 bg-slate-50/60 px-6 py-12 text-center;
   }
 }
 

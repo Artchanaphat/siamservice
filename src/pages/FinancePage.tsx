@@ -988,14 +988,14 @@ export function FinancePage({
 
           {/* Pending transfer warning */}
           {pendingTransfers.length > 0 && (
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-amber-900">
+            <div className="saas-card flex items-start gap-3 border-l-4 border-l-amber-500 p-4">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div className="text-sm">
-                <div className="font-bold tabular-nums">
+                <div className="font-semibold text-slate-900 tabular-nums">
                   ยังมีเงินโอนรอตรวจสอบ {pendingTransfers.length} รายการ (รวม{' '}
                   {money(pendingTransfers.reduce((s, p) => s + Number(p.amount || 0), 0))} ฿)
                 </div>
-                <p className="mt-0.5 text-xs text-amber-800">
+                <p className="mt-0.5 text-xs text-slate-600">
                   ยอดเงินโอนที่ยังไม่ยืนยันจะยังไม่ถูกนับรวมในยอดปิดประจำวัน
                   {!isMgr && ' — พนักงานจะไม่สามารถบันทึกปิดยอดได้จนกว่าจะตรวจสอบเงินโอนครบถ้วน'}
                 </p>
@@ -1106,21 +1106,22 @@ export function FinancePage({
                     </div>
 
                     {/* Expected vs Diff */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/70 bg-sky-50/70 px-3.5 py-2.5 text-sm">
+                    <div className="saas-divider" />
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-sm">
                       <div>
-                        <span className="text-xs text-slate-600">เงินสดที่ควรมีในลิ้นชัก: </span>
+                        <span className="text-xs font-medium text-slate-500">เงินสดที่ควรมีในลิ้นชัก: </span>
                         <span className="font-bold text-slate-900 tabular-nums">
                           {money(expectedCash)} ฿
                         </span>
                       </div>
                       {diff !== null && (
-                        <div
-                          className={`text-xs font-bold tabular-nums ${
+                        <span
+                          className={`saas-badge ${
                             Math.abs(diff) < 0.005
-                              ? 'text-emerald-700'
+                              ? 'saas-badge-emerald'
                               : diff < 0
-                                ? 'text-rose-600'
-                                : 'text-sky-700'
+                                ? 'saas-badge-rose'
+                                : 'saas-badge-sky'
                           }`}
                         >
                           {Math.abs(diff) < 0.005
@@ -1128,7 +1129,7 @@ export function FinancePage({
                             : diff < 0
                               ? `ขาด ${money(Math.abs(diff))} ฿`
                               : `เกิน ${money(diff)} ฿`}
-                        </div>
+                        </span>
                       )}
                     </div>
 
@@ -1252,14 +1253,20 @@ export function FinancePage({
           </div>
 
           {/* Always-visible Expense Requests Card */}
-          <div className="saas-card overflow-hidden">
+          <div
+            className={`saas-card overflow-hidden ${
+              pendingExpReqs.length > 0 ? 'border-l-4 border-l-amber-500' : ''
+            }`}
+          >
             <div className="saas-section-header">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <h2 className="text-sm font-bold text-slate-900">คำขอเบิกจ่าย</h2>
-                {pendingExpReqs.length > 0 && (
+                {pendingExpReqs.length > 0 ? (
                   <span className="saas-badge saas-badge-amber">
                     รออนุมัติ {pendingExpReqs.length} รายการ
                   </span>
+                ) : (
+                  <span className="saas-badge saas-badge-slate">0 รายการ</span>
                 )}
               </div>
               {!isMgr && (
@@ -1597,9 +1604,9 @@ export function FinancePage({
             <>
               {/* Aggregate KPIs */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="saas-card p-5">
+                <div className="saas-stat-card">
                   <div className="saas-kpi-label">รับชำระยืนยันแล้ววันนี้</div>
-                  <div className="saas-kpi-value mt-1 text-emerald-700">
+                  <div className="saas-kpi-value mt-1.5 text-emerald-700">
                     {money(ownerTotals.confirmed)} ฿
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
@@ -1608,10 +1615,10 @@ export function FinancePage({
                   </div>
                 </div>
 
-                <div className="saas-card p-5">
+                <div className="saas-stat-card">
                   <div className="saas-kpi-label">เงินโอนรอตรวจสอบ</div>
                   <div
-                    className={`saas-kpi-value mt-1 ${
+                    className={`saas-kpi-value mt-1.5 ${
                       ownerTotals.pendN > 0 ? 'text-amber-600' : 'text-slate-900'
                     }`}
                   >
@@ -1622,9 +1629,9 @@ export function FinancePage({
                   </div>
                 </div>
 
-                <div className="saas-card p-5">
+                <div className="saas-stat-card">
                   <div className="saas-kpi-label">รายจ่าย / นำออกจากลิ้นชัก</div>
-                  <div className="saas-kpi-value mt-1 text-rose-600">
+                  <div className="saas-kpi-value mt-1.5 text-rose-600">
                     {money(ownerTotals.exp)} ฿
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
@@ -1632,9 +1639,9 @@ export function FinancePage({
                   </div>
                 </div>
 
-                <div className="saas-card p-5">
+                <div className="saas-stat-card">
                   <div className="saas-kpi-label whitespace-nowrap">รับชำระเดือนนี้ (MTD)</div>
-                  <div className="saas-kpi-value mt-1 text-sky-700">
+                  <div className="saas-kpi-value mt-1.5 text-sky-700">
                     {money(ownerTotals.mtdRecv)} ฿
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
@@ -1650,8 +1657,8 @@ export function FinancePage({
                   const confirmed = b.today.cash + b.today.tr + b.today.card + b.today.other;
                   const cashInDrawer = round2(b.today.cash + b.close.float - b.out.drawer);
                   return (
-                    <div key={b.id} className="saas-card p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div key={b.id} className="saas-card overflow-hidden">
+                      <div className="saas-section-header">
                         <div>
                           <h3 className="text-base font-bold tracking-tight text-slate-900">
                             สาขา {b.name} ({b.code})
@@ -1677,66 +1684,68 @@ export function FinancePage({
                         </div>
                       </div>
 
-                      <div className="mt-3.5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
-                        <div className="saas-card-muted p-3">
-                          <div className="saas-kpi-label">รับยืนยันวันนี้</div>
-                          <div className="mt-1 text-sm font-bold text-emerald-700 tabular-nums">
-                            {money(confirmed)} ฿
+                      <div className="p-5">
+                        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+                          <div className="saas-stat-card p-3">
+                            <div className="saas-kpi-label">รับยืนยันวันนี้</div>
+                            <div className="mt-1 text-sm font-bold text-emerald-700 tabular-nums">
+                              {money(confirmed)} ฿
+                            </div>
+                          </div>
+                          <div className="saas-stat-card p-3">
+                            <div className="saas-kpi-label">โอนรอตรวจ</div>
+                            <div className="mt-1 text-sm font-bold text-amber-700 tabular-nums">
+                              {money(b.today.pend_sum)} ฿ ({b.today.pend_n})
+                            </div>
+                          </div>
+                          <div className="saas-stat-card p-3">
+                            <div className="saas-kpi-label">เงินสดคงเหลือลิ้นชัก</div>
+                            <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
+                              {money(cashInDrawer)} ฿
+                            </div>
+                          </div>
+                          <div className="saas-stat-card p-3">
+                            <div className="saas-kpi-label">รายจ่ายวันนี้</div>
+                            <div className="mt-1 text-sm font-bold text-rose-600 tabular-nums">
+                              {money(b.out.exp)} ฿ ({b.out.exp_n})
+                            </div>
+                          </div>
+                          <div className="saas-stat-card p-3">
+                            <div className="saas-kpi-label">สุทธิเดือนนี้ (MTD)</div>
+                            <div className="mt-1 text-sm font-bold text-sky-700 tabular-nums">
+                              {money(b.mtd.recv - b.mtd.expense)} ฿
+                            </div>
                           </div>
                         </div>
-                        <div className="saas-card-muted p-3">
-                          <div className="saas-kpi-label">โอนรอตรวจ</div>
-                          <div className="mt-1 text-sm font-bold text-amber-700 tabular-nums">
-                            {money(b.today.pend_sum)} ฿ ({b.today.pend_n})
-                          </div>
-                        </div>
-                        <div className="saas-card-muted p-3">
-                          <div className="saas-kpi-label">เงินสดคงเหลือลิ้นชัก</div>
-                          <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
-                            {money(cashInDrawer)} ฿
-                          </div>
-                        </div>
-                        <div className="saas-card-muted p-3">
-                          <div className="saas-kpi-label">รายจ่ายวันนี้</div>
-                          <div className="mt-1 text-sm font-bold text-rose-600 tabular-nums">
-                            {money(b.out.exp)} ฿ ({b.out.exp_n})
-                          </div>
-                        </div>
-                        <div className="saas-card-muted p-3">
-                          <div className="saas-kpi-label">สุทธิเดือนนี้ (MTD)</div>
-                          <div className="mt-1 text-sm font-bold text-sky-700 tabular-nums">
-                            {money(b.mtd.recv - b.mtd.expense)} ฿
-                          </div>
-                        </div>
-                      </div>
 
-                      {/* Follow-ups / Alerts */}
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {b.todo.transfers.length > 0 && (
-                          <span className="saas-badge saas-badge-amber">
-                            โอนรอตรวจ {b.todo.transfers.length} รายการ
-                          </span>
-                        )}
-                        {b.todo.exp_reqs.length > 0 && (
-                          <span className="saas-badge saas-badge-amber">
-                            คำขอเบิกรายจ่าย {b.todo.exp_reqs.length} รายการ
-                          </span>
-                        )}
-                        {b.todo.bill_reqs.length > 0 && (
-                          <span className="saas-badge saas-badge-rose">
-                            คำขอยกเลิก/คืนเงิน {b.todo.bill_reqs.length} รายการ
-                          </span>
-                        )}
-                        {b.follow.dlt_late > 0 && (
-                          <span className="saas-badge saas-badge-rose">
-                            งานขนส่งล่าช้า {b.follow.dlt_late} คัน
-                          </span>
-                        )}
-                        {b.follow.debt_n > 0 && (
-                          <span className="saas-badge saas-badge-slate">
-                            ลูกหนี้ค้างชำระ {b.follow.debt_n} บิล ({money(b.follow.debt)} ฿)
-                          </span>
-                        )}
+                        {/* Follow-ups / Alerts */}
+                        <div className="mt-3.5 flex flex-wrap gap-2">
+                          {b.todo.transfers.length > 0 && (
+                            <span className="saas-badge saas-badge-amber">
+                              โอนรอตรวจ {b.todo.transfers.length} รายการ
+                            </span>
+                          )}
+                          {b.todo.exp_reqs.length > 0 && (
+                            <span className="saas-badge saas-badge-amber">
+                              คำขอเบิกรายจ่าย {b.todo.exp_reqs.length} รายการ
+                            </span>
+                          )}
+                          {b.todo.bill_reqs.length > 0 && (
+                            <span className="saas-badge saas-badge-rose">
+                              คำขอยกเลิก/คืนเงิน {b.todo.bill_reqs.length} รายการ
+                            </span>
+                          )}
+                          {b.follow.dlt_late > 0 && (
+                            <span className="saas-badge saas-badge-rose">
+                              งานขนส่งล่าช้า {b.follow.dlt_late} คัน
+                            </span>
+                          )}
+                          {b.follow.debt_n > 0 && (
+                            <span className="saas-badge saas-badge-slate">
+                              ลูกหนี้ค้างชำระ {b.follow.debt_n} บิล ({money(b.follow.debt)} ฿)
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

@@ -4,7 +4,6 @@ import {
   Ban,
   Banknote,
   CheckCircle2,
-  Clock,
   Copy,
   Download,
   Eye,
@@ -737,20 +736,17 @@ export function BillsPage({
                         </div>
                       )}
                     </td>
-                    <td className="text-center align-top">
-                      {b.status === 'void' ? (
-                        <span className="saas-badge saas-badge-slate">ยกเลิก</span>
-                      ) : split.pendingTransfer > 0.004 ? (
-                        <span className="saas-badge saas-badge-amber">
-                          <Clock className="h-3 w-3" />
-                          รอตรวจโอน
-                        </span>
-                      ) : split.debt > 0.004 ? (
-                        <span className="saas-badge saas-badge-rose">ค้างชำระ</span>
-                      ) : (
-                        <span className="saas-badge saas-badge-emerald">ชำระแล้ว</span>
-                      )}
-                    </td>
+                      <td className="text-center align-top">
+                        {b.status === 'void' ? (
+                          <span className="saas-badge saas-badge-slate">ยกเลิก</span>
+                        ) : split.pendingTransfer > 0.004 ? (
+                          <span className="saas-badge saas-badge-amber">รอตรวจโอน</span>
+                        ) : split.debt > 0.004 ? (
+                          <span className="saas-badge saas-badge-rose">ค้างชำระ</span>
+                        ) : (
+                          <span className="saas-badge saas-badge-emerald">ชำระแล้ว</span>
+                        )}
+                      </td>
                     <td
                       className="text-right align-top"
                       onClick={(e) => e.stopPropagation()}

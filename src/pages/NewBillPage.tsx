@@ -931,7 +931,7 @@ export function NewBillPage({
       {/* 1-Click Quick Service Presets */}
       <div className="saas-card mb-3 p-3">
         <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-          <Zap className="h-3.5 w-3.5 text-sky-600" />
+          <Zap className="h-3.5 w-3.5 text-[#0369A1]" />
           <span>ทางลัดงานยอดฮิต</span>
           <span className="font-normal text-slate-400">· กดเลือกได้ทันทีโดยไม่ล้างข้อมูลรถ/ลูกค้า</span>
         </div>
@@ -972,20 +972,20 @@ export function NewBillPage({
                 type="button"
                 onClick={() => applyPreset(item.id)}
                 aria-pressed={active}
-                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all active:scale-[0.99] ${
+                className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors active:scale-[0.99] ${
                   active
-                    ? 'border-sky-500 bg-sky-50/90 text-sky-800 ring-2 ring-sky-500/20'
+                    ? 'border-[#0369A1] bg-[#F0F9FF] text-[#0C4A6E] ring-1 ring-[#0369A1]/20'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
                     active
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100 text-slate-500'
+                      ? 'border-[#0369A1] bg-[#0369A1] text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-500'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">
                   <div className="truncate text-xs font-semibold sm:text-[13px]">
@@ -1072,10 +1072,8 @@ export function NewBillPage({
           {/* Card 1: Vehicle & Customer */}
           <section className="saas-card overflow-hidden">
             <div className="saas-section-header">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
-                  <Car className="h-4 w-4" />
-                </span>
+              <div className="flex items-center gap-2.5">
+                <span className="saas-step-badge">1</span>
                 <h2 className="text-sm font-semibold text-slate-900">ข้อมูลรถและลูกค้า</h2>
               </div>
               {customerId && (
@@ -1313,15 +1311,14 @@ export function NewBillPage({
           {/* Card 2: Service Calculation */}
           <section className="saas-card overflow-hidden">
             <div className="saas-section-header">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
-                  <Calculator className="h-4 w-4" />
-                </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="saas-step-badge">2</span>
                 <h2 className="text-sm font-semibold text-slate-900">
-                  {mode === 'insp' ? 'ค่าตรวจสภาพรถ (ตรอ.)' : 'คำนวณภาษี · พ.ร.บ. · ตรวจสภาพ'}
+                  {mode === 'insp' ? 'ค่าตรวจสภาพรถ (ตรอ.)' : 'บริการและคำนวณภาษี'}
                 </h2>
                 {taxBreakdown.note && (
                   <span className="saas-badge saas-badge-slate font-medium">
+                    <Calculator className="h-3 w-3 text-slate-500" />
                     {taxBreakdown.note}
                   </span>
                 )}
@@ -1714,10 +1711,8 @@ export function NewBillPage({
           {/* Card 3: Payment Section */}
           <section className="saas-card overflow-hidden">
             <div className="saas-section-header">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                  <Banknote className="h-4 w-4" />
-                </span>
+              <div className="flex items-center gap-2.5">
+                <span className="saas-step-badge">3</span>
                 <h2 className="text-sm font-semibold text-slate-900">รับชำระเงิน</h2>
               </div>
               <button
@@ -1855,11 +1850,16 @@ export function NewBillPage({
           </section>
         </div>
 
-        {/* Right: Desktop Sticky Summary Card */}
+        {/* Right: Desktop Sticky Summary Card (Formal Receipt Preview) */}
         <aside className="hidden lg:sticky lg:top-20 lg:block">
           <div className="saas-card overflow-hidden">
-            <div className="saas-section-header">
-              <h2 className="text-sm font-semibold text-slate-900">สรุปรายการบิล</h2>
+            <div className="saas-section-header bg-slate-50/70">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">สรุปรายการบิล</h2>
+                <p className="text-[11px] text-slate-500">
+                  {plate.trim() ? `${plate.trim()} ${province.trim()}` : 'ตัวอย่างใบเสร็จก่อนบันทึก'}
+                </p>
+              </div>
               <span className="saas-badge saas-badge-slate">{summary.items.length} รายการ</span>
             </div>
 
@@ -1885,10 +1885,12 @@ export function NewBillPage({
                 </div>
               )}
 
-              <div className="space-y-1.5 border-t border-slate-100 pt-3.5">
+              <div className="saas-divider mb-3.5" />
+
+              <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-700">ยอดรวมสุทธิ</span>
-                  <span className="text-2xl font-bold tracking-tight text-sky-700 tabular-nums">
+                  <span className="text-2xl font-bold tracking-tight text-[#0369A1] tabular-nums">
                     {money(summary.total)} ฿
                   </span>
                 </div>
@@ -1901,7 +1903,7 @@ export function NewBillPage({
                         const nextDisc = round2(numVal(discountAmt) + satang);
                         setDiscountAmt(nextDisc.toFixed(2));
                       }}
-                      className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200 transition-colors hover:bg-sky-100 active:scale-[0.98]"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#0369A1]/25 bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#0369A1] transition-colors hover:bg-sky-100 active:scale-[0.98]"
                     >
                       ปัดเศษลง (-{round2(summary.total - Math.floor(summary.total)).toFixed(2)} ฿)
                     </button>
@@ -1926,7 +1928,7 @@ export function NewBillPage({
               {errorMsg && (
                 <div
                   role="alert"
-                  className="mt-3.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                  className="mt-3.5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
@@ -1938,7 +1940,7 @@ export function NewBillPage({
                   type="button"
                   disabled={submitting || summary.total <= 0}
                   onClick={handleSaveBill}
-                  className="saas-btn-primary min-h-[46px] w-full shadow-sky-600/20"
+                  className="saas-btn-primary min-h-[44px] w-full"
                 >
                   <Check className="h-4 w-4" />
                   {submitting ? 'กำลังบันทึกบิล...' : 'บันทึกบิลและพิมพ์ใบเสร็จ'}

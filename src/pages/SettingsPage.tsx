@@ -807,7 +807,10 @@ export function SettingsPage({
             {/* Service & Inspection Fees */}
             <div className="saas-card overflow-hidden">
               <div className="saas-section-header">
-                <h2 className="text-base font-bold text-slate-900">ค่าบริการและค่าตรวจสภาพ (บาท)</h2>
+                <div className="flex items-center gap-2.5">
+                  <span className="saas-step-badge">1</span>
+                  <h2 className="text-base font-bold text-slate-900">ค่าบริการและค่าตรวจสภาพ (บาท)</h2>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3 p-5">
                 {(
@@ -840,7 +843,10 @@ export function SettingsPage({
             {/* Thresholds & Queue Toggle */}
             <div className="saas-card overflow-hidden">
               <div className="saas-section-header">
-                <h2 className="text-base font-bold text-slate-900">เกณฑ์อายุรถและงานขนส่งล่าช้า</h2>
+                <div className="flex items-center gap-2.5">
+                  <span className="saas-step-badge">2</span>
+                  <h2 className="text-base font-bold text-slate-900">เกณฑ์อายุรถและงานขนส่งล่าช้า</h2>
+                </div>
               </div>
               <div className="space-y-4 p-5">
                 <div className="grid grid-cols-2 gap-3">
@@ -896,7 +902,10 @@ export function SettingsPage({
             {/* Categories & Receipt */}
             <div className="saas-card overflow-hidden lg:col-span-2">
               <div className="saas-section-header">
-                <h2 className="text-base font-bold text-slate-900">รายการหมวดหมู่ & ใบเสร็จ</h2>
+                <div className="flex items-center gap-2.5">
+                  <span className="saas-step-badge">3</span>
+                  <h2 className="text-base font-bold text-slate-900">รายการหมวดหมู่ & ใบเสร็จ</h2>
+                </div>
               </div>
               <div className="space-y-4 p-5">
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -990,23 +999,23 @@ export function SettingsPage({
 
             {pingResult && (
               <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                <div className="saas-card-muted p-3">
+                <div className="saas-stat-card p-3.5">
                   <div className="saas-kpi-label">สถานะ</div>
                   <div className="mt-1 font-bold text-emerald-700">เชื่อมต่อปกติ ({pingResult.via})</div>
                 </div>
-                <div className="saas-card-muted p-3">
+                <div className="saas-stat-card p-3.5">
                   <div className="saas-kpi-label">Edge / Region</div>
                   <div className="mt-1 font-bold text-slate-900">
                     {pingResult.edge || '–'} / {pingResult.db_region || 'D1'}
                   </div>
                 </div>
-                <div className="saas-card-muted p-3">
+                <div className="saas-stat-card p-3.5">
                   <div className="saas-kpi-label">DB Latency เฉลี่ย</div>
                   <div className="mt-1 font-bold text-sky-700 tabular-nums">
                     {pingResult.avg} ms
                   </div>
                 </div>
-                <div className="saas-card-muted p-3">
+                <div className="saas-stat-card p-3.5">
                   <div className="saas-kpi-label">ค่า Ping ล่าสุด</div>
                   <div className="mt-1 whitespace-nowrap font-semibold text-slate-700 tabular-nums">
                     {(pingResult.db_ms || []).map((n) => `${n}ms`).join(' / ') || '–'}
@@ -1137,43 +1146,53 @@ export function SettingsPage({
                     ยังไม่มีชุดสำรองข้อมูล กด "สำรองข้อมูลทันที" เพื่อสร้างชุดแรก
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-100">
-                    {backups.map((snap) => (
-                      <div
-                        key={snap.id}
-                        className="flex items-center justify-between gap-3 px-5 py-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-slate-900">
-                              {formatDateTimeThai(snap.created_at)}
-                            </span>
-                            <span
-                              className={
-                                snap.kind === 'manual'
-                                  ? 'saas-badge saas-badge-sky'
-                                  : 'saas-badge saas-badge-slate'
-                              }
-                            >
-                              {snap.kind === 'manual' ? 'กดเอง' : 'อัตโนมัติ'}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                            ขนาด {formatBytes(snap.size_bytes)} · บิล {snap.counts?.bills ?? 0} · รถ{' '}
-                            {snap.counts?.vehicles ?? 0} · ลูกค้า {snap.counts?.customers ?? 0}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={downloadingId === snap.id}
-                          onClick={() => void handleDownloadBackup(snap)}
-                          className="saas-btn-secondary min-h-[32px] shrink-0 px-2.5 py-1 text-xs"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          {downloadingId === snap.id ? 'กำลังโหลด...' : 'ดาวน์โหลด'}
-                        </button>
-                      </div>
-                    ))}
+                  <div className="overflow-x-auto">
+                    <table className="saas-table text-xs">
+                      <thead>
+                        <tr>
+                          <th>วันเวลา / ประเภท</th>
+                          <th>ปริมาณข้อมูล</th>
+                          <th className="text-right">ดาวน์โหลด</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {backups.map((snap) => (
+                          <tr key={snap.id}>
+                            <td>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-slate-900 tabular-nums">
+                                  {formatDateTimeThai(snap.created_at)}
+                                </span>
+                                <span
+                                  className={
+                                    snap.kind === 'manual'
+                                      ? 'saas-badge saas-badge-sky'
+                                      : 'saas-badge saas-badge-slate'
+                                  }
+                                >
+                                  {snap.kind === 'manual' ? 'กดเอง' : 'อัตโนมัติ'}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="text-slate-500 tabular-nums">
+                              {formatBytes(snap.size_bytes)} · บิล {snap.counts?.bills ?? 0} · รถ{' '}
+                              {snap.counts?.vehicles ?? 0} · ลูกค้า {snap.counts?.customers ?? 0}
+                            </td>
+                            <td className="w-px whitespace-nowrap text-right">
+                              <button
+                                type="button"
+                                disabled={downloadingId === snap.id}
+                                onClick={() => void handleDownloadBackup(snap)}
+                                className="saas-btn-secondary min-h-[32px] shrink-0 px-2.5 py-1 text-xs"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                {downloadingId === snap.id ? 'กำลังโหลด...' : 'ดาวน์โหลด'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>

@@ -326,8 +326,8 @@ export function CustomersPage({
                 return (
                   <tr key={v.id}>
                     <td className="align-top">
-                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-bold text-slate-900">
-                        <Car className="h-4 w-4 shrink-0 text-sky-600" />
+                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-900">
+                        <Car className="h-4 w-4 shrink-0 text-[#0369A1]" />
                         {v.plate} {v.province || ''}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">

@@ -117,7 +117,7 @@ export function ThaiDateInput({
 
   return (
     <div
-      className={`inline-flex h-10 max-w-full items-center rounded-xl border border-slate-200 bg-white px-2 transition-colors hover:border-slate-300 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 ${
+      className={`inline-flex h-10 max-w-full items-center rounded-lg border border-slate-300/90 bg-white px-2 transition-colors hover:border-slate-400/90 focus-within:border-[#0284C7] focus-within:ring-2 focus-within:ring-[#0284C7]/20 ${
         disabled ? 'bg-slate-50 opacity-75' : ''
       } ${className}`}
     >
@@ -178,7 +178,7 @@ export function ThaiDateInput({
         <button
           type="button"
           onClick={handleToday}
-          className="ml-1 shrink-0 rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 transition-colors hover:bg-sky-100"
+          className="ml-1 shrink-0 rounded-md border border-sky-200/80 bg-sky-50/80 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] transition-colors hover:bg-sky-100"
         >
           วันนี้
         </button>
@@ -189,7 +189,7 @@ export function ThaiDateInput({
           type="button"
           onClick={handleClear}
           aria-label="ล้างวันที่"
-          className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
         >
           <X className="h-3.5 w-3.5" />
         </button>

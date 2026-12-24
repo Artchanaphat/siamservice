@@ -329,13 +329,13 @@ export function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('add')}
-          className="group flex items-center gap-3.5 rounded-2xl bg-gradient-to-br from-sky-600 to-sky-700 p-4 text-left text-white shadow-sm shadow-sky-600/20 transition-all duration-150 hover:from-sky-500 hover:to-sky-600 active:scale-[0.99]"
+          className="group flex items-center gap-3.5 rounded-xl bg-[#0369A1] p-4 text-left text-white shadow-xs transition-colors duration-150 hover:bg-[#075985] active:scale-[0.99]"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
             <PlusCircle className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold sm:text-base">เปิดบิลใหม่</div>
+            <div className="text-sm font-semibold sm:text-[15px]">เปิดบิลใหม่</div>
             <div className="truncate text-xs text-sky-100">ภาษี · พ.ร.บ. · ตรอ. · ประกัน</div>
           </div>
         </button>
@@ -345,11 +345,11 @@ export function DashboardPage({
           onClick={() => onNavigate('queue')}
           className="saas-card-interactive group flex items-center gap-3.5 p-4 text-left active:scale-[0.99]"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors group-hover:border-[#0369A1]/30 group-hover:bg-sky-50 group-hover:text-[#0369A1]">
             <ClipboardCheck className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 sm:text-base">ตรวจสภาพด่วน</div>
+            <div className="text-sm font-semibold text-slate-900 sm:text-[15px]">ตรวจสภาพด่วน</div>
             <div className="truncate text-xs text-slate-500">คิวตรวจรถ ตรอ. วันนี้</div>
           </div>
         </button>
@@ -359,11 +359,11 @@ export function DashboardPage({
           onClick={() => onNavigate('cust')}
           className="saas-card-interactive group flex items-center gap-3.5 p-4 text-left active:scale-[0.99]"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-200/70">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors group-hover:border-[#0369A1]/30 group-hover:bg-sky-50 group-hover:text-[#0369A1]">
             <Search className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 sm:text-base">ค้นหารถ/ลูกค้า</div>
+            <div className="text-sm font-semibold text-slate-900 sm:text-[15px]">ค้นหารถ/ลูกค้า</div>
             <div className="truncate text-xs text-slate-500">ทะเบียน ประวัติ วันหมดอายุ</div>
           </div>
         </button>
@@ -373,11 +373,11 @@ export function DashboardPage({
           onClick={() => onNavigate('close')}
           className="saas-card-interactive group flex items-center gap-3.5 p-4 text-left active:scale-[0.99]"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-200/70">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-colors group-hover:border-[#0369A1]/30 group-hover:bg-sky-50 group-hover:text-[#0369A1]">
             <Wallet className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 sm:text-base">ปิดยอดวันนี้</div>
+            <div className="text-sm font-semibold text-slate-900 sm:text-[15px]">ปิดยอดวันนี้</div>
             <div className="truncate text-xs text-slate-500">สรุปเงินสด / โอนประจำวัน</div>
           </div>
         </button>
@@ -387,42 +387,36 @@ export function DashboardPage({
       <div>
         <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-500">สรุปภาพรวมวันนี้</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="saas-card p-4">
+          <div className="saas-stat-card">
             <div className="flex items-center justify-between">
               <span className="saas-kpi-label">ยอดบิลวันนี้</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
-                <Receipt className="h-4 w-4" />
-              </span>
+              <Receipt className="h-4 w-4 text-[#0369A1]" />
             </div>
-            <div className="saas-kpi-value mt-2.5">{money(stats.todayTotal)}</div>
+            <div className="saas-kpi-value mt-2">{money(stats.todayTotal)}</div>
             <div className="mt-1 text-xs text-slate-500 tabular-nums">
               {stats.todayCount} บิล (ไม่รวมยกเลิก)
             </div>
           </div>
 
-          <div className="saas-card p-4">
+          <div className="saas-stat-card">
             <div className="flex items-center justify-between">
               <span className="saas-kpi-label">รับเงินยืนยันแล้ว</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <CheckCircle2 className="h-4 w-4" />
-              </span>
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             </div>
-            <div className="saas-kpi-value mt-2.5 text-emerald-700">
+            <div className="saas-kpi-value mt-2 text-emerald-700">
               {money(stats.todayConfirmedPaid)}
             </div>
             <div className="mt-1 text-xs text-slate-500">เงินสด + โอนยืนยันแล้ววันนี้</div>
           </div>
 
-          <div className="saas-card p-4">
+          <div className="saas-stat-card">
             <div className="flex items-center justify-between">
               <span className="saas-kpi-label">เงินโอนรอตรวจ</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                <Clock className="h-4 w-4" />
-              </span>
+              <Clock className="h-4 w-4 text-amber-600" />
             </div>
             <div
-              className={`saas-kpi-value mt-2.5 ${
-                stats.pendingTransferAmt > 0 ? 'text-amber-600' : 'text-slate-900'
+              className={`saas-kpi-value mt-2 ${
+                stats.pendingTransferAmt > 0 ? 'text-amber-700' : 'text-slate-900'
               }`}
             >
               {money(stats.pendingTransferAmt)}
@@ -434,14 +428,12 @@ export function DashboardPage({
             </div>
           </div>
 
-          <div className="saas-card p-4">
+          <div className="saas-stat-card">
             <div className="flex items-center justify-between">
               <span className="saas-kpi-label">รถเข้าตรวจวันนี้</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
-                <Car className="h-4 w-4" />
-              </span>
+              <Car className="h-4 w-4 text-slate-500" />
             </div>
-            <div className="saas-kpi-value mt-2.5">{stats.todayInspCount}</div>
+            <div className="saas-kpi-value mt-2">{stats.todayInspCount}</div>
             <div className="mt-1 text-xs text-slate-500">คัน (จากคิวและบิลตรวจสภาพ)</div>
           </div>
         </div>
@@ -454,13 +446,13 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('income')}
-            className={`saas-card-interactive flex items-center justify-between p-4 text-left ${
-              stats.pendingTransferCount > 0 ? 'border-amber-200/90 bg-amber-50/40' : ''
+            className={`saas-card-interactive flex items-center justify-between border-l-[3px] p-4 text-left ${
+              stats.pendingTransferCount > 0 ? 'border-l-amber-500' : 'border-l-slate-200'
             }`}
           >
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700">
-                <Clock className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <Clock className="h-3.5 w-3.5 text-amber-600" />
                 เงินโอนรอตรวจสอบ
               </div>
               <div className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums">
@@ -476,13 +468,13 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('income')}
-            className={`saas-card-interactive flex items-center justify-between p-4 text-left ${
-              stats.openDebtCount > 0 ? 'border-rose-200/90 bg-rose-50/40' : ''
+            className={`saas-card-interactive flex items-center justify-between border-l-[3px] p-4 text-left ${
+              stats.openDebtCount > 0 ? 'border-l-rose-500' : 'border-l-slate-200'
             }`}
           >
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-700">
-                <Banknote className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <Banknote className="h-3.5 w-3.5 text-rose-600" />
                 บิลค้างชำระ
               </div>
               <div className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums">
@@ -498,13 +490,13 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('dlt')}
-            className={`saas-card-interactive flex items-center justify-between p-4 text-left ${
-              stats.dltPendingCount > 0 ? 'border-sky-200/90 bg-sky-50/40' : ''
+            className={`saas-card-interactive flex items-center justify-between border-l-[3px] p-4 text-left ${
+              stats.dltPendingCount > 0 ? 'border-l-[#0369A1]' : 'border-l-slate-200'
             }`}
           >
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700">
-                <Building2 className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <Building2 className="h-3.5 w-3.5 text-[#0369A1]" />
                 งานขนส่งค้าง
               </div>
               <div className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums">
@@ -518,13 +510,13 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('docs')}
-            className={`saas-card-interactive flex items-center justify-between p-4 text-left ${
-              stats.undeliveredCount > 0 ? 'border-violet-200/90 bg-violet-50/40' : ''
+            className={`saas-card-interactive flex items-center justify-between border-l-[3px] p-4 text-left ${
+              stats.undeliveredCount > 0 ? 'border-l-slate-700' : 'border-l-slate-200'
             }`}
           >
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-violet-700">
-                <FileCheck2 className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <FileCheck2 className="h-3.5 w-3.5 text-slate-600" />
                 เอกสารรอส่งลูกค้า
               </div>
               <div className="mt-1.5 text-lg font-bold text-slate-900 tabular-nums">

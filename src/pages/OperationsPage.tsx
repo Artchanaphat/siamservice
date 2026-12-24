@@ -928,15 +928,18 @@ export function OperationsPage({
           {/* Stats Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {[
-              { label: 'คิวทั้งหมด', val: queueStats.total, cls: 'text-slate-900' },
-              { label: 'รอตรวจ', val: queueStats.wait, cls: 'text-amber-700' },
-              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-sky-700' },
-              { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700' },
-              { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-600' },
+              { label: 'คิวทั้งหมด', val: queueStats.total, cls: 'text-slate-900', dot: 'bg-slate-400' },
+              { label: 'รอตรวจ', val: queueStats.wait, cls: 'text-amber-700', dot: 'bg-amber-500' },
+              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-sky-700', dot: 'bg-sky-600' },
+              { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700', dot: 'bg-emerald-500' },
+              { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-600', dot: 'bg-rose-500' },
             ].map((s) => (
-              <div key={s.label} className="saas-card px-4 py-3.5">
-                <div className="saas-kpi-label">{s.label}</div>
-                <div className={`saas-kpi-value mt-1 ${s.cls}`}>{s.val}</div>
+              <div key={s.label} className="saas-stat-card">
+                <div className="saas-kpi-label flex items-center gap-1.5">
+                  <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
+                  {s.label}
+                </div>
+                <div className={`saas-kpi-value mt-1.5 ${s.cls}`}>{s.val}</div>
               </div>
             ))}
           </div>
@@ -1171,19 +1174,27 @@ export function OperationsPage({
                 ];
 
                 const toneClass = {
-                  done: 'border-emerald-200/80 bg-emerald-50/80 text-emerald-800',
-                  warn: 'border-amber-200/80 bg-amber-50/80 text-amber-800',
-                  fail: 'border-rose-200/80 bg-rose-50/80 text-rose-700',
-                  idle: 'border-slate-200/80 bg-slate-50 text-slate-600',
-                  skip: 'border-slate-200/70 bg-slate-50/70 text-slate-600',
+                  done: 'border-slate-200 border-l-2 border-l-emerald-500 bg-white text-slate-900',
+                  warn: 'border-slate-200 border-l-2 border-l-amber-500 bg-white text-slate-900',
+                  fail: 'border-rose-200 border-l-2 border-l-rose-600 bg-rose-50/30 text-rose-800',
+                  idle: 'border-slate-200 border-l-2 border-l-slate-300 bg-slate-50/70 text-slate-600',
+                  skip: 'border-slate-200/80 border-l-2 border-l-slate-200 bg-slate-50/50 text-slate-500',
                 };
 
                 const dotClass = {
                   done: 'bg-emerald-500',
                   warn: 'bg-amber-500',
-                  fail: 'bg-rose-500',
+                  fail: 'bg-rose-600',
                   idle: 'bg-slate-300',
                   skip: 'bg-slate-200',
+                };
+
+                const subToneClass = {
+                  done: 'text-emerald-700',
+                  warn: 'text-amber-700',
+                  fail: 'text-rose-700',
+                  idle: 'text-slate-600',
+                  skip: 'text-slate-500',
                 };
 
                 return (
@@ -1255,17 +1266,20 @@ export function OperationsPage({
                     </div>
 
                     {/* 5-step pipeline */}
-                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    <div className="saas-divider my-3.5" />
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                       {steps.map((st) => (
                         <div
                           key={st.label}
-                          className={`rounded-xl border px-3 py-2.5 transition-colors ${toneClass[st.tone]}`}
+                          className={`rounded-lg border px-3 py-2 transition-colors ${toneClass[st.tone]}`}
                         >
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
                             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass[st.tone]}`} />
                             <span className="truncate">{st.label}</span>
                           </div>
-                          <div className="mt-1 truncate text-xs font-bold tabular-nums">{st.sub}</div>
+                          <div className={`mt-1 truncate text-xs font-semibold tabular-nums ${subToneClass[st.tone]}`}>
+                            {st.sub}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1341,13 +1355,15 @@ export function OperationsPage({
           </div>
 
           {selectedDltRows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3 shadow-xs">
-              <div className="flex items-center gap-2 text-sm font-semibold text-sky-900">
-                <span>เลือกแล้ว {selectedDltRows.length} คัน</span>
+            <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-sky-700 px-4 py-3">
+              <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
+                <span className="saas-badge saas-badge-sky">
+                  เลือกแล้ว {selectedDltRows.length} คัน
+                </span>
                 <button
                   type="button"
                   onClick={() => setSelectedDltIds([])}
-                  className="text-xs font-medium text-sky-700 underline hover:text-sky-900"
+                  className="text-xs font-medium text-slate-500 underline hover:text-slate-900"
                 >
                   ล้างการเลือก
                 </button>
