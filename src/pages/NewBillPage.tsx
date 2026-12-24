@@ -29,7 +29,6 @@ import type {
   CarTypeCode,
   Customer,
   NavPage,
-  PaymentInput,
   PaymentMethodKey,
   PaymentMethodLabel,
   Vehicle,
@@ -44,6 +43,7 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
+import { buildPayments, followDue } from '../lib/pay.ts';
 import { calculateTaxBreakdown, recalcBillSummary } from '../lib/tax.ts';
 import { ReceiptPrintModal, makeQrSvg } from '../components/ReceiptPrint.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
@@ -242,8 +242,10 @@ export function NewBillPage({
 
   // Payment fields
   const [selectedMethods, setSelectedMethods] = useState<Set<PaymentMethodKey>>(
-    () => new Set(['cash']),
+    () => new Set(),
   );
+  // ลูกค้ายังไม่จ่าย ต้องกดเลือกเอง ไม่ปล่อยให้บิลค้างโดยไม่ตั้งใจ
+  const [payLater, setPayLater] = useState(false);
   const [payAmounts, setPayAmounts] = useState<Record<PaymentMethodKey, string>>({
     cash: '',
     transfer: '',
@@ -557,6 +559,12 @@ export function NewBillPage({
 
   const totalEnteredPay = round2(parsePay('cash') + parsePay('transfer') + parsePay('card'));
   const targetPay = summary.collectToday > 0 ? summary.collectToday : summary.total;
+  const prevTargetRef = useRef(targetPay);
+  useEffect(() => {
+    const prev = prevTargetRef.current;
+    prevTargetRef.current = targetPay;
+    setPayAmounts((a) => followDue(a, selectedMethods, prev, targetPay));
+  }, [targetPay, selectedMethods]);
   const remainingPay = round2(targetPay - totalEnteredPay);
   const changeAmt = remainingPay < -0.004 ? round2(-remainingPay) : 0;
 
@@ -582,6 +590,7 @@ export function NewBillPage({
 
   const togglePayMethod = (key: PaymentMethodKey) => {
     setErrorMsg(null);
+    setPayLater(false);
     setSelectedMethods((prev) => {
       const next = new Set(prev);
       if (next.has(key)) {
@@ -652,7 +661,8 @@ export function NewBillPage({
     setDiscountAmt('');
     setPickDate(defaultPickDate(settings.pick_days || 3));
     setNote('');
-    setSelectedMethods(new Set(['cash']));
+    setSelectedMethods(new Set());
+    setPayLater(false);
     setPayAmounts({ cash: '', transfer: '', card: '' });
     setShowQr(false);
     setErrorMsg(null);
@@ -679,22 +689,16 @@ export function NewBillPage({
       return;
     }
 
-    const nonCash = round2(parsePay('transfer') + parsePay('card'));
-    if (nonCash - summary.total > 0.004) {
-      setErrorMsg(
-        `ยอดโอนและบัตรรวมกัน ${money(nonCash)} บาท เกินยอดรวมบิล ${money(summary.total)} บาท`,
-      );
+    if (selectedMethods.size === 0 && !payLater) {
+      setErrorMsg('กรุณาเลือกวิธีรับชำระเงิน ถ้าลูกค้ายังไม่จ่าย ให้เลือก "ยังไม่รับเงิน"');
       return;
     }
-
-    const pays: PaymentInput[] = [];
-    const trAmt = parsePay('transfer');
-    const cardAmt = parsePay('card');
-    const cashAmt = round2(Math.min(parsePay('cash'), Math.max(0, summary.total - nonCash)));
-
-    if (trAmt > 0) pays.push({ amount: trAmt, method: 'โอน', by_name: user.name, wait: true });
-    if (cardAmt > 0) pays.push({ amount: cardAmt, method: 'บัตรเครดิต', by_name: user.name });
-    if (cashAmt > 0) pays.push({ amount: cashAmt, method: 'เงินสด', by_name: user.name });
+    const built = buildPayments(payAmounts, selectedMethods, targetPay);
+    if (built.error) {
+      setErrorMsg(built.error);
+      return;
+    }
+    const pays = built.payments.map((p) => ({ ...p, by_name: user.name }));
 
     const fullName = `${firstName.trim()}${lastName.trim() ? ` ${lastName.trim()}` : ''}`;
     const payload: Record<string, unknown> = {
@@ -1718,11 +1722,18 @@ export function NewBillPage({
               <button
                 type="button"
                 onClick={() => {
+                  setErrorMsg(null);
+                  setPayLater(true);
                   setSelectedMethods(new Set());
                   setPayAmounts({ cash: '', transfer: '', card: '' });
                   setShowQr(false);
                 }}
-                className="text-xs font-medium text-slate-500 transition-colors hover:text-slate-900"
+                aria-pressed={payLater}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  payLater
+                    ? 'border-amber-400 bg-amber-50 text-amber-800'
+                    : 'border-slate-200 text-slate-500 hover:text-slate-900'
+                }`}
               >
                 ยังไม่รับเงิน (ออกใบแจ้งหนี้)
               </button>
@@ -1804,6 +1815,13 @@ export function NewBillPage({
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {payLater && (
+                <div className="mt-3.5 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 sm:text-sm">
+                  ยังไม่ได้รับเงิน บิลนี้จะบันทึกเป็นค้างชำระ{' '}
+                  <b className="tabular-nums">{money(summary.total)}</b> บาท
                 </div>
               )}
 
@@ -1975,7 +1993,7 @@ export function NewBillPage({
       </div>
 
       {/* Tablet / Mobile Collapsible Sticky Bottom Summary Bar (<lg) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 shadow-2xl backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 shadow-2xl backdrop-blur lg:hidden">
         {mobileSummaryExpanded && (
           <div className="max-h-56 overflow-y-auto border-b border-slate-100 px-4 py-3 text-xs">
             <div className="mb-2 font-semibold text-slate-700">

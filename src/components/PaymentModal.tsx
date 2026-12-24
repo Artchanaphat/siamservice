@@ -14,7 +14,6 @@ import type {
   Bill,
   Branch,
   Payment,
-  PaymentInput,
   PaymentMethodKey,
   PaymentMethodLabel,
 } from '../lib/types.ts';
@@ -30,6 +29,7 @@ import {
   round2,
 } from '../lib/format.ts';
 import { api, friendlyErr, idempotencyStore } from '../lib/api.ts';
+import { buildPayments, failedInspectionDue, isInspectionFailed } from '../lib/pay.ts';
 import { Modal } from './Modal.tsx';
 import { makeQrSvg } from './ReceiptPrint.tsx';
 
@@ -97,6 +97,10 @@ export function PaymentModal({
     [bill],
   );
 
+  // ตรวจไม่ผ่าน: เก็บแค่ค่าตรวจ ส่วนที่เหลือพักไว้จนตรวจซ้ำผ่าน
+  const held = bill && isInspectionFailed(bill) ? failedInspectionDue(bill) : null;
+  const payDue = held && held.now > 0.004 ? held.now : split.debt;
+
   const pendingTransfers = useMemo<Payment[]>(
     () => (bill ? activePayments(bill).filter(isPaymentPending) : []),
     [bill],
@@ -122,13 +126,13 @@ export function PaymentModal({
   const totalEntered = round2(
     parseAmount('cash') + parseAmount('transfer') + parseAmount('card'),
   );
-  const remainingAfter = round2(split.debt - totalEntered);
+  const remainingAfter = round2(payDue - totalEntered);
   const changeAmount = remainingAfter < -0.004 ? round2(-remainingAfter) : 0;
 
   const shop = formatShopInfo(branch);
   const qrAmount =
     parseAmount('transfer') ||
-    Math.max(0, round2(split.debt - parseAmount('cash') - parseAmount('card')));
+    Math.max(0, round2(payDue - parseAmount('cash') - parseAmount('card')));
   const qrSvg = useMemo(() => {
     if (!showQr || !shop.promptpay || qrAmount <= 0) return '';
     return makeQrSvg(buildPromptPayPayload(shop.promptpay, qrAmount));
@@ -154,7 +158,7 @@ export function PaymentModal({
           const val = parseFloat((amounts[k] || '').replace(/,/g, ''));
           return sum + (val > 0 ? round2(val) : 0);
         }, 0);
-        const rem = Math.max(0, round2(split.debt - alreadyEntered));
+        const rem = Math.max(0, round2(payDue - alreadyEntered));
         setAmounts((a) => ({ ...a, [key]: rem > 0 ? rem.toFixed(2) : a[key] }));
       }
       return next;
@@ -166,7 +170,7 @@ export function PaymentModal({
       (sum, m) => (m.key === key ? sum : sum + parseAmount(m.key)),
       0,
     );
-    const rem = Math.max(0, round2(split.debt - others));
+    const rem = Math.max(0, round2(payDue - others));
     setAmounts((a) => ({ ...a, [key]: rem > 0 ? rem.toFixed(2) : '' }));
   };
 
@@ -177,34 +181,12 @@ export function PaymentModal({
       return;
     }
 
-    for (const opt of METHOD_OPTIONS) {
-      if (selected.has(opt.key) && parseAmount(opt.key) <= 0) {
-        setErrorMsg(`กรุณากรอกจำนวนเงินที่รับเป็น${opt.display}`);
-        return;
-      }
-    }
-
-    const nonCash = round2(parseAmount('transfer') + parseAmount('card'));
-    if (nonCash - split.debt > 0.004) {
-      setErrorMsg(
-        `ยอดโอนและบัตรรวมกัน ${money(nonCash)} บาท เกินยอดค้างชำระ ${money(split.debt)} บาท`,
-      );
+    const built = buildPayments(amounts, selected, payDue);
+    if (built.error) {
+      setErrorMsg(built.error);
       return;
     }
-
-    const payments: PaymentInput[] = [];
-    const trAmt = parseAmount('transfer');
-    const cardAmt = parseAmount('card');
-    const cashAmt = round2(Math.min(parseAmount('cash'), Math.max(0, split.debt - nonCash)));
-
-    if (trAmt > 0) payments.push({ amount: trAmt, method: 'โอน', by_name: staffName, wait: true });
-    if (cardAmt > 0) payments.push({ amount: cardAmt, method: 'บัตรเครดิต', by_name: staffName });
-    if (cashAmt > 0) payments.push({ amount: cashAmt, method: 'เงินสด', by_name: staffName });
-
-    if (payments.length === 0) {
-      setErrorMsg('กรุณากรอกจำนวนเงินให้ถูกต้อง');
-      return;
-    }
+    const payments = built.payments.map((p) => ({ ...p, by_name: staffName }));
 
     const idempotencyKey = idempotencyStore.getOrCreate(attemptKey);
     setSubmitting(true);
@@ -333,6 +315,14 @@ export function PaymentModal({
             </span>
             <span className="text-sm font-medium text-slate-500">บาท</span>
           </div>
+
+          {held && held.held > 0.004 && (
+            <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 tabular-nums">
+              ตรวจไม่ผ่าน:{' '}
+              {held.now > 0.004 ? `เก็บค่าตรวจ ${money(held.now)} บาท` : 'ค่าตรวจชำระแล้ว'} · อีก{' '}
+              {money(held.held)} บาท พักไว้จนตรวจซ้ำผ่าน
+            </div>
+          )}
 
           {bill.ins_premium > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-2 border-t border-slate-200/80 pt-2.5 text-xs text-slate-600 tabular-nums">
@@ -585,7 +575,7 @@ export function PaymentModal({
                   <>
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                     <span>
-                      รับชำระครบ <b className="tabular-nums">{money(totalEntered)}</b> บาท
+                      {held && held.now > 0.004 ? 'รับค่าตรวจครบ' : 'รับชำระครบ'} <b className="tabular-nums">{money(totalEntered)}</b> บาท
                       {changeAmount > 0 && (
                         <>
                           {' '}

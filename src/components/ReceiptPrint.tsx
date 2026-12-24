@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import qrcode from 'qrcode-generator';
 import { Printer, Receipt, FileText, QrCode } from 'lucide-react';
@@ -17,6 +17,7 @@ import {
   receiptTitle,
   round2,
 } from '../lib/format.ts';
+import { api } from '../lib/api.ts';
 import { Modal } from './Modal.tsx';
 
 export const DEFAULT_RECEIPT_OPTIONS: ReceiptOptions = {
@@ -42,6 +43,31 @@ export function makeQrSvg(text: string): string {
   } catch {
     return '';
   }
+}
+
+/** รายการเยอะจนล้นหน้า: ลดขนาดตัวอักษรทีละนิดจนพอดี (เหมือน rcShrink ของ v1) */
+function shrinkToFit(sheet: HTMLElement): void {
+  sheet.querySelectorAll<HTMLElement>('.rcx-copy').forEach((c) => {
+    const full = c.classList.contains('full');
+    let size = full ? 11 : 9.5;
+    const over = () => c.scrollHeight > c.clientHeight + 1;
+    c.classList.remove('dense');
+    Object.assign(c.style, { fontSize: `${size}pt`, zoom: '', width: '', height: '' });
+    if (!over()) return;
+    c.classList.add('dense');
+    while (over() && size > 7.5) {
+      size -= 0.25;
+      c.style.fontSize = `${size}pt`;
+    }
+    if (over()) {
+      const zoom = Math.floor((c.clientHeight / c.scrollHeight) * 100) / 100;
+      Object.assign(c.style, {
+        zoom: String(zoom),
+        width: `${210 / zoom}mm`,
+        height: `${(full ? 297 : 148.5) / zoom}mm`,
+      });
+    }
+  });
 }
 
 export interface ReceiptPrintProps {
@@ -107,10 +133,9 @@ function ReceiptCopy({
 
   const showQr = !isShop || Boolean(opts.shopQr);
   const items = bill.items || [];
-  const isDense = !fullPage && items.length >= 8;
 
   return (
-    <section className={`rcx-copy${fullPage ? ' full' : ''}${isDense ? ' dense' : ''}`}>
+    <section className={`rcx-copy${fullPage ? ' full' : ''}`}>
       <header className="rcx-h">
         {Boolean(opts.logo) && (
           <div className="rcx-logo" style={{ background: '#fff', border: 'none', padding: 0, overflow: 'hidden' }}>
@@ -326,6 +351,20 @@ export function ReceiptPrint({
   const [scale, setScale] = useState(1);
   const [scaledHeight, setScaledHeight] = useState<number | undefined>(undefined);
 
+  // ทุกครั้งที่เนื้อหาเปลี่ยน และอีกครั้งเมื่อฟอนต์โหลดเสร็จ
+  useLayoutEffect(() => {
+    if (sheetRef.current) shrinkToFit(sheetRef.current);
+  });
+  useEffect(() => {
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive && sheetRef.current) shrinkToFit(sheetRef.current);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (mode !== 'a4' || !fitPreview) {
       setScale(1);
@@ -485,8 +524,6 @@ export interface ReceiptPrintModalProps {
   branch?: Partial<Branch> | null;
   options?: Partial<ReceiptOptions>;
   lineOaId?: string;
-  lineCode?: string | null;
-  customerLinkedLine?: boolean;
   /** Optional post-save summary banner (change & paid amount). */
   afterSave?: { paid: number; change: number };
 }
@@ -502,12 +539,47 @@ export function ReceiptPrintModal({
   branch,
   options,
   lineOaId,
-  lineCode,
-  customerLinkedLine,
   afterSave,
 }: ReceiptPrintModalProps) {
   const [mode, setMode] = useState<'a4' | 'slip'>('a4');
   const [printing, setPrinting] = useState(false);
+  const [lineLink, setLineLink] = useState<{ code: string | null; linked: boolean }>({
+    code: null,
+    linked: false,
+  });
+  const [lineLoading, setLineLoading] = useState(false);
+
+  // รหัสผูก LINE ของลูกค้าในบิลนี้ (ไม่ขึ้นถ้าผูกไว้แล้ว)
+  const customerId = bill?.customer_id ?? null;
+  const wantLine = open && options?.line !== false && Boolean(lineOaId?.trim()) && customerId !== null;
+  useEffect(() => {
+    setLineLink({ code: null, linked: false });
+    if (!wantLine) return;
+    let alive = true;
+    setLineLoading(true);
+    void (async () => {
+      try {
+        const cust = await api
+          .from<{ line_user_id: string | null }>('customers')
+          .select('line_user_id')
+          .eq('id', customerId)
+          .single();
+        if (cust.error || !alive) return;
+        if (cust.data?.line_user_id) {
+          setLineLink({ code: null, linked: true });
+          return;
+        }
+        const res = await api.rpc<string>('line_code_for', { p_customer: customerId });
+        if (alive && !res.error) setLineLink({ code: res.data, linked: false });
+      } finally {
+        if (alive) setLineLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+      setLineLoading(false);
+    };
+  }, [wantLine, customerId]);
 
   const handlePrint = () => {
     setPrinting(true);
@@ -576,6 +648,7 @@ export function ReceiptPrintModal({
               <button
                 type="button"
                 onClick={handlePrint}
+                disabled={lineLoading}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700"
               >
                 <Printer className="h-4 w-4" />
@@ -619,8 +692,8 @@ export function ReceiptPrintModal({
               options={opts}
               mode={mode}
               lineOaId={lineOaId}
-              lineCode={lineCode}
-              customerLinkedLine={customerLinkedLine}
+              lineCode={lineLink.code}
+              customerLinkedLine={lineLink.linked}
               fitPreview
             />
           </div>
@@ -629,15 +702,15 @@ export function ReceiptPrintModal({
 
       {printing &&
         createPortal(
-          <div className="rcx-print-root hidden print:block">
+          <div className="rcx-print-root">
             <ReceiptPrint
               bill={bill}
               branch={branch}
               options={opts}
               mode={mode}
               lineOaId={lineOaId}
-              lineCode={lineCode}
-              customerLinkedLine={customerLinkedLine}
+              lineCode={lineLink.code}
+              customerLinkedLine={lineLink.linked}
               fitPreview={false}
             />
           </div>,

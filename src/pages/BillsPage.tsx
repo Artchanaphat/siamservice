@@ -10,6 +10,7 @@ import {
   FileCheck2,
   FileText,
   Paperclip,
+  Pencil,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -40,6 +41,7 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
+import { EditBillModal } from '../components/EditBillModal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
 import { ReceiptPrintModal } from '../components/ReceiptPrint.tsx';
 
@@ -92,6 +94,7 @@ export function BillsPage({
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
   const [payBill, setPayBill] = useState<Bill | null>(null);
   const [printBill, setPrintBill] = useState<Bill | null>(null);
+  const [editing, setEditing] = useState(false);
 
   // Detail modal states
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -130,7 +133,7 @@ export function BillsPage({
     try {
       const q = api
         .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),bill_requests(*),bill_edits(*)')
+        .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*),bill_edits(*)')
         .order('bill_at', { ascending: false })
         .limit(400);
 
@@ -183,7 +186,7 @@ export function BillsPage({
       openedInitialRef.current = initialBillId;
       void api
         .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),bill_requests(*),bill_edits(*)')
+        .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*),bill_edits(*)')
         .eq('id', initialBillId)
         .single()
         .then((res) => {
@@ -236,7 +239,7 @@ export function BillsPage({
     async (billId: number) => {
       const res = await api
         .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),bill_requests(*),bill_edits(*)')
+        .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*),bill_edits(*)')
         .eq('id', billId)
         .single();
       if (res.data) {
@@ -788,9 +791,17 @@ export function BillsPage({
         )}
       </div>
 
+      {selectedBill && editing && (
+        <EditBillModal
+          bill={selectedBill}
+          onClose={() => setEditing(false)}
+          onSaved={() => reloadSelectedBill(selectedBill.id)}
+        />
+      )}
+
       {/* Bill Detail Modal */}
       <Modal
-        open={Boolean(selectedBill)}
+        open={Boolean(selectedBill) && !editing}
         onClose={() => setSelectedBill(null)}
         size="xl"
         title={
@@ -853,6 +864,17 @@ export function BillsPage({
                 <Printer className="h-4 w-4 text-sky-600" />
                 พิมพ์ใบเสร็จ A4
               </button>
+
+              {isManager && selectedBill.status !== 'void' && (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="saas-btn-secondary text-xs"
+                >
+                  <Pencil className="h-4 w-4 text-amber-600" />
+                  แก้ไขบิล
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1144,6 +1166,19 @@ export function BillsPage({
                 </div>
               )}
             </div>
+
+            {(selectedBill.bill_edits || []).length > 0 && (
+              <div className="space-y-2 border-t border-slate-100 pt-4">
+                <h3 className="text-sm font-semibold text-slate-900">ประวัติการแก้ไข</h3>
+                <ul className="space-y-1.5 text-xs text-slate-600">
+                  {(selectedBill.bill_edits || []).map((ed) => (
+                    <li key={ed.id}>
+                      {formatDateTimeThai(ed.edited_at)} · {ed.what} · โดย {ed.by_name || '-'}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Void / Refund Request & Approval */}
             <div className="space-y-3 border-t border-slate-100 pt-4">

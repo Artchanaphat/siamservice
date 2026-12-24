@@ -324,8 +324,8 @@
   transform-origin: top left;
   display: flex;
   flex-direction: column;
-  color: #111827;
-  font-family: "Sarabun", "Noto Sans Thai", Tahoma, sans-serif;
+  color: #111;
+  font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', Tahoma, sans-serif;
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.16);
 }
 
@@ -353,18 +353,19 @@
   left: 0;
   right: 0;
   top: 148.5mm;
-  border-top: 0.35mm dashed #64748b;
+  border-top: 0.35mm dashed #777;
   height: 0;
   text-align: center;
 }
 
 .rcx-cut span {
+  line-height: normal;
   position: relative;
-  top: -2.4mm;
+  top: -2.3mm;
   background: #ffffff;
   padding: 0 3mm;
   font-size: 7.5pt;
-  color: #64748b;
+  color: #666;
 }
 
 .rcx-h {
@@ -463,6 +464,7 @@
 }
 
 .rcx-doc th {
+  font-size: 13px;
   font-weight: 400;
   color: #6b7280;
   text-align: right;
@@ -473,7 +475,7 @@
   font-weight: 600;
   text-align: right;
   padding: 0;
-  color: #111827;
+  color: #111;
 }
 
 .rcx-info {
@@ -507,11 +509,14 @@
 }
 
 .rcx-tbl {
+  font-size: 14px;
   width: 100%;
   border-collapse: collapse;
 }
 
 .rcx-tbl th {
+  border-bottom: 1px solid #dfe8f5;
+  white-space: nowrap;
   background: #eef1fa;
   color: #14248f;
   font-size: 8.5pt;
@@ -663,7 +668,7 @@
 
 .rcx-sign i {
   display: block;
-  border-bottom: 0.3mm dotted #334155;
+  border-bottom: 0.3mm dotted #333;
   height: 9mm;
   margin-bottom: 1mm;
 }
@@ -678,7 +683,6 @@
   gap: 1.2mm;
   padding-top: 5mm;
   padding-bottom: 4mm;
-  font-size: 8.2pt;
 }
 
 .rcx-copy.dense .rcx-tbl td {
@@ -721,13 +725,19 @@
   width: 72mm;
   margin: 0 auto;
   background: #ffffff;
-  color: #111827;
-  font-family: "Sarabun", "Noto Sans Thai", Tahoma, sans-serif;
+  color: #111;
+  font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', Tahoma, sans-serif;
   font-size: 9.5pt;
   line-height: 1.4;
   padding: 4mm 3mm;
   border: 1px solid #e2e8f0;
   border-radius: 0.5rem;
+}
+
+.rcx-print-root {
+  position: fixed;
+  left: -10000px;
+  top: 0;
 }
 
 @media print {

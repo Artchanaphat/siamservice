@@ -43,6 +43,7 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
+import { failedInspectionDue, isInspectionFailed, latestQueue } from '../lib/pay.ts';
 import { Modal } from '../components/Modal.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
@@ -116,9 +117,11 @@ function getDltJob(bill: Bill): DltJob | null {
   return Array.isArray(bill.dlt_jobs) ? (bill.dlt_jobs[0] ?? null) : bill.dlt_jobs;
 }
 
-function getQueueLink(bill: Bill): InspQueueItem | null {
-  if (!bill.insp_queue) return null;
-  return Array.isArray(bill.insp_queue) ? (bill.insp_queue[0] ?? null) : bill.insp_queue;
+const getQueueLink = latestQueue;
+
+/** ตรวจไม่ผ่าน: งานขนส่งพักไว้จนตรวจซ้ำผ่าน (งานที่ยื่นจนได้ป้าย/เสร็จไปแล้วไม่นับ) */
+function isDltHeld(bill: Bill, status: DltStatus): boolean {
+  return status !== 'plate' && status !== 'done' && isInspectionFailed(bill);
 }
 
 function isDltBill(bill: Bill, settings: AppSettings): boolean {
@@ -826,19 +829,25 @@ export function OperationsPage({
     });
   }, [dltRows, dltStage, dltLateOnly, effectiveSearch]);
 
+  // รถตรวจไม่ผ่านเลือกทำเป็นชุดหรือพิมพ์ใบนำส่งไม่ได้
+  const selectableDltRows = useMemo(
+    () => filteredDltRows.filter((r) => !isDltHeld(r.bill, r.status)),
+    [filteredDltRows],
+  );
+
   const selectedDltRows = useMemo(
-    () => filteredDltRows.filter((r) => selectedDltIds.includes(r.bill.id)),
-    [filteredDltRows, selectedDltIds],
+    () => selectableDltRows.filter((r) => selectedDltIds.includes(r.bill.id)),
+    [selectableDltRows, selectedDltIds],
   );
 
   const allFilteredDltSelected =
-    filteredDltRows.length > 0 && selectedDltRows.length === filteredDltRows.length;
+    selectableDltRows.length > 0 && selectedDltRows.length === selectableDltRows.length;
 
   const toggleSelectAllDlt = () => {
     if (allFilteredDltSelected) {
       setSelectedDltIds([]);
     } else {
-      setSelectedDltIds(filteredDltRows.map((r) => r.bill.id));
+      setSelectedDltIds(selectableDltRows.map((r) => r.bill.id));
     }
   };
 
@@ -1123,6 +1132,9 @@ export function OperationsPage({
                 const job = getDltJob(bill);
                 const dltSt: DltStatus = job?.status || 'received';
                 const delivered = Boolean(bill.delivered_at);
+                const inspFailed = isInspectionFailed(bill);
+                const failDue = failedInspectionDue(bill);
+                const dltHeld = needDlt && isDltHeld(bill, dltSt);
 
                 const steps: Array<{
                   label: string;
@@ -1158,12 +1170,20 @@ export function OperationsPage({
                         ? 'ครบแล้ว'
                         : pendTr > 0
                           ? `โอนรอตรวจ ${money(pendTr).replace(/\.00$/, '')}`
+                          : inspFailed
+                            ? failDue.now > 0.004
+                              ? `ค่าตรวจ ${money(failDue.now).replace(/\.00$/, '')} · ที่เหลือพักไว้`
+                              : 'พักไว้ รอตรวจผ่าน'
                           : `ค้าง ${money(debt).replace(/\.00$/, '')} ฿`,
                     tone: debt <= 0.004 ? 'done' : 'warn',
                   },
                   {
                     label: '4. งานขนส่ง',
-                    sub: !needDlt ? 'ไม่ต้องยื่น' : DLT_STAGE_META[dltSt].label,
+                    sub: !needDlt
+                      ? 'ไม่ต้องยื่น'
+                      : dltHeld
+                        ? 'พักไว้ รอตรวจผ่าน'
+                        : DLT_STAGE_META[dltSt].label,
                     tone: !needDlt ? 'skip' : dltSt === 'done' ? 'done' : 'warn',
                   },
                   {
@@ -1429,7 +1449,8 @@ export function OperationsPage({
                   filteredDltRows.map(({ bill, job, status, late }) => {
                     const meta = DLT_STAGE_META[status];
                     const isBusy = busyId === `dlt-${bill.id}`;
-                    const isSelected = selectedDltIds.includes(bill.id);
+                    const held = isDltHeld(bill, status);
+                    const isSelected = !held && selectedDltIds.includes(bill.id);
                     const { actualCost, cleanNote } = parseActualDltCost(job?.note);
                     const billedDlt = calcBilledDltAmount(bill, settings);
                     const variance =
@@ -1441,6 +1462,7 @@ export function OperationsPage({
                           <input
                             type="checkbox"
                             checked={isSelected}
+                            disabled={held}
                             onChange={() => toggleSelectOneDlt(bill.id)}
                             aria-label={`เลือกบิล ${bill.bill_no || bill.id}`}
                             className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-600"
@@ -1474,7 +1496,7 @@ export function OperationsPage({
                         </td>
                         <td className="align-top">
                           <select
-                            disabled={isBusy}
+                            disabled={isBusy || held}
                             value={status}
                             onChange={(e) =>
                               void updateDltJob(bill, e.target.value as DltStatus)
@@ -1487,6 +1509,11 @@ export function OperationsPage({
                             <option value="plate">รอป้าย-เล่ม</option>
                             <option value="done">เสร็จสิ้น</option>
                           </select>
+                          {held && (
+                            <span className="saas-badge saas-badge-rose mt-1.5 whitespace-nowrap">
+                              ตรวจไม่ผ่าน พักไว้
+                            </span>
+                          )}
                           {job?.updated_at && (
                             <div className="mt-1 text-[11px] text-slate-400">
                               อัปเดต {formatDateTimeThai(job.updated_at)}
@@ -1522,7 +1549,7 @@ export function OperationsPage({
                         </td>
                         <td className="w-px whitespace-nowrap align-top text-right">
                           <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                            {meta.next && (
+                            {meta.next && !held && (
                               <button
                                 type="button"
                                 disabled={isBusy}
