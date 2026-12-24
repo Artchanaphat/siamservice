@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bell,
   Building2,
+  Check,
   ChevronDown,
   ClipboardList,
   Home,
@@ -161,6 +162,7 @@ export function Layout({
   children,
 }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [branchOpen, setBranchOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(searchValue);
@@ -183,10 +185,14 @@ export function Layout({
       const target = e.target as Node;
       if (bellRef.current && !bellRef.current.contains(target)) setBellOpen(false);
       if (profileRef.current && !profileRef.current.contains(target)) setProfileOpen(false);
+      if (!(target instanceof Element) || !target.closest('[data-branch-switcher]')) {
+        setBranchOpen(false);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDrawerOpen(false);
+        setBranchOpen(false);
         setBellOpen(false);
         setProfileOpen(false);
       }
@@ -313,23 +319,60 @@ export function Layout({
       {branches.length > 0 && (
         <div className="border-b border-[#262A34] px-3 py-3">
           {isOwner && branches.length > 1 && onSelectBranch ? (
-            <label className="group relative flex items-center gap-2 rounded-lg border border-[#262A34] bg-[#1A1D24] px-3 py-2 transition-colors hover:border-zinc-600 focus-within:border-zinc-400 focus-within:ring-2 focus-within:ring-white/10">
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-[#D4D4D8]" />
-              <select
-                value={currentBranch?.id ?? ''}
-                onChange={(e) => onSelectBranch(Number(e.target.value))}
-                style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
-                className="w-full cursor-pointer appearance-none bg-transparent bg-none pr-6 text-xs font-semibold text-zinc-100 focus:outline-none"
+            <div className="relative" data-branch-switcher="">
+              <button
+                type="button"
+                onClick={() => setBranchOpen((o) => !o)}
+                aria-haspopup="listbox"
+                aria-expanded={branchOpen}
                 aria-label="เลือกสาขา"
+                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold text-zinc-100 transition-colors focus:outline-none ${
+                  branchOpen
+                    ? 'border-zinc-500 bg-[#222631] ring-2 ring-white/10'
+                    : 'border-[#262A34] bg-[#1A1D24] hover:border-zinc-600 hover:bg-[#20242E]'
+                }`}
               >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id} className="bg-[#111318] text-zinc-100">
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
-            </label>
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
+                <span className="flex-1 truncate">{currentBranch?.name || 'สยามเซอร์วิส'}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 ${
+                    branchOpen ? 'rotate-180 text-zinc-200' : ''
+                  }`}
+                />
+              </button>
+
+              {branchOpen && (
+                <div
+                  role="listbox"
+                  aria-label="รายชื่อสาขา"
+                  className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-[#2E3340] bg-[#181B22] p-1 shadow-[0_12px_28px_rgba(0,0,0,0.45)] animate-[saas-modal-in_120ms_ease-out]"
+                >
+                  {branches.map((b) => {
+                    const selected = b.id === currentBranch?.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          onSelectBranch(b.id);
+                          setBranchOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                          selected
+                            ? 'bg-white/[0.10] text-white'
+                            : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+                        }`}
+                      >
+                        <span className="flex-1 truncate">{b.name}</span>
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-zinc-100" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="flex items-center gap-2 rounded-lg border border-[#262A34] bg-[#1A1D24] px-3 py-2 text-xs font-semibold text-zinc-200">
               <Building2 className="h-3.5 w-3.5 shrink-0 text-[#D4D4D8]" />
