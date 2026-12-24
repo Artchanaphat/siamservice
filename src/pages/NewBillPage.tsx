@@ -1869,7 +1869,11 @@ export function NewBillPage({
                   กรอกข้อมูลรถหรือเลือกรายการบริการเพื่อคำนวณยอด
                 </div>
               ) : (
-                <div className="mb-4 max-h-[420px] space-y-2 overflow-y-auto text-sm">
+                <div
+                  className={`mb-4 space-y-2.5 text-sm ${
+                    summary.displayLines.length > 10 ? 'max-h-[420px] overflow-y-auto pr-1.5' : ''
+                  }`}
+                >
                   {summary.displayLines.map(([lbl, amt], i) => (
                     <div key={`${lbl}-${i}`} className="flex items-center justify-between gap-2">
                       <span className="truncate text-slate-600">{lbl}</span>
