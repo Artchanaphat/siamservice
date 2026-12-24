@@ -5,8 +5,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
-  ExternalLink,
-  PackageCheck,
   Play,
   Plus,
   Printer,
@@ -44,8 +42,11 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { splitQueue } from '../lib/daily.ts';
+import { trackGroup, trackNext, type TrackFacts, type TrackGroup } from '../lib/track.ts';
 import { failedInspectionDue, isInspectionFailed, latestQueue } from '../lib/pay.ts';
 import { Modal } from '../components/Modal.tsx';
+import { PaymentModal } from '../components/PaymentModal.tsx';
+import { TrackRow } from '../components/TrackRow.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
 export type OperationsTab = 'queue' | 'track' | 'dlt';
@@ -238,9 +239,8 @@ export function OperationsPage({
   const [localSearch, setLocalSearch] = useState('');
 
   // Track filters
-  const [trackFilter, setTrackFilter] = useState<
-    'all' | 'need_insp' | 'need_dlt' | 'undelivered'
-  >('all');
+  const [trackFilter, setTrackFilter] = useState<'todo' | TrackGroup>('todo');
+  const [payBillId, setPayBillId] = useState<number | null>(null);
   const [trackLimit, setTrackLimit] = useState(20);
 
   // DLT filters & batch selection
@@ -265,7 +265,8 @@ export function OperationsPage({
     mode: 'queue' | 'bill';
     queueItem?: InspQueueItem;
     bill?: Bill;
-    result: 'pass' | 'fail';
+    /** ว่าง = ยังไม่ได้เลือกผล ต้องเลือกก่อนบันทึก */
+    result: 'pass' | 'fail' | '';
     reason: string;
     retest: string;
     note: string;
@@ -412,6 +413,10 @@ export function OperationsPage({
   const handleSaveInspModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inspModal) return;
+    if (!inspModal.result) {
+      onNotify('กรุณาเลือกผลตรวจ ผ่าน หรือ ไม่ผ่าน', 'error');
+      return;
+    }
     setSavingInsp(true);
     try {
       const nowIso = new Date().toISOString();
@@ -455,7 +460,21 @@ export function OperationsPage({
           note: inspModal.note.trim(),
         });
         if (bRes.error) throw new Error(bRes.error.message);
-        onNotify('บันทึกผลตรวจสภาพในบิลเรียบร้อย', 'success');
+        // ระบบยึดผลจากคิวก่อนผลในบิล ถ้าไม่แก้คิวด้วย รถที่ตรวจซ้ำผ่านจะยังค้างว่าไม่ผ่าน
+        const queue = getQueueLink(inspModal.bill);
+        if (queue && queue.status !== inspModal.result) {
+          const qRes = await api
+            .from('insp_queue')
+            .update({
+              status: inspModal.result,
+              finished_at: nowIso,
+              retest_date: inspModal.result === 'fail' ? inspModal.retest || null : null,
+              updated_by_name: user.name,
+            })
+            .eq('id', queue.id);
+          if (qRes.error) throw new Error(qRes.error.message);
+        }
+        onNotify('บันทึกผลตรวจสภาพเรียบร้อย', 'success');
         setInspModal(null);
         onDataChanged();
         void loadBills();
@@ -767,43 +786,57 @@ export function OperationsPage({
     return { total: queueItems.length, wait, check, pass, fail };
   }, [queueItems]);
 
-  // Track counts & filtered bills
-  const trackCounts = useMemo(() => {
-    let needInsp = 0;
-    let needDlt = 0;
-    let undelivered = 0;
-    for (const b of bills) {
-      const q = getQueueLink(b);
-      const inspState =
-        q?.status === 'pass' || q?.status === 'fail' ? q.status : b.insp_result || '';
-      if (hasInspectionItem(b) && inspState !== 'pass') needInsp++;
-      const job = getDltJob(b);
-      if (isDltBill(b, settings) && (job?.status || 'received') !== 'done') needDlt++;
-      if (!b.delivered_at) undelivered++;
-    }
-    return { all: bills.length, needInsp, needDlt, undelivered };
-  }, [bills, settings]);
+  // ติดตามงาน: รถแต่ละคันมีงานถัดไปอย่างเดียว
+  const isMgr = user.role === 'owner' || user.role === 'head';
+  const trackRows = useMemo(
+    () =>
+      bills.map((bill) => {
+        const q = getQueueLink(bill);
+        const job = getDltJob(bill);
+        const facts: TrackFacts = {
+          needInsp: hasInspectionItem(bill),
+          insp:
+            q?.status === 'pass' || q?.status === 'fail' ? q.status : bill.insp_result || '',
+          debt: confirmedDebt(bill),
+          pending: pendingTransferTotal(bill),
+          failDue: failedInspectionDue(bill).now,
+          needDlt: isDltBill(bill, settings),
+          dlt: job?.status || 'received',
+          delivered: Boolean(bill.delivered_at),
+          canRetest: isMgr,
+        };
+        const step = trackNext(facts);
+        return { bill, job, facts, step, group: trackGroup(step) };
+      }),
+    [bills, settings, isMgr],
+  );
 
-  const filteredTrackBills = useMemo(() => {
-    return bills.filter((b) => {
-      const q = getQueueLink(b);
-      const inspState =
-        q?.status === 'pass' || q?.status === 'fail' ? q.status : b.insp_result || '';
-      const job = getDltJob(b);
-      if (trackFilter === 'need_insp' && !(hasInspectionItem(b) && inspState !== 'pass')) {
-        return false;
-      }
-      if (trackFilter === 'need_dlt' && !(isDltBill(b, settings) && (job?.status || 'received') !== 'done')) {
-        return false;
-      }
-      if (trackFilter === 'undelivered' && b.delivered_at) return false;
-      if (effectiveSearch) {
-        const hay = `${b.bill_no || ''} ${b.snapshot?.plate || ''} ${b.snapshot?.prov || ''} ${b.snapshot?.name || ''} ${b.snapshot?.tel || ''}`.toLowerCase();
-        if (!hay.includes(effectiveSearch)) return false;
-      }
-      return true;
-    });
-  }, [bills, settings, trackFilter, effectiveSearch]);
+  const trackCounts = useMemo(() => {
+    const n: Record<'todo' | TrackGroup, number> = {
+      todo: 0, insp: 0, pay: 0, dlt: 0, deliver: 0, done: 0,
+    };
+    for (const row of trackRows) {
+      n[row.group]++;
+      if (row.group !== 'done') n.todo++;
+    }
+    return n;
+  }, [trackRows]);
+
+  // ค้นหาแล้วหาในทุกงาน จะได้ไม่ต้องรู้ก่อนว่ารถอยู่ขั้นไหน
+  const filteredTrackRows = useMemo(
+    () =>
+      trackRows.filter(({ bill: b, group }) => {
+        if (effectiveSearch) {
+          return `${b.bill_no || ''} ${b.snapshot?.plate || ''} ${b.snapshot?.prov || ''} ${b.snapshot?.name || ''} ${b.snapshot?.tel || ''}`
+            .toLowerCase()
+            .includes(effectiveSearch);
+        }
+        return trackFilter === 'todo' ? group !== 'done' : group === trackFilter;
+      }),
+    [trackRows, trackFilter, effectiveSearch],
+  );
+
+  const payBill = bills.find((b) => b.id === payBillId) || null;
 
   // DLT bills
   const dltRows = useMemo(() => {
@@ -1086,17 +1119,19 @@ export function OperationsPage({
         </div>
       )}
 
-      {/* TAB 2: TRACK (5-Step Pipeline) */}
+      {/* TAB 2: TRACK */}
       {activeTab === 'track' && (
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="saas-tabs flex-wrap">
+            <div className="saas-tabs grid w-full grid-cols-3 sm:flex sm:w-auto sm:flex-wrap">
               {(
                 [
-                  ['all', `ทั้งหมด (${trackCounts.all})`],
-                  ['need_insp', `รอตรวจสภาพ (${trackCounts.needInsp})`],
-                  ['need_dlt', `รอส่งขนส่ง (${trackCounts.needDlt})`],
-                  ['undelivered', `รอส่งมอบลูกค้า (${trackCounts.undelivered})`],
+                  ['todo', `ต้องทำต่อ (${trackCounts.todo})`],
+                  ['insp', `ตรวจสภาพ (${trackCounts.insp})`],
+                  ['pay', `รับเงิน (${trackCounts.pay})`],
+                  ['dlt', `งานขนส่ง (${trackCounts.dlt})`],
+                  ['deliver', `รอส่งมอบ (${trackCounts.deliver})`],
+                  ['done', `เสร็จแล้ว (${trackCounts.done})`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -1104,9 +1139,10 @@ export function OperationsPage({
                   type="button"
                   onClick={() => {
                     setTrackFilter(key);
+                    setLocalSearch('');
                     setTrackLimit(20);
                   }}
-                  className={`saas-tab tabular-nums ${trackFilter === key ? 'saas-tab-active' : ''}`}
+                  className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-1 text-sm tabular-nums sm:px-3 ${!effectiveSearch && trackFilter === key ? 'saas-tab-active' : ''}`}
                 >
                   {label}
                 </button>
@@ -1129,7 +1165,7 @@ export function OperationsPage({
               <button
                 type="button"
                 onClick={() => void loadBills()}
-                className="saas-btn-secondary min-h-[40px] shrink-0 px-3 text-xs"
+                className="saas-btn-secondary shrink-0"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1139,206 +1175,70 @@ export function OperationsPage({
 
           {billsLoading && bills.length === 0 ? (
             <div className="saas-card saas-empty">กำลังโหลดรายการติดตามงาน...</div>
-          ) : filteredTrackBills.length === 0 ? (
-            <div className="saas-card saas-empty">ไม่พบรายการงานตามเงื่อนไขที่เลือก</div>
+          ) : filteredTrackRows.length === 0 ? (
+            <div className="saas-card saas-empty">
+              {effectiveSearch
+                ? 'ไม่พบรถหรือบิลที่ค้นหา'
+                : trackFilter === 'todo'
+                  ? 'ไม่มีงานค้าง'
+                  : 'ไม่มีรถในขั้นนี้'}
+            </div>
           ) : (
             <div className="space-y-3">
-              {filteredTrackBills.slice(0, trackLimit).map((bill) => {
-                const needInsp = hasInspectionItem(bill);
-                const qLink = getQueueLink(bill);
-                const inspState =
-                  qLink?.status === 'pass' || qLink?.status === 'fail'
-                    ? qLink.status
-                    : bill.insp_result || '';
-                const debt = confirmedDebt(bill);
-                const pendTr = pendingTransferTotal(bill);
-                const needDlt = isDltBill(bill, settings);
-                const job = getDltJob(bill);
-                const dltSt: DltStatus = job?.status || 'received';
-                const delivered = Boolean(bill.delivered_at);
-                const inspFailed = isInspectionFailed(bill);
-                const failDue = failedInspectionDue(bill);
-                const dltHeld = needDlt && isDltHeld(bill, dltSt);
+              {effectiveSearch && (
+                <p className="text-sm text-slate-600">
+                  พบ {filteredTrackRows.length} รายการ จากทุกงาน
+                </p>
+              )}
+              <ul className="saas-card divide-y divide-slate-200 overflow-hidden">
+                {filteredTrackRows.slice(0, trackLimit).map(({ bill, job, facts, step }) => {
+                  const meta = DLT_STAGE_META[facts.dlt];
+                  const held = isDltHeld(bill, facts.dlt);
+                  const late = facts.needDlt ? getDltLateDays(bill, job, settings) : null;
+                  return (
+                    <TrackRow
+                      key={bill.id}
+                      bill={bill}
+                      facts={facts}
+                      step={step}
+                      dltLabel={held ? 'พักไว้ รอตรวจผ่าน' : meta.label}
+                      dltNextLabel={
+                        !facts.needDlt || held || !meta.next
+                          ? ''
+                          : meta.next === 'done'
+                            ? 'งานขนส่งเสร็จแล้ว'
+                            : meta.nextLabel || ''
+                      }
+                      dltLateDays={late?.isLate ? late.days : 0}
+                      isMgr={isMgr}
+                      busy={busyId === `del-${bill.id}` || busyId === `dlt-${bill.id}`}
+                      onInspect={() =>
+                        setInspModal({
+                          mode: 'bill',
+                          bill,
+                          result: '',
+                          reason: bill.insp_reason || '',
+                          retest: bill.insp_retest || '',
+                          note: bill.insp_note || '',
+                        })
+                      }
+                      onPay={() => setPayBillId(bill.id)}
+                      onDltNext={() => meta.next && void updateDltJob(bill, meta.next)}
+                      onDeliver={() => void handleToggleDelivered(bill)}
+                      onOpenBill={() => onOpenBill(bill.id)}
+                    />
+                  );
+                })}
+              </ul>
 
-                const steps: Array<{
-                  label: string;
-                  sub: string;
-                  tone: 'done' | 'warn' | 'fail' | 'idle' | 'skip';
-                }> = [
-                  {
-                    label: '1. รับเรื่อง',
-                    sub: formatDateThai(bill.bill_at),
-                    tone: 'done',
-                  },
-                  {
-                    label: '2. ตรวจสภาพ',
-                    sub: !needInsp
-                      ? 'ไม่ต้องตรวจ'
-                      : inspState === 'pass'
-                        ? 'ผ่าน'
-                        : inspState === 'fail'
-                          ? 'ไม่ผ่าน'
-                          : 'รอผลตรวจ',
-                    tone: !needInsp
-                      ? 'skip'
-                      : inspState === 'pass'
-                        ? 'done'
-                        : inspState === 'fail'
-                          ? 'fail'
-                          : 'warn',
-                  },
-                  {
-                    label: '3. ชำระเงิน',
-                    sub:
-                      debt <= 0.004
-                        ? 'ครบแล้ว'
-                        : pendTr > 0
-                          ? `โอนรอตรวจ ${money(pendTr).replace(/\.00$/, '')}`
-                          : inspFailed
-                            ? failDue.now > 0.004
-                              ? `ค่าตรวจ ${money(failDue.now).replace(/\.00$/, '')} · ที่เหลือพักไว้`
-                              : 'พักไว้ รอตรวจผ่าน'
-                          : `ค้าง ${money(debt).replace(/\.00$/, '')} ฿`,
-                    tone: debt <= 0.004 ? 'done' : 'warn',
-                  },
-                  {
-                    label: '4. งานขนส่ง',
-                    sub: !needDlt
-                      ? 'ไม่ต้องยื่น'
-                      : dltHeld
-                        ? 'พักไว้ รอตรวจผ่าน'
-                        : DLT_STAGE_META[dltSt].label,
-                    tone: !needDlt ? 'skip' : dltSt === 'done' ? 'done' : 'warn',
-                  },
-                  {
-                    label: '5. ส่งมอบลูกค้า',
-                    sub: delivered ? formatDateThai(bill.delivered_at) : 'รอส่งมอบ',
-                    tone: delivered ? 'done' : 'idle',
-                  },
-                ];
-
-                const toneClass = {
-                  done: 'border-slate-200 bg-white text-slate-900',
-                  warn: 'border-slate-200 bg-white text-slate-900',
-                  fail: 'border-rose-200 bg-rose-50/30 text-rose-800',
-                  idle: 'border-slate-200 bg-slate-50/70 text-slate-600',
-                  skip: 'border-slate-200/80 bg-slate-50/50 text-slate-500',
-                };
-
-                const dotClass = {
-                  done: 'bg-emerald-500',
-                  warn: 'bg-amber-500',
-                  fail: 'bg-rose-600',
-                  idle: 'bg-slate-300',
-                  skip: 'bg-slate-200',
-                };
-
-                const subToneClass = {
-                  done: 'text-emerald-700',
-                  warn: 'text-amber-700',
-                  fail: 'text-rose-700',
-                  idle: 'text-slate-600',
-                  skip: 'text-slate-500',
-                };
-
-                return (
-                  <div key={bill.id} className="saas-card p-5">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-bold tracking-tight text-slate-900">
-                            {bill.snapshot?.plate || 'ไม่ระบุทะเบียน'}
-                          </span>
-                          {bill.snapshot?.prov && (
-                            <span className="text-xs text-slate-500">{bill.snapshot.prov}</span>
-                          )}
-                          <span className="saas-badge saas-badge-slate">
-                            {bill.bill_no || `#${bill.id}`}
-                          </span>
-                          <span className="text-xs font-medium text-slate-600">
-                            {bill.snapshot?.name || 'ลูกค้าทั่วไป'}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xs text-slate-500 tabular-nums">
-                          ยอดสุทธิ <span className="font-semibold text-slate-700">{money(bill.total - bill.refund_total)} ฿</span> ·{' '}
-                          {bill.items.map(([lbl]) => lbl).join(', ')}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {needInsp && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setInspModal({
-                                mode: 'bill',
-                                bill,
-                                result: inspState === 'fail' ? 'pass' : 'fail',
-                                reason: bill.insp_reason || '',
-                                retest: bill.insp_retest || '',
-                                note: bill.insp_note || '',
-                              })
-                            }
-                            className="saas-btn-secondary min-h-[40px] px-3 py-1.5 text-xs"
-                          >
-                            <ClipboardCheck className="h-3.5 w-3.5 text-sky-600" />
-                            ผลตรวจ
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busyId === `del-${bill.id}`}
-                          onClick={() => void handleToggleDelivered(bill)}
-                          className={
-                            delivered
-                              ? 'saas-btn-secondary min-h-[40px] px-3 py-1.5 text-xs'
-                              : 'saas-btn-success min-h-[40px] px-3 py-1.5 text-xs'
-                          }
-                        >
-                          <PackageCheck className="h-3.5 w-3.5" />
-                          {delivered ? 'ยกเลิกส่งมอบ' : 'ส่งมอบแล้ว'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onOpenBill(bill.id)}
-                          className="saas-btn-secondary min-h-[40px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          ดูบิล
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 5-step pipeline */}
-                    <div className="saas-divider my-3.5" />
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                      {steps.map((st) => (
-                        <div
-                          key={st.label}
-                          className={`rounded-lg border px-3 py-2 transition-colors ${toneClass[st.tone]}`}
-                        >
-                          <div className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
-                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass[st.tone]}`} />
-                            <span className="truncate">{st.label}</span>
-                          </div>
-                          <div className={`mt-1 truncate text-xs font-semibold tabular-nums ${subToneClass[st.tone]}`}>
-                            {st.sub}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {filteredTrackBills.length > trackLimit && (
+              {filteredTrackRows.length > trackLimit && (
                 <div className="flex justify-center pt-2">
                   <button
                     type="button"
                     onClick={() => setTrackLimit((n) => n + 20)}
-                    className="saas-btn-secondary px-6 text-xs font-semibold"
+                    className="saas-btn-secondary px-6"
                   >
-                    แสดงเพิ่มเติม ({filteredTrackBills.length - trackLimit} รายการที่เหลือ)
+                    แสดงเพิ่มเติม ({filteredTrackRows.length - trackLimit} รายการที่เหลือ)
                   </button>
                 </div>
               )}
@@ -1725,6 +1625,18 @@ export function OperationsPage({
       </Modal>
 
       {/* Modal: Record Inspection Result */}
+      <PaymentModal
+        open={Boolean(payBill)}
+        onClose={() => setPayBillId(null)}
+        bill={payBill}
+        branch={branch}
+        staffName={user.name}
+        onSuccess={async () => {
+          onDataChanged();
+          await loadBills();
+        }}
+      />
+
       <Modal
         open={Boolean(inspModal)}
         onClose={() => !savingInsp && setInspModal(null)}
@@ -1750,7 +1662,7 @@ export function OperationsPage({
             <button
               type="submit"
               form="insp-result-form"
-              disabled={savingInsp}
+              disabled={savingInsp || !inspModal?.result}
               className="saas-btn-primary"
             >
               {savingInsp ? 'กำลังบันทึก...' : 'บันทึกผลตรวจ'}
