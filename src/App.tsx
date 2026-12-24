@@ -18,6 +18,7 @@ import {
   isPaymentPending,
   toIsoDate,
 } from './lib/format.ts';
+import { queueOn, visiblePage } from './lib/daily.ts';
 import { DEFAULT_TAX_SETTINGS } from './lib/tax.ts';
 import type {
   AppSettings,
@@ -49,6 +50,9 @@ const OperationsPage = lazy(() =>
 );
 const FinancePage = lazy(() =>
   import('./pages/FinancePage.tsx').then((m) => ({ default: m.FinancePage })),
+);
+const SmsPage = lazy(() =>
+  import('./pages/SmsPage.tsx').then((m) => ({ default: m.SmsPage })),
 );
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })),
@@ -409,6 +413,7 @@ export function App() {
       void import('./pages/OperationsPage.tsx');
       void import('./pages/FinancePage.tsx');
       void import('./pages/SettingsPage.tsx');
+      void import('./pages/SmsPage.tsx');
 
       // Warm core Bills & Customers queries in the API cache
       void api
@@ -525,7 +530,7 @@ export function App() {
           queueId: opts.queueId,
         });
       }
-      if (page === 'backup' || page === 'bell') {
+      if (page === 'backup') {
         setSettingsTab('system');
       } else if (page === 'settings' || page === 'audit') {
         setSettingsTab('branch');
@@ -666,15 +671,18 @@ export function App() {
     );
   }
 
-  const queueEnabled = currentBranch
-    ? !(settings.queue_off || []).includes(currentBranch.id)
-    : true;
+  const queueEnabled = queueOn(
+    settings.queue_off,
+    currentBranch ? currentBranch.id : null,
+    branches.map((b) => b.id),
+  );
 
   const renderPage = () => {
     if (activePage === 'home' || activePage === 'dash') {
       return (
         <DashboardPage
           user={user}
+          queueEnabled={queueEnabled}
           branch={currentBranch}
           branches={branches}
           onNavigate={handleNavigate}
@@ -728,7 +736,7 @@ export function App() {
     }
 
     if (activePage === 'queue' || activePage === 'track' || activePage === 'dlt') {
-      const tab: OperationsTab = activePage;
+      const tab: OperationsTab = visiblePage(activePage, queueEnabled);
       return (
         <OperationsPage
           user={user}
@@ -736,6 +744,7 @@ export function App() {
           branches={branches}
           settings={settings}
           activeTab={tab}
+          queueEnabled={queueEnabled}
           onTabChange={(nextTab) => setActivePage(nextTab)}
           searchQuery={searchQuery}
           refreshKey={refreshKey}
@@ -770,7 +779,23 @@ export function App() {
       );
     }
 
-    // settings, backup, bell, audit
+    if (activePage === 'bell') {
+      return (
+        <SmsPage
+          user={user}
+          branch={currentBranch}
+          settings={settings}
+          refreshKey={refreshKey}
+          onOpenSettings={() => {
+            handleNavigate('settings');
+            setSettingsTab('sms');
+          }}
+          onNotify={notify}
+        />
+      );
+    }
+
+    // settings, backup, audit
     return (
       <SettingsPage
         user={user}
@@ -804,7 +829,6 @@ export function App() {
         badges={badges}
         alerts={alerts}
         todaySummary={todaySummary}
-        queueEnabled={queueEnabled}
         onChangePassword={() => {
           setPwNew('');
           setPwConfirm('');

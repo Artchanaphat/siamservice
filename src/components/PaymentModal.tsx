@@ -293,7 +293,7 @@ export function PaymentModal({
     >
       <div className="space-y-4">
         {/* Remaining Balance Summary */}
-        <div className="rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#0369A1] bg-[#F8FAFC] p-4">
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold tracking-wide text-slate-600">
               ยอดค้างชำระคงเหลือ
@@ -377,7 +377,7 @@ export function PaymentModal({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleVerifyTransfer(p)}
-                            className="saas-btn-success min-h-[34px] px-3 py-1.5 text-xs"
+                            className="saas-btn-success min-h-[40px] px-3 py-1.5 text-xs"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             เงินเข้าแล้ว
@@ -386,7 +386,7 @@ export function PaymentModal({
                             type="button"
                             disabled={isBusy}
                             onClick={() => setRejectingId(p.id)}
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             ไม่พบยอด
@@ -402,14 +402,14 @@ export function PaymentModal({
                           value={rejectReason}
                           onChange={(e) => setRejectReason(e.target.value)}
                           placeholder="ระบุเหตุผลที่ปฏิเสธ"
-                          className="saas-input h-9 text-xs focus:border-rose-500 focus:ring-rose-500/20"
+                          className="saas-input focus:border-rose-500 focus:ring-rose-500/20"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => setRejectingId(null)}
-                            className="saas-btn-secondary min-h-[34px] px-3 py-1 text-xs"
+                            className="saas-btn-secondary min-h-[40px] px-3 py-1 text-xs"
                           >
                             ยกเลิก
                           </button>
@@ -417,7 +417,7 @@ export function PaymentModal({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleRejectTransfer(p)}
-                            className="saas-btn-danger min-h-[34px] px-3 py-1 text-xs"
+                            className="saas-btn-danger min-h-[40px] px-3 py-1 text-xs"
                           >
                             {isBusy ? 'กำลังบันทึก...' : 'ยืนยันปฏิเสธยอด'}
                           </button>

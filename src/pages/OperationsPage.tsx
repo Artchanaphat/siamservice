@@ -43,6 +43,7 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
+import { splitQueue } from '../lib/daily.ts';
 import { failedInspectionDue, isInspectionFailed, latestQueue } from '../lib/pay.ts';
 import { Modal } from '../components/Modal.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
@@ -55,6 +56,7 @@ export interface OperationsPageProps {
   branches: Branch[];
   settings: AppSettings;
   activeTab: OperationsTab;
+  queueEnabled: boolean;
   onTabChange: (tab: OperationsTab) => void;
   searchQuery: string;
   refreshKey: number;
@@ -217,6 +219,7 @@ export function OperationsPage({
   branch,
   settings,
   activeTab,
+  queueEnabled,
   onTabChange,
   searchQuery,
   refreshKey,
@@ -748,6 +751,14 @@ export function OperationsPage({
     );
   }, [queueItems, effectiveSearch]);
 
+  const queueGroups = useMemo(() => {
+    const { active, done } = splitQueue(filteredQueue);
+    return [
+      { title: 'ต้องตรวจ', empty: 'ตรวจครบทุกคันแล้ว', items: active },
+      { title: 'ตรวจเสร็จแล้ว', empty: '', items: done },
+    ];
+  }, [filteredQueue]);
+
   const queueStats = useMemo(() => {
     const wait = queueItems.filter((q) => q.status === 'wait').length;
     const check = queueItems.filter((q) => q.status === 'check').length;
@@ -862,20 +873,23 @@ export function OperationsPage({
     { key: 'track', label: 'ติดตามงาน', icon: ClipboardList },
     { key: 'dlt', label: 'งานขนส่ง', icon: Truck },
   ];
+  const visibleTabs = TABS.filter((t) => t.key !== 'queue' || queueEnabled);
 
   return (
     <div className="space-y-5">
       {/* Header & Tabs */}
       <div className="saas-page-header">
         <div>
-          <h1 className="saas-page-title">ศูนย์ปฏิบัติการหน้าร้าน</h1>
+          <h1 className="saas-page-title">งานหน้าร้านและขนส่ง</h1>
           <p className="saas-page-subtitle">
-            จัดการคิวตรวจสภาพ ติดตามสถานะงาน 5 ขั้นตอน และงานยื่นขนส่ง
+            {queueEnabled
+              ? 'คิวตรวจสภาพ ติดตามงาน และงานยื่นขนส่ง'
+              : 'ติดตามงาน ลงผลตรวจสภาพ และงานยื่นขนส่ง'}
           </p>
         </div>
 
-        <div className="saas-tabs">
-          {TABS.map((t) => {
+        <div className="saas-tabs flex w-full sm:inline-flex sm:w-auto">
+          {visibleTabs.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.key;
             return (
@@ -883,9 +897,9 @@ export function OperationsPage({
                 key={t.key}
                 type="button"
                 onClick={() => onTabChange(t.key)}
-                className={`saas-tab px-3.5 py-2 text-sm ${active ? 'saas-tab-active' : ''}`}
+                className={`saas-tab min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm sm:flex-none ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                <Icon className={`hidden h-4 w-4 sm:block ${active ? 'text-sky-600' : 'text-slate-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -935,23 +949,21 @@ export function OperationsPage({
           </div>
 
           {/* Stats Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <dl className="saas-card grid grid-cols-4 divide-x divide-slate-200 py-3 text-center">
             {[
-              { label: 'คิวทั้งหมด', val: queueStats.total, cls: 'text-slate-900', dot: 'bg-slate-400' },
-              { label: 'รอตรวจ', val: queueStats.wait, cls: 'text-amber-700', dot: 'bg-amber-500' },
-              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-sky-700', dot: 'bg-sky-600' },
-              { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700', dot: 'bg-emerald-500' },
-              { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-600', dot: 'bg-rose-500' },
-            ].map((s) => (
-              <div key={s.label} className="saas-stat-card">
-                <div className="saas-kpi-label flex items-center gap-1.5">
-                  <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-                  {s.label}
-                </div>
-                <div className={`saas-kpi-value mt-1.5 ${s.cls}`}>{s.val}</div>
+              { label: 'รอตรวจ', val: queueStats.wait, cls: 'text-amber-700' },
+              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-[#0369A1]' },
+              { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700' },
+              { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-700' },
+            ].map((st) => (
+              <div key={st.label} className="px-1">
+                <dt className="saas-kpi-label whitespace-nowrap">{st.label}</dt>
+                <dd className={`mt-0.5 text-xl font-bold tabular-nums ${st.val ? st.cls : 'text-slate-400'}`}>
+                  {st.val}
+                </dd>
               </div>
             ))}
-          </div>
+          </dl>
 
           {/* Queue List */}
           <div className="saas-card overflow-hidden">
@@ -962,8 +974,18 @@ export function OperationsPage({
                 ยังไม่มีรถในคิวตรวจสภาพสำหรับวันที่ {formatDateThai(queueDate)}
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
-                {filteredQueue.map((item) => {
+              queueGroups.map((group) => (
+              <section key={group.title} className="border-b border-slate-200 last:border-b-0">
+                {(group.items.length > 0 || group.empty) && (
+                  <h2 className="border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-900 tabular-nums">
+                    {group.title} ({group.items.length} คัน)
+                  </h2>
+                )}
+                {group.items.length === 0 && group.empty && (
+                  <p className="px-5 py-5 text-sm text-slate-500">{group.empty}</p>
+                )}
+                <div className="divide-y divide-slate-100">
+                {group.items.map((item) => {
                   const meta = QUEUE_STATUS_META[item.status] || QUEUE_STATUS_META.wait;
                   const isBusy = busyId === `q-${item.id}` || busyId === `bill-${item.id}`;
                   return (
@@ -973,7 +995,7 @@ export function OperationsPage({
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-bold tracking-tight text-slate-900">{item.plate}</span>
+                          <span className="text-lg font-bold text-slate-900">{item.plate}</span>
                           {item.province && (
                             <span className="text-xs font-medium text-slate-500">{item.province}</span>
                           )}
@@ -1000,15 +1022,15 @@ export function OperationsPage({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
                         {item.status === 'wait' && (
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'check')}
-                            className="saas-btn-secondary min-h-[34px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                            className="saas-btn-secondary whitespace-nowrap px-3"
                           >
-                            <Play className="h-3.5 w-3.5" />
+                            <Play className="h-4 w-4" />
                             เริ่มตรวจ
                           </button>
                         )}
@@ -1017,9 +1039,9 @@ export function OperationsPage({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'pass')}
-                            className="saas-btn-secondary min-h-[34px] border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                            className="saas-btn-success whitespace-nowrap px-4"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <CheckCircle2 className="h-4 w-4" />
                             ผ่าน
                           </button>
                         )}
@@ -1037,9 +1059,9 @@ export function OperationsPage({
                                 note: item.note || '',
                               })
                             }
-                            className="saas-btn-secondary min-h-[34px] border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            className="saas-btn-secondary whitespace-nowrap border-rose-300 px-3 text-rose-700 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-800"
                           >
-                            <XCircle className="h-3.5 w-3.5" />
+                            <XCircle className="h-4 w-4" />
                             ไม่ผ่าน
                           </button>
                         )}
@@ -1047,16 +1069,18 @@ export function OperationsPage({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleOpenBillFromQueueClick(item)}
-                          className="saas-btn-primary min-h-[34px] px-3.5 py-1.5 text-xs"
+                          className="saas-btn-secondary whitespace-nowrap px-3"
                         >
-                          <Receipt className="h-3.5 w-3.5" />
+                          <Receipt className="h-4 w-4" />
                           {item.billed && item.bill_id ? 'ดูบิล' : 'เปิดบิล'}
                         </button>
                       </div>
                     </div>
                   );
                 })}
-              </div>
+                </div>
+              </section>
+              ))
             )}
           </div>
         </div>
@@ -1099,13 +1123,13 @@ export function OperationsPage({
                     setTrackLimit(20);
                   }}
                   placeholder="ค้นหาเลขบิล / ทะเบียน / ชื่อลูกค้า..."
-                  className="saas-input h-9 w-full pl-9 text-xs"
+                  className="saas-input w-full pl-9"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void loadBills()}
-                className="saas-btn-secondary min-h-[36px] shrink-0 px-3 text-xs"
+                className="saas-btn-secondary min-h-[40px] shrink-0 px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1194,11 +1218,11 @@ export function OperationsPage({
                 ];
 
                 const toneClass = {
-                  done: 'border-slate-200 border-l-2 border-l-emerald-500 bg-white text-slate-900',
-                  warn: 'border-slate-200 border-l-2 border-l-amber-500 bg-white text-slate-900',
-                  fail: 'border-rose-200 border-l-2 border-l-rose-600 bg-rose-50/30 text-rose-800',
-                  idle: 'border-slate-200 border-l-2 border-l-slate-300 bg-slate-50/70 text-slate-600',
-                  skip: 'border-slate-200/80 border-l-2 border-l-slate-200 bg-slate-50/50 text-slate-500',
+                  done: 'border-slate-200 bg-white text-slate-900',
+                  warn: 'border-slate-200 bg-white text-slate-900',
+                  fail: 'border-rose-200 bg-rose-50/30 text-rose-800',
+                  idle: 'border-slate-200 bg-slate-50/70 text-slate-600',
+                  skip: 'border-slate-200/80 bg-slate-50/50 text-slate-500',
                 };
 
                 const dotClass = {
@@ -1255,7 +1279,7 @@ export function OperationsPage({
                                 note: bill.insp_note || '',
                               })
                             }
-                            className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs"
+                            className="saas-btn-secondary min-h-[40px] px-3 py-1.5 text-xs"
                           >
                             <ClipboardCheck className="h-3.5 w-3.5 text-sky-600" />
                             ผลตรวจ
@@ -1267,8 +1291,8 @@ export function OperationsPage({
                           onClick={() => void handleToggleDelivered(bill)}
                           className={
                             delivered
-                              ? 'saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs'
-                              : 'saas-btn-success min-h-[34px] px-3 py-1.5 text-xs'
+                              ? 'saas-btn-secondary min-h-[40px] px-3 py-1.5 text-xs'
+                              : 'saas-btn-success min-h-[40px] px-3 py-1.5 text-xs'
                           }
                         >
                           <PackageCheck className="h-3.5 w-3.5" />
@@ -1277,10 +1301,10 @@ export function OperationsPage({
                         <button
                           type="button"
                           onClick={() => onOpenBill(bill.id)}
-                          className="saas-btn-secondary min-h-[34px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                          className="saas-btn-secondary min-h-[40px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
-                          เปิดบิล
+                          ดูบิล
                         </button>
                       </div>
                     </div>
@@ -1293,7 +1317,7 @@ export function OperationsPage({
                           key={st.label}
                           className={`rounded-lg border px-3 py-2 transition-colors ${toneClass[st.tone]}`}
                         >
-                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                          <div className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
                             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass[st.tone]}`} />
                             <span className="truncate">{st.label}</span>
                           </div>
@@ -1367,7 +1391,7 @@ export function OperationsPage({
             <button
               type="button"
               onClick={() => void loadBills()}
-              className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+              className="saas-btn-secondary min-h-[40px] px-3 text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
               รีเฟรช
@@ -1375,7 +1399,7 @@ export function OperationsPage({
           </div>
 
           {selectedDltRows.length > 0 && (
-            <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-sky-700 px-4 py-3">
+            <div className="saas-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
                 <span className="saas-badge saas-badge-sky">
                   เลือกแล้ว {selectedDltRows.length} คัน
@@ -1392,7 +1416,7 @@ export function OperationsPage({
                 <button
                   type="button"
                   onClick={() => setRunnerSheetOpen(true)}
-                  className="saas-btn-primary min-h-[36px] whitespace-nowrap px-3.5 text-xs"
+                  className="saas-btn-primary min-h-[40px] whitespace-nowrap px-3.5 text-xs"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   พิมพ์ใบนำส่งขนส่ง ({selectedDltRows.length} คัน)
@@ -1401,7 +1425,7 @@ export function OperationsPage({
                   type="button"
                   disabled={batchUpdatingDlt}
                   onClick={() => void handleBatchDltStatus(selectedDltRows, 'submitted')}
-                  className="saas-btn-secondary min-h-[36px] whitespace-nowrap px-3 text-xs font-semibold"
+                  className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-3 text-xs font-semibold"
                 >
                   ยื่นขนส่งแล้ว ({selectedDltRows.length})
                 </button>
@@ -1409,7 +1433,7 @@ export function OperationsPage({
                   type="button"
                   disabled={batchUpdatingDlt}
                   onClick={() => void handleBatchDltStatus(selectedDltRows, 'done')}
-                  className="saas-btn-success min-h-[36px] whitespace-nowrap px-3 text-xs"
+                  className="saas-btn-success min-h-[40px] whitespace-nowrap px-3 text-xs"
                 >
                   เสร็จสิ้น ({selectedDltRows.length})
                 </button>
@@ -1418,7 +1442,7 @@ export function OperationsPage({
           )}
 
           <div className="saas-table-wrap">
-            <table className="saas-table min-w-[820px]">
+            <table className="saas-table saas-table-stack md:min-w-[820px]">
               <thead>
                 <tr>
                   <th className="w-10 text-center">
@@ -1502,7 +1526,7 @@ export function OperationsPage({
                               void updateDltJob(bill, e.target.value as DltStatus)
                             }
                             aria-label={`เปลี่ยนสถานะงานขนส่ง ${bill.bill_no || bill.id}`}
-                            className="saas-select h-8 w-auto min-w-[116px] py-0 text-xs font-semibold"
+                            className="saas-select w-auto min-w-[116px] font-semibold"
                           >
                             <option value="received">รับเรื่อง</option>
                             <option value="submitted">ยื่นขนส่ง</option>
@@ -1515,7 +1539,7 @@ export function OperationsPage({
                             </span>
                           )}
                           {job?.updated_at && (
-                            <div className="mt-1 text-[11px] text-slate-400">
+                            <div className="mt-1 text-[13px] text-slate-400">
                               อัปเดต {formatDateTimeThai(job.updated_at)}
                             </div>
                           )}
@@ -1554,7 +1578,7 @@ export function OperationsPage({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => void updateDltJob(bill, meta.next!)}
-                                className="saas-btn-primary min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs"
+                                className="saas-btn-primary min-h-[40px] whitespace-nowrap px-2.5 py-1 text-xs"
                               >
                                 {meta.nextLabel}
                               </button>
@@ -1573,14 +1597,14 @@ export function OperationsPage({
                                   note: parsed.cleanNote,
                                 });
                               }}
-                              className="saas-btn-secondary min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs"
+                              className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-2.5 py-1 text-xs"
                             >
                               รายละเอียด
                             </button>
                             <button
                               type="button"
                               onClick={() => onOpenBill(bill.id)}
-                              className="saas-btn-ghost min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
+                              className="saas-btn-ghost min-h-[40px] whitespace-nowrap px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
                             >
                               บิล
                             </button>
@@ -1870,7 +1894,7 @@ export function OperationsPage({
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <label className="saas-label mb-0">ยอดจ่ายจริงที่ขนส่ง (บาท)</label>
-                <span className="text-[11px] text-slate-500 tabular-nums">
+                <span className="text-[13px] text-slate-500 tabular-nums">
                   ยอดในบิล {money(calcBilledDltAmount(dltModal.bill, settings))} ฿
                 </span>
               </div>
@@ -1950,7 +1974,7 @@ export function OperationsPage({
         }
       >
         <div className="saas-table-wrap">
-          <table className="saas-table min-w-[680px] text-xs">
+          <table className="saas-table saas-table-stack text-xs md:min-w-[680px]">
             <thead>
               <tr>
                 <th className="w-10 text-center">#</th>

@@ -178,7 +178,7 @@ export function ThaiDateInput({
         <button
           type="button"
           onClick={handleToday}
-          className="ml-1 shrink-0 rounded-md border border-sky-200/80 bg-sky-50/80 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1] transition-colors hover:bg-sky-100"
+          className="ml-1 shrink-0 rounded-md border border-sky-200/80 bg-sky-50/80 px-2.5 py-1.5 text-[13px] font-semibold text-[#0369A1] transition-colors hover:bg-sky-100"
         >
           วันนี้
         </button>

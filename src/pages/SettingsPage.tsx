@@ -12,6 +12,7 @@ import {
   Save,
   Settings,
   Sliders,
+  Smartphone,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -26,8 +27,9 @@ import type {
 import { api, friendlyErr } from '../lib/api.ts';
 import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
+import { SmsSettings } from '../components/SmsSettings.tsx';
 
-export type SettingsTab = 'branch' | 'staff' | 'rates' | 'system';
+export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'system';
 
 export interface SettingsPageProps {
   user: AuthUser;
@@ -487,6 +489,7 @@ export function SettingsPage({
     { key: 'branch', label: 'สาขา & ร้านค้า', icon: Building2 },
     { key: 'staff', label: 'พนักงาน', icon: Users, ownerOnly: true },
     { key: 'rates', label: 'อัตราค่าบริการ & รายการ', icon: Sliders, ownerOnly: true },
+    { key: 'sms', label: 'SMS', icon: Smartphone, ownerOnly: true },
     { key: 'system', label: 'LINE & สำรองข้อมูล & สุขภาพระบบ', icon: Database },
   ];
 
@@ -499,7 +502,7 @@ export function SettingsPage({
         <div>
           <h1 className="saas-page-title">ตั้งค่าระบบและร้านค้า</h1>
           <p className="saas-page-subtitle">
-            จัดการข้อมูลสาขา พนักงาน อัตราค่าบริการ LINE และการสำรองข้อมูล
+            จัดการข้อมูลสาขา พนักงาน อัตราค่าบริการ SMS LINE และการสำรองข้อมูล
           </p>
         </div>
 
@@ -532,7 +535,7 @@ export function SettingsPage({
                 <button
                   type="button"
                   onClick={() => setAddBranchOpen(true)}
-                  className="saas-btn-primary min-h-[32px] px-2.5 py-1 text-xs"
+                  className="saas-btn-primary min-h-[40px] px-2.5 py-1 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   เพิ่มสาขา
@@ -679,7 +682,7 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={() => void loadStaff()}
-                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${staffLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -687,7 +690,7 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={() => setAddStaffOpen(true)}
-                className="saas-btn-primary min-h-[36px] text-xs"
+                className="saas-btn-primary min-h-[40px] text-xs"
               >
                 <UserPlus className="h-4 w-4" />
                 เพิ่มพนักงาน
@@ -696,7 +699,7 @@ export function SettingsPage({
           </div>
 
           <div className="saas-table-wrap">
-            <table className="saas-table min-w-[700px]">
+            <table className="saas-table saas-table-stack md:min-w-[700px]">
               <thead>
                 <tr>
                   <th>ชื่อ-นามสกุล / ชื่อผู้ใช้</th>
@@ -716,7 +719,7 @@ export function SettingsPage({
                         <div className="flex items-center gap-1.5 font-semibold text-slate-900">
                           <span>{s.full_name}</span>
                           {isSelf && (
-                            <span className="saas-badge saas-badge-sky text-[10px]">คุณ</span>
+                            <span className="saas-badge saas-badge-sky text-[13px]">คุณ</span>
                           )}
                         </div>
                         <div className="text-xs text-slate-500">@{s.username}</div>
@@ -732,7 +735,7 @@ export function SettingsPage({
                               branch_id: role === 'owner' ? null : s.branch_id || branches[0]?.id || 1,
                             });
                           }}
-                          className="saas-select h-8 w-auto py-0 text-xs font-semibold"
+                          className="saas-select w-auto font-semibold"
                         >
                           <option value="owner">{ROLE_LABELS.owner}</option>
                           <option value="head">{ROLE_LABELS.head}</option>
@@ -752,7 +755,7 @@ export function SettingsPage({
                                 branch_id: Number(e.target.value) || null,
                               })
                             }
-                            className="saas-select h-8 w-auto py-0 text-xs"
+                            className="saas-select w-auto"
                           >
                             {branches.map((b) => (
                               <option key={b.id} value={b.id}>
@@ -769,7 +772,7 @@ export function SettingsPage({
                           onClick={() =>
                             void handleUpdateStaffField(s, { active: active ? 0 : 1 })
                           }
-                          className={`transition-colors disabled:opacity-50 ${
+                          className={`min-h-[36px] transition-colors disabled:opacity-50 ${
                             active
                               ? 'saas-badge saas-badge-emerald hover:bg-emerald-100'
                               : 'saas-badge saas-badge-rose hover:bg-rose-100'
@@ -785,7 +788,7 @@ export function SettingsPage({
                             setResetTarget(s);
                             setResetPw('');
                           }}
-                          className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs"
+                          className="saas-btn-secondary min-h-[40px] px-2.5 py-1 text-xs"
                         >
                           <KeyRound className="h-3.5 w-3.5 text-slate-400" />
                           รีเซ็ตรหัส
@@ -833,7 +836,7 @@ export function SettingsPage({
                       onChange={(e) =>
                         setDraftSettings({ ...draftSettings, [key]: Number(e.target.value) || 0 })
                       }
-                      className="saas-input h-9 tabular-nums"
+                      className="saas-input tabular-nums"
                     />
                   </div>
                 ))}
@@ -868,21 +871,24 @@ export function SettingsPage({
                         onChange={(e) =>
                           setDraftSettings({ ...draftSettings, [key]: Number(e.target.value) || 0 })
                         }
-                        className="saas-input h-9 tabular-nums"
+                        className="saas-input tabular-nums"
                       />
                     </div>
                   ))}
                 </div>
 
                 <div className="border-t border-slate-100 pt-3">
-                  <div className="saas-label">เปิดใช้งานเมนูคิวตรวจสภาพรายสาขา</div>
+                  <div className="saas-label">ใช้คิวตรวจสภาพที่สาขา</div>
+                  <p className="mb-2 text-sm text-slate-500">
+                    สาขาที่ปิดจะไม่เห็นหน้าคิว ให้ลงผลตรวจที่ "ติดตามงาน" แทน ข้อมูลคิวเดิมยังอยู่
+                  </p>
                   <div className="flex flex-wrap gap-2.5">
                     {branches.map((b) => {
                       const enabled = !(draftSettings.queue_off || []).includes(b.id);
                       return (
                         <label
                           key={b.id}
-                          className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                          className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-300/90 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
                         >
                           <input
                             type="checkbox"
@@ -971,6 +977,16 @@ export function SettingsPage({
         </form>
       )}
 
+      {activeTab === 'sms' && isOwner && (
+        <SmsSettings
+          user={user}
+          branch={branch}
+          settings={settings}
+          onSettingsUpdated={onSettingsUpdated}
+          onNotify={onNotify}
+        />
+      )}
+
       {/* TAB 4: SYSTEM (LINE, BACKUP, HEALTH) */}
       {activeTab === 'system' && (
         <div className="space-y-4">
@@ -990,7 +1006,7 @@ export function SettingsPage({
                 type="button"
                 disabled={pingLoading}
                 onClick={() => void runPing()}
-                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${pingLoading ? 'animate-spin' : ''}`} />
                 ทดสอบการเชื่อมต่อ
@@ -1132,7 +1148,7 @@ export function SettingsPage({
                     type="button"
                     disabled={runningBackup}
                     onClick={() => void handleBackupNow()}
-                    className="saas-btn-primary min-h-[34px] px-3 text-xs"
+                    className="saas-btn-primary min-h-[40px] px-3 text-xs"
                   >
                     <Database className="h-3.5 w-3.5" />
                     {runningBackup ? 'กำลังสำรอง...' : 'สำรองข้อมูลทันที'}
@@ -1183,7 +1199,7 @@ export function SettingsPage({
                                 type="button"
                                 disabled={downloadingId === snap.id}
                                 onClick={() => void handleDownloadBackup(snap)}
-                                className="saas-btn-secondary min-h-[32px] shrink-0 px-2.5 py-1 text-xs"
+                                className="saas-btn-secondary min-h-[40px] shrink-0 px-2.5 py-1 text-xs"
                               >
                                 <Download className="h-3.5 w-3.5" />
                                 {downloadingId === snap.id ? 'กำลังโหลด...' : 'ดาวน์โหลด'}

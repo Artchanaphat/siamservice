@@ -267,10 +267,11 @@ export const MISC: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
     return null;
   },
 
-  async sms_recent(env, u) {
+  // ข้อมูลรถใช้ร่วมกันทุกสาขา จึงบอกทุกสาขาว่าคันไหนส่งแล้ว กันลูกค้าได้ข้อความซ้ำ (ไม่คืนเบอร์หรือข้อความ)
+  async sms_recent(env) {
     return (
       await env.DB.prepare(
-        `select vehicle_id,kind,max(sent_at) sent_at from sms_sent where ok=1 and vehicle_id is not null and sent_at>? ${u.role === 'owner' ? '' : 'and branch_id=' + Number(u.branch)} group by 1,2`,
+        `select vehicle_id,kind,max(sent_at) sent_at from sms_sent where ok=1 and vehicle_id is not null and sent_at>? group by 1,2`,
       )
         .bind(new Date(Date.now() - 45 * 864e5).toISOString())
         .all()

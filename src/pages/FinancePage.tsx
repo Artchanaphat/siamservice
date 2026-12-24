@@ -35,6 +35,8 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
+import { lastFloats, needsCount } from '../lib/daily.ts';
+import { monthMoney } from '../lib/owner-money.ts';
 import { Modal } from '../components/Modal.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
@@ -132,6 +134,7 @@ interface OwnerBranchOverview {
     dlt_wait: number;
     adv: number;
     adv_n: number;
+    remit_paid_mtd: number;
   };
 }
 
@@ -140,6 +143,51 @@ interface OwnerOverviewData {
   prev_from: string;
   prev_to: string;
   branches: OwnerBranchOverview[];
+}
+
+/** สรุปเดือนนี้: แยกเงินของร้านกับเงินที่เก็บแทนลูกค้าแล้วต้องนำส่ง */
+function MonthMoneyTable({ m }: { m: ReturnType<typeof monthMoney> }) {
+  const row = (label: string, value: number, strong = false) => (
+    <div
+      className={`flex items-baseline justify-between gap-4 px-4 py-2.5 ${
+        strong ? 'bg-slate-50 font-bold text-slate-900' : 'text-slate-700'
+      }`}
+    >
+      <dt>{label}</dt>
+      <dd className="shrink-0 tabular-nums">{money(value)}</dd>
+    </div>
+  );
+  return (
+    <div className="mt-4 grid grid-cols-1 gap-4 text-sm lg:grid-cols-2">
+      <section className="overflow-hidden rounded-lg border border-slate-200">
+        <h4 className="border-b border-slate-200 px-4 py-2.5 font-semibold text-slate-900">
+          รายได้ของร้าน เดือนนี้ (บาท)
+        </h4>
+        <dl className="divide-y divide-slate-100">
+          {row('ยอดบิลทั้งหมด', m.total)}
+          {row('หัก เงินที่เก็บแทนลูกค้า', m.held ? -m.held : 0)}
+          {row('รายได้ของร้าน', m.shop, true)}
+          {row('หัก รายจ่าย', m.expense ? -m.expense : 0)}
+          {row('คงเหลือหลังหักรายจ่าย', m.left, true)}
+        </dl>
+      </section>
+      <section className="overflow-hidden rounded-lg border border-slate-200">
+        <h4 className="border-b border-slate-200 px-4 py-2.5 font-semibold text-slate-900">
+          เงินที่ต้องนำส่ง เดือนนี้ (บาท)
+        </h4>
+        <dl className="divide-y divide-slate-100">
+          {row('เก็บแทนลูกค้า (ภาษี พ.ร.บ. ประกัน)', m.held)}
+          {row('นำส่งแล้ว', m.remitted ? -m.remitted : 0)}
+          {row('ยังไม่ได้นำส่ง', m.toRemit, true)}
+        </dl>
+        <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">
+          {m.overRemit > 0
+            ? `นำส่งมากกว่าที่เก็บเดือนนี้ ${money(m.overRemit)} บาท อาจเป็นยอดของเดือนก่อน`
+            : 'คิดจากบิลที่เปิดเดือนนี้ รวมบิลที่ลูกค้ายังค้างชำระ'}
+        </p>
+      </section>
+    </div>
+  );
 }
 
 function bkkDayRange(isoDate: string): [string, string] {
@@ -275,6 +323,7 @@ export function FinancePage({
   const [savingRemit, setSavingRemit] = useState(false);
 
   // --- TAB 4: OWNER OVERVIEW ---
+  const [prevFloats, setPrevFloats] = useState<ReturnType<typeof lastFloats>>(() => new Map());
   const [ownerDate, setOwnerDate] = useState(todayIso);
   const [ownerData, setOwnerData] = useState<OwnerOverviewData | null>(null);
   const [ownerLoading, setOwnerLoading] = useState(false);
@@ -313,7 +362,7 @@ export function FinancePage({
     setCloseLoading(true);
     try {
       const [t0, t1] = bkkDayRange(closeDate);
-      const [payRes, ccRes, ackRes, expRes, remRes, outRes] = await Promise.all([
+      const [payRes, ccRes, ackRes, expRes, remRes, outRes, prevRes] = await Promise.all([
         api
           .from<Payment>('payments')
           .select('*')
@@ -352,7 +401,16 @@ export function FinancePage({
           .eq('branch_id', branch.id)
           .eq('out_date', closeDate)
           .eq('paid_from', 'drawer'),
+        api
+          .from<CashClose>('cash_closes')
+          .select('staff_name,close_date,float_cash')
+          .eq('branch_id', branch.id)
+          .lt('close_date', closeDate)
+          .order('close_date', { ascending: false })
+          .limit(60),
       ]);
+      const floats = lastFloats(prevRes.data || []);
+      setPrevFloats(floats);
 
       const pays = payRes.data || [];
       const pend = pays.filter((p) => p.kind === 'pay' && !p.verified && !p.rejected);
@@ -412,7 +470,9 @@ export function FinancePage({
           card: p.card,
           other: p.other,
           cashOut: outAmt,
-          floatCash: closed ? String(closed.float_cash ?? 0) : '0',
+          floatCash: closed
+            ? String(closed.float_cash ?? 0)
+            : String(floats.get(staffName)?.amount ?? 0),
           countedCash:
             closed && closed.counted_cash != null ? String(closed.counted_cash) : '',
           note: closed?.note || '',
@@ -518,6 +578,12 @@ export function FinancePage({
   // --- ACTIONS: CLOSE ---
   const handleSaveClose = async (draft: StaffDrawerDraft) => {
     if (!branch) return;
+    const expected = round2(draft.cash + (Number(draft.floatCash) || 0) - draft.cashOut);
+    if (needsCount(expected, draft.countedCash)) {
+      onNotify('กรุณานับเงินสดในลิ้นชักแล้วกรอกยอดที่นับได้ก่อน', 'error');
+      document.getElementById(`counted-${draft.staffName}`)?.focus();
+      return;
+    }
     setSavingStaff(draft.staffName);
     try {
       const counted = draft.countedCash.trim() === '' ? null : Number(draft.countedCash);
@@ -585,7 +651,7 @@ export function FinancePage({
         card: 0,
         other: 0,
         cashOut: 0,
-        floatCash: '0',
+        floatCash: String(prevFloats.get(name)?.amount ?? 0),
         countedCash: '',
         note: '',
         closedRow: null,
@@ -895,7 +961,14 @@ export function FinancePage({
       drawerOut: brs.reduce((s, b) => s + b.out.drawer, 0),
       exp: brs.reduce((s, b) => s + b.out.exp, 0),
       mtdRecv: brs.reduce((s, b) => s + b.mtd.recv, 0),
-      mtdExp: brs.reduce((s, b) => s + b.mtd.expense, 0),
+      month: monthMoney(
+        {
+          total: brs.reduce((s, b) => s + b.mtd.total, 0),
+          pass: brs.reduce((s, b) => s + b.mtd.pass, 0),
+          expense: brs.reduce((s, b) => s + b.mtd.expense, 0),
+        },
+        brs.reduce((s, b) => s + b.follow.remit_paid_mtd, 0),
+      ),
       prevRecv: brs.reduce((s, b) => s + b.prev.recv, 0),
     };
   }, [ownerData]);
@@ -965,7 +1038,7 @@ export function FinancePage({
                 value={extraStaffName}
                 onChange={(e) => setExtraStaffName(e.target.value)}
                 aria-label="เพิ่มลิ้นชักพนักงาน"
-                className="saas-select h-9 w-auto text-xs font-medium"
+                className="saas-select w-auto font-medium"
               >
                 <option value="">+ เพิ่มลิ้นชักพนักงาน...</option>
                 {staffNameOptions.map((name) => (
@@ -978,7 +1051,7 @@ export function FinancePage({
                 <button
                   type="button"
                   onClick={handleAddStaffDrawer}
-                  className="saas-btn-primary min-h-[36px] px-3 text-xs"
+                  className="saas-btn-primary min-h-[40px] px-3 text-xs"
                 >
                   เพิ่ม
                 </button>
@@ -988,7 +1061,7 @@ export function FinancePage({
 
           {/* Pending transfer warning */}
           {pendingTransfers.length > 0 && (
-            <div className="saas-card flex items-start gap-3 border-l-4 border-l-amber-500 p-4">
+            <div className="saas-card flex items-start gap-3 p-4">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div className="text-sm">
                 <div className="font-semibold text-slate-900 tabular-nums">
@@ -1006,7 +1079,7 @@ export function FinancePage({
           {/* Multi-staff drawer cards */}
           <div
             className={`grid grid-cols-1 gap-4 ${
-              drawerDrafts.length === 1 ? 'max-w-4xl' : 'lg:grid-cols-2'
+              drawerDrafts.length === 1 ? 'max-w-2xl' : 'xl:grid-cols-2'
             }`}
           >
             {drawerDrafts.map((d, idx) => {
@@ -1050,85 +1123,105 @@ export function FinancePage({
                       </span>
                     </div>
 
-                    {/* Channel breakdown */}
-                    <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-                      <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label whitespace-nowrap">เงินสดรับ</div>
-                        <div className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
-                          {money(d.cash)}
-                        </div>
+                    {/* ใบนับเงิน: เรียงเหมือนบวกลบในสมุด */}
+                    <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm tabular-nums">
+                      <div className="flex items-center justify-between gap-3 px-4 py-2">
+                        <dt>
+                          <label htmlFor={`float-${d.staffName}`} className="text-slate-700">
+                            เงินทอนตั้งต้น
+                          </label>
+                          {!d.closedRow && prevFloats.get(d.staffName) && (
+                            <div className="text-xs text-slate-500">
+                              ยอดเดิมจาก {formatDateThai(prevFloats.get(d.staffName)?.date)} แก้ได้
+                            </div>
+                          )}
+                        </dt>
+                        <dd className="w-36 shrink-0">
+                          <input
+                            id={`float-${d.staffName}`}
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            disabled={isLocked}
+                            value={d.floatCash}
+                            onChange={(e) => updateDraft({ floatCash: e.target.value })}
+                            className="saas-input text-right tabular-nums"
+                          />
+                        </dd>
                       </div>
-                      <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label whitespace-nowrap">เงินโอน (ยืนยัน)</div>
-                        <div className="mt-0.5 text-sm font-bold text-sky-700 tabular-nums">
-                          {money(d.transfer)}
-                        </div>
+                      <div className="flex justify-between gap-3 px-4 py-2.5">
+                        <dt className="text-slate-700">บวก เงินสดรับ</dt>
+                        <dd className="text-slate-900">{money(d.cash)}</dd>
                       </div>
-                      <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label whitespace-nowrap">บัตรเครดิต</div>
-                        <div className="mt-0.5 text-sm font-bold text-violet-700 tabular-nums">
-                          {money(d.card)}
-                        </div>
+                      <div className="flex justify-between gap-3 px-4 py-2.5">
+                        <dt className="text-slate-700">หัก จ่ายจากลิ้นชัก</dt>
+                        <dd className="text-slate-900">
+                          {d.cashOut > 0 ? `-${money(d.cashOut)}` : money(0)}
+                        </dd>
                       </div>
-                      <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label whitespace-nowrap">จ่ายจากลิ้นชัก</div>
-                        <div className="mt-0.5 text-sm font-bold text-rose-600 tabular-nums">
-                          -{money(d.cashOut)}
-                        </div>
+                      <div className="flex justify-between gap-3 bg-slate-50 px-4 py-2.5 font-semibold text-slate-900">
+                        <dt>เงินสดที่ควรมี</dt>
+                        <dd>{money(expectedCash)}</dd>
                       </div>
-                    </div>
-
-                    {/* Inputs */}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="saas-label">เงินทอนตั้งต้น (บาท)</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          disabled={isLocked}
-                          value={d.floatCash}
-                          onChange={(e) => updateDraft({ floatCash: e.target.value })}
-                          className="saas-input tabular-nums"
-                        />
+                      <div className="flex items-center justify-between gap-3 px-4 py-2">
+                        <dt>
+                          <label
+                            htmlFor={`counted-${d.staffName}`}
+                            className="font-semibold text-slate-900"
+                          >
+                            นับได้จริง
+                          </label>
+                        </dt>
+                        <dd className="w-36 shrink-0">
+                          <input
+                            id={`counted-${d.staffName}`}
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            disabled={isLocked}
+                            value={d.countedCash}
+                            onChange={(e) => updateDraft({ countedCash: e.target.value })}
+                            placeholder="กรอกยอด"
+                            className="saas-input text-right font-semibold tabular-nums"
+                          />
+                        </dd>
                       </div>
-                      <div>
-                        <label className="saas-label">นับเงินสดได้จริง (บาท)</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          disabled={isLocked}
-                          value={d.countedCash}
-                          onChange={(e) => updateDraft({ countedCash: e.target.value })}
-                          placeholder={money(expectedCash)}
-                          className="saas-input font-semibold tabular-nums"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Expected vs Diff */}
-                    <div className="saas-divider" />
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-sm">
-                      <div>
-                        <span className="text-xs font-medium text-slate-500">เงินสดที่ควรมีในลิ้นชัก: </span>
-                        <span className="font-bold text-slate-900 tabular-nums">
-                          {money(expectedCash)} ฿
-                        </span>
-                      </div>
-                      {diff !== null && (
-                        <span
-                          className={`saas-badge ${
-                            Math.abs(diff) < 0.005
-                              ? 'saas-badge-emerald'
-                              : diff < 0
-                                ? 'saas-badge-rose'
-                                : 'saas-badge-sky'
-                          }`}
+                      <div className="flex min-h-[45px] items-center justify-between gap-3 bg-slate-50 px-4 py-2 font-semibold">
+                        <dt className="text-slate-900">ผลต่าง</dt>
+                        <dd
+                          aria-live="polite"
+                          className={
+                            diff === null
+                              ? 'font-normal text-slate-500'
+                              : Math.abs(diff) < 0.005
+                                ? 'text-emerald-700'
+                                : 'text-rose-700'
+                          }
                         >
-                          {Math.abs(diff) < 0.005
-                            ? 'ตรงยอดพอดี'
-                            : diff < 0
-                              ? `ขาด ${money(Math.abs(diff))} ฿`
-                              : `เกิน ${money(diff)} ฿`}
+                          {diff === null
+                            ? 'ยังไม่ได้นับ'
+                            : Math.abs(diff) < 0.005
+                              ? 'ตรงยอดพอดี'
+                              : diff < 0
+                                ? `ขาด ${money(Math.abs(diff))}`
+                                : `เกิน ${money(diff)}`}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600 tabular-nums">
+                      <span>
+                        เงินโอนที่ยืนยันแล้ว{' '}
+                        <b className="font-semibold text-slate-900">{money(d.transfer)}</b>
+                      </span>
+                      <span>
+                        บัตรเครดิต <b className="font-semibold text-slate-900">{money(d.card)}</b>
+                      </span>
+                      {Math.abs(d.other) > 0.004 && (
+                        <span>
+                          อื่นๆ <b className="font-semibold text-slate-900">{money(d.other)}</b>
                         </span>
                       )}
                     </div>
@@ -1140,7 +1233,7 @@ export function FinancePage({
                         value={d.note}
                         onChange={(e) => updateDraft({ note: e.target.value })}
                         placeholder="หมายเหตุปิดยอด (ถ้ามี)"
-                        className="saas-input h-9 text-xs"
+                        className="saas-input"
                       />
                     </div>
                   </div>
@@ -1189,13 +1282,13 @@ export function FinancePage({
                     value={ackNote}
                     onChange={(e) => setAckNote(e.target.value)}
                     placeholder="บันทึกเพิ่มเติมของเจ้าของ..."
-                    className="saas-input h-9 w-56 text-xs"
+                    className="saas-input w-56"
                   />
                   <button
                     type="button"
                     disabled={acking}
                     onClick={() => void handleAckClose()}
-                    className="saas-btn-success min-h-[36px] px-4 text-xs"
+                    className="saas-btn-success min-h-[40px] px-4 text-xs"
                   >
                     {acking ? 'กำลังบันทึก...' : closeAck ? 'อัปเดตรับทราบ' : 'รับทราบปิดยอด'}
                   </button>
@@ -1224,7 +1317,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => void loadExpenses()}
-                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${expLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1236,7 +1329,7 @@ export function FinancePage({
                 type="button"
                 disabled={expenses.length === 0}
                 onClick={handleExportExpensesCsv}
-                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <Download className="h-3.5 w-3.5" />
                 ส่งออก Excel
@@ -1244,7 +1337,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setExpModalOpen(true)}
-                className="saas-btn-primary min-h-[36px] text-xs"
+                className="saas-btn-primary min-h-[40px] text-xs"
               >
                 <Plus className="h-4 w-4" />
                 {isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิกจ่าย'}
@@ -1254,9 +1347,7 @@ export function FinancePage({
 
           {/* Always-visible Expense Requests Card */}
           <div
-            className={`saas-card overflow-hidden ${
-              pendingExpReqs.length > 0 ? 'border-l-4 border-l-amber-500' : ''
-            }`}
+            className="saas-card overflow-hidden"
           >
             <div className="saas-section-header">
               <div className="flex items-center gap-2.5">
@@ -1273,7 +1364,7 @@ export function FinancePage({
                 <button
                   type="button"
                   onClick={() => setExpModalOpen(true)}
-                  className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs font-semibold text-sky-700"
+                  className="saas-btn-secondary min-h-[40px] px-3 py-1.5 text-xs font-semibold text-sky-700"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   ส่งคำขอเบิกจ่าย
@@ -1317,7 +1408,7 @@ export function FinancePage({
                               note: '',
                             })
                           }
-                          className="saas-btn-success min-h-[34px] px-3 py-1.5 text-xs"
+                          className="saas-btn-success min-h-[40px] px-3 py-1.5 text-xs"
                         >
                           <Check className="h-3.5 w-3.5" />
                           อนุมัติ
@@ -1333,7 +1424,7 @@ export function FinancePage({
                               note: '',
                             })
                           }
-                          className="saas-btn-secondary min-h-[34px] border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                          className="saas-btn-secondary min-h-[40px] border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                         >
                           <X className="h-3.5 w-3.5" />
                           ไม่อนุมัติ
@@ -1358,7 +1449,7 @@ export function FinancePage({
                 รวม {money(expenses.reduce((s, e) => s + Number(e.amount || 0), 0))} ฿
               </div>
             </div>
-            <table className="saas-table min-w-[640px]">
+            <table className="saas-table saas-table-stack md:min-w-[640px]">
               <thead>
                 <tr>
                   <th>วันที่</th>
@@ -1379,21 +1470,21 @@ export function FinancePage({
                 ) : (
                   expenses.map((e) => (
                     <tr key={e.id}>
-                      <td className="text-xs text-slate-600">
+                      <td data-label="วันที่" className="text-xs text-slate-600">
                         {formatDateThai(e.exp_date)}
                       </td>
-                      <td className="font-semibold text-slate-900">{e.category}</td>
-                      <td className="text-xs text-slate-600">
+                      <td data-label="หมวดหมู่" className="font-semibold text-slate-900">{e.category}</td>
+                      <td data-label="แหล่งเงิน" className="text-xs text-slate-600">
                         {PAID_FROM_LABELS[e.paid_from] || e.paid_from || '–'}
                         {e.paid_from === 'drawer' && e.drawer_staff
                           ? ` (${e.drawer_staff})`
                           : ''}
                       </td>
-                      <td className="text-xs text-slate-500">
+                      <td data-label="หมายเหตุ" className="text-xs text-slate-500">
                         {e.note || '–'}
                         {e.by_name ? ` · โดย ${e.by_name}` : ''}
                       </td>
-                      <td className="text-right font-bold text-rose-600 tabular-nums">
+                      <td data-label="จำนวนเงิน" className="text-right font-bold text-rose-600 tabular-nums">
                         {money(e.amount)}
                       </td>
                       {isMgr && (
@@ -1435,7 +1526,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => void loadRemits()}
-                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${remitLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1446,7 +1537,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setRemitFormOpen(true)}
-                className="saas-btn-primary min-h-[36px] text-xs"
+                className="saas-btn-primary min-h-[40px] text-xs"
               >
                 <Plus className="h-4 w-4" />
                 บันทึกเงินนำส่ง
@@ -1454,7 +1545,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setCashOutFormOpen(true)}
-                className="saas-btn-secondary min-h-[36px] border-slate-900 bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 hover:text-white"
+                className="saas-btn-secondary min-h-[40px] border-slate-900 bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 hover:text-white"
               >
                 <Plus className="h-4 w-4" />
                 เบิก/นำเงินสดออก
@@ -1640,13 +1731,15 @@ export function FinancePage({
                 </div>
 
                 <div className="saas-stat-card">
-                  <div className="saas-kpi-label whitespace-nowrap">รับชำระเดือนนี้ (MTD)</div>
+                  <div className="saas-kpi-label whitespace-nowrap">รับชำระเดือนนี้</div>
                   <div className="saas-kpi-value mt-1.5 text-sky-700">
                     {money(ownerTotals.mtdRecv)} ฿
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
-                    เดือนก่อนช่วงเดียวกัน {money(ownerTotals.prevRecv)} ฿ · สุทธิหลังรายจ่าย{' '}
-                    {money(ownerTotals.mtdRecv - ownerTotals.mtdExp)} ฿
+                    เดือนก่อนช่วงเดียวกัน {money(ownerTotals.prevRecv)} ฿
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500 tabular-nums">
+                    เงินของร้านหลังหักรายจ่าย {money(ownerTotals.month.left)} ฿
                   </div>
                 </div>
               </div>
@@ -1685,7 +1778,7 @@ export function FinancePage({
                       </div>
 
                       <div className="p-5">
-                        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+                        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                           <div className="saas-stat-card p-3">
                             <div className="saas-kpi-label">รับยืนยันวันนี้</div>
                             <div className="mt-1 text-sm font-bold text-emerald-700 tabular-nums">
@@ -1710,13 +1803,9 @@ export function FinancePage({
                               {money(b.out.exp)} ฿ ({b.out.exp_n})
                             </div>
                           </div>
-                          <div className="saas-stat-card p-3">
-                            <div className="saas-kpi-label">สุทธิเดือนนี้ (MTD)</div>
-                            <div className="mt-1 text-sm font-bold text-sky-700 tabular-nums">
-                              {money(b.mtd.recv - b.mtd.expense)} ฿
-                            </div>
-                          </div>
                         </div>
+
+                        <MonthMoneyTable m={monthMoney(b.mtd, b.follow.remit_paid_mtd)} />
 
                         {/* Follow-ups / Alerts */}
                         <div className="mt-3.5 flex flex-wrap gap-2">

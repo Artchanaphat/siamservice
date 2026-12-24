@@ -135,7 +135,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
 
         {/* Center Headline + 3 Restrained Pillars */}
         <div className="relative z-10 my-auto py-10">
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2A45] bg-[#121C33] px-2.5 py-1 text-[11px] font-semibold text-[#7DD3FC]">
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2A45] bg-[#121C33] px-2.5 py-1 text-[13px] font-semibold text-[#7DD3FC]">
             <ShieldCheck className="h-3.5 w-3.5" />
             ตรอ.สยามเซอร์วิส · แพลตฟอร์มบริหารหน้าร้าน
           </div>

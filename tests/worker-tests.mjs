@@ -582,3 +582,20 @@ test('E2E HTTP: auth login -> me -> /api/q -> /api/rpc/create_bill -> /api/chang
   assert.ok(waited);
   await waited;
 });
+
+test('SMS: every branch sees which cars were already texted, without numbers or messages', async () => {
+  const env = makeEnv();
+  env.db.prepare(`insert into sms_sent (branch_id,vehicle_id,kind,msisdn,message,ok) values (1,7,'reg','+66812345678','ข้อความ',1),(1,8,'reg','+66812345678','ข้อความ',0)`).run();
+  const rows = await RPC.sms_recent(env, U_STAFF2B, {});
+  assert.deepEqual(rows.map((r) => [r.vehicle_id, r.kind]), [[7, 'reg']]);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['kind', 'sent_at', 'vehicle_id']);
+});
+
+test('SMS: only the owner can read the key status or change the keys, and keys are masked', async () => {
+  const env = makeEnv();
+  await assert.rejects(() => RPC.set_sms_secrets(env, U_HEAD1, { p_key: 'abcdefgh1234', p_secret: '' }));
+  await assert.rejects(() => RPC.sms_secret_status(env, U_STAFF1, {}));
+  await RPC.set_sms_secrets(env, U_OWNER, { p_key: 'abcdefgh1234', p_secret: 'zyxwvuts9876' });
+  const st = JSON.stringify(await RPC.sms_secret_status(env, U_OWNER, {}));
+  assert.ok(st.includes('1234') && !st.includes('abcdefgh') && !st.includes('zyxwvuts'));
+});

@@ -213,7 +213,7 @@ export function CustomersPage({
   return (
     <div className="space-y-5">
       {/* Page Header */}
-      <div className="saas-page-header mb-0">
+      <div className="saas-page-header">
         <div>
           <h1 className="saas-page-title">ทะเบียนรถและลูกค้า</h1>
           <p className="saas-page-subtitle">
@@ -306,7 +306,7 @@ export function CustomersPage({
               : 'ยังไม่มีรายการรถในหมวดนี้'}
           </div>
         ) : (
-          <table className="saas-table min-w-[760px]">
+          <table className="saas-table saas-table-stack md:min-w-[760px]">
             <thead>
               <tr>
                 <th>ทะเบียนรถ / ประเภท</th>
@@ -342,7 +342,7 @@ export function CustomersPage({
                       </div>
                     </td>
 
-                    <td className="min-w-[200px] align-top">
+                    <td data-label="ลูกค้า" className="min-w-[200px] align-top">
                       <div className="inline-flex items-center gap-1.5 font-medium text-slate-800">
                         <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                         <span>{custName}</span>
@@ -355,7 +355,7 @@ export function CustomersPage({
                       )}
                     </td>
 
-                    <td className="align-top">
+                    <td data-label="หมดอายุ" className="align-top">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {!trimmedSearch && activeTab !== 'all' ? (
                           <>
@@ -371,7 +371,7 @@ export function CustomersPage({
                             {activeTab === 'k' && (
                               <CountdownBadge label="ตรอ." dateStr={v.k_exp} />
                             )}
-                            <span className="whitespace-nowrap text-[11px] text-slate-400">
+                            <span className="whitespace-nowrap text-[13px] text-slate-400">
                               ({formatDateThai(v[expiryFieldForTab(activeTab) ?? 'tax_exp'])})
                             </span>
                           </>
@@ -396,7 +396,7 @@ export function CustomersPage({
                         <button
                           type="button"
                           onClick={() => void openHistory(v)}
-                          className="saas-btn-secondary min-h-[34px] whitespace-nowrap px-3 text-xs"
+                          className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-3 text-xs"
                         >
                           <History className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                           ประวัติบิล
@@ -404,7 +404,7 @@ export function CustomersPage({
                         <button
                           type="button"
                           onClick={() => onNewBillForVehicle(v, c)}
-                          className="saas-btn-primary min-h-[34px] whitespace-nowrap px-3 text-xs"
+                          className="saas-btn-primary min-h-[40px] whitespace-nowrap px-3 text-xs"
                         >
                           <PlusCircle className="h-3.5 w-3.5 shrink-0" />
                           เปิดบิล
