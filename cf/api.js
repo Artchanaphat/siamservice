@@ -1,10 +1,9 @@
 // API หลังบ้านบน Cloudflare Pages Functions (ใช้กับ functions/api/[[path]].js)
 // ตัวแปร: env.DB = D1 (siam-db), env.FILES = R2 (siam-files)
-import {who,forget,newSession,checkPw,hashPw,sha256,fail,HttpError} from './lib/auth.js';
+import {who,forget,newSession,checkPw,hashPw,fail,HttpError} from './lib/auth.js';
 import {runSelect,runWrite} from './lib/query.js';
 import {RPC} from './lib/rpc.js';
 import {files} from './lib/files.js';
-import {decode,now} from './lib/meta.js';
 import {migrate} from './lib/schema.js';
 import {lineWebhook,cron} from './lib/notify.js';
 
@@ -28,7 +27,7 @@ async function route(req,env,path){const m=req.method;
   // วัดความเร็วฐานข้อมูล: เปิด /api/ping ในเบราว์เซอร์ได้เลย (ไม่มีข้อมูลร้าน)
   if(path==='ping'){const ms=[];let meta={};for(let i=0;i<5;i++){const t=Date.now();const r=await env.DB.prepare('select 1').all();ms.push(Date.now()-t);meta=r.meta||{}}
     const {duration,rows_read,rows_written,changes,last_row_id,changed_db,size_after,...where}=meta;// ?full=1 จับเวลาหน้าภาพรวมเจ้าของฝั่งเซิร์ฟเวอร์ (ส่งกลับแค่เวลา ไม่มีข้อมูลร้าน)
-    let owner_ms=null;if(new URL(req.url).searchParams.has('full')){const t=Date.now();await RPC.owner_overview(env,{role:'owner',uid:'ping',name:'ping'},{p_day:new Date(Date.now()+7*36e5).toISOString().slice(0,10),p_pass:[]});owner_ms=Date.now()-t}
+    let owner_ms=null;if(new URL(req.url).searchParams.has('full')){const u=await who(env,req);if(!u||u.role!=='owner')fail('เฉพาะเจ้าของร้าน',403);const t=Date.now();await RPC.owner_overview(env,u,{p_day:new Date(Date.now()+7*36e5).toISOString().slice(0,10),p_pass:[]});owner_ms=Date.now()-t}
     return{via:env.ASSETS?'pages':'siam-api',owner_ms,edge:req.cf&&req.cf.colo,db_region:meta.served_by_region||null,db:where,db_ms:ms,avg:Math.round(ms.reduce((a,b)=>a+b,0)/ms.length)}}
   if(path==='line-webhook'&&m==='POST')return lineWebhook(env,req);
   if(path==='cron')return cron(env,req);
@@ -44,7 +43,7 @@ async function route(req,env,path){const m=req.method;
     const token=await newSession(env,st.user_id,!!remember);return{token,user:{id:st.user_id}}}
   const u=await who(env,req);
   if(path==='auth/me')return{user:u?{id:u.uid}:null};
-  if(path==='auth/logout'){if(u){forget(u.token_hash);await env.DB.prepare('delete from sessions where token_hash=?').bind(u.token_hash).run()}return{ok:true}}
+  if(path==='auth/logout'&&m==='POST'){if(u){forget(u.token_hash);await env.DB.prepare('delete from sessions where token_hash=?').bind(u.token_hash).run()}return{ok:true}}
   if(path==='auth/password'&&m==='POST'){need(u);const {password}=await req.json();if(String(password||'').length<6)fail('รหัสผ่านสั้นหรือง่ายเกินไป ต้องมีอย่างน้อย 6 ตัว');
     const st=await env.DB.prepare('select pw_hash from staff where user_id=?').bind(u.uid).first();if(await checkPw(password,st.pw_hash))fail('รหัสใหม่ต้องไม่ซ้ำกับรหัสเดิม');
     await env.DB.prepare('update staff set pw_hash=? where user_id=?').bind(await hashPw(password),u.uid).run();

@@ -1,12 +1,10 @@
 // ฟังก์ชันฝั่งเซิร์ฟเวอร์ (แทน Supabase RPC) — ชื่อและพารามิเตอร์เหมือนเดิม หน้าเว็บจึงเรียกได้โดยไม่ต้องแก้
-import {fail,hashPw,canSee,isMgr} from './auth.js';
-import {decode,now} from './meta.js';
+import {fail,hashPw} from './auth.js';
 import {log} from './hooks.js';
 import {BILL} from './rpc_bills.js';
 import {MONEY} from './rpc_money.js';
 import {MISC} from './rpc_misc.js';
 
-const owner=u=>{if(u.role!=='owner')fail('เฉพาะเจ้าของร้าน',403)};
 export const RPC={
   async create_staff(env,u,a){if(u.role!=='owner')fail('เฉพาะเจ้าของร้านเท่านั้นที่สร้างบัญชีได้',403);
     const un=String(a.p_username||'').trim().toLowerCase(),pw=String(a.p_password||''),role=a.p_role;

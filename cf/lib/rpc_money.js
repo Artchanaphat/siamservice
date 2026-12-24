@@ -30,7 +30,7 @@ export const MONEY={
   async decide_exp_request(env,u,{p_id,p_approve,p_paid_from='drawer',p_drawer='',p_note=''}){const r=await one(env,'select * from exp_requests where id=?',p_id);if(!r)fail('ไม่พบคำขอเบิก');
     if(!isMgr(u)||!canSee(u,r.branch_id))fail('อนุมัติได้เฉพาะเจ้าของร้าน/หัวหน้าสาขา',403);if(r.status!=='pending')fail('คำขอนี้ถูกพิจารณาไปแล้ว');
     if(u.role==='head'&&r.req_uid===u.uid)fail('หัวหน้าสาขาอนุมัติคำขอของตัวเองไม่ได้ ให้เจ้าของร้านอนุมัติ');
-    if(!['drawer','bank','owner'].includes(p_paid_from||''))fail('กรุณาเลือกว่าจ่ายด้วยอะไร');const at=now(),st=[];
+    if(p_approve&&!['drawer','bank','owner'].includes(p_paid_from||''))fail('กรุณาเลือกว่าจ่ายด้วยอะไร');const at=now(),st=[];
     if(p_approve)st.push(env.DB.prepare(`insert into expenses (branch_id,exp_date,category,amount,note,by_name,paid_from,drawer_staff,photo) values (?,?,?,?,?,?,?,?,?)`)
       .bind(r.branch_id,bkkDate(),r.category,r.amount,(r.note+(r.req_by?` (ขอเบิกโดย ${r.req_by})`:'')).trim(),u.name,p_paid_from,p_paid_from==='drawer'?(p_drawer||u.name):'',r.photo));
     st.push(env.DB.prepare(`update exp_requests set status=case when status='pending' then ? else 'x' end,decided_by=?,decided_at=?,decide_note=?,expense_id=${p_approve?'(select max(id) from expenses)':'null'} where id=?`)

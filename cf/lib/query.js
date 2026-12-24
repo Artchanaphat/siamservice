@@ -1,11 +1,11 @@
 // ตัวแปลงคำสั่งแบบ Supabase (from().select().eq()...) เป็น SQL ของ D1 พร้อมสิทธิ์ตามตำแหน่ง/สาขา (แทน RLS ของ Supabase)
-import {JSONC,BOOLC,PK,REL,HIDE,TABLES,decode,encode,now} from './meta.js';
+import {BOOLC,PK,REL,HIDE,TABLES,decode,encode} from './meta.js';
 import {fail,canSee,isMgr} from './auth.js';
 import {afterWrite,beforeWrite} from './hooks.js';
 
 const colCache={};
 export async function cols(env,t){if(!TABLES.includes(t))fail('ไม่พบตาราง '+t,404);
-  if(!colCache[t]){const r=await env.DB.prepare(`pragma table_info(${t})`).all();colCache[t]=new Set(r.results.map(x=>x.name))}return colCache[t]}
+  if(!colCache[t]){const hide=new Set(HIDE[t]||[]),r=await env.DB.prepare(`pragma table_info(${t})`).all();colCache[t]=new Set(r.results.map(x=>x.name).filter(c=>!hide.has(c)))}return colCache[t]}
 const col=async(env,t,c)=>{if(!(await cols(env,t)).has(c))fail(`ไม่พบช่อง ${t}.${c}`);return c};
 
 // ---------- สิทธิ์อ่าน: คืนเงื่อนไข SQL ----------
@@ -26,14 +26,14 @@ function canWrite(u,t,op,row){const b=row&&row.branch_id,own=u.role==='owner',br
     case 'customers':case 'vehicles':return op==='delete'?own:any(u);
     case 'branches':case 'staff':case 'news':return own;
     case 'app_settings':if(own)return true;if(op==='delete')return false;return row.key==='lists'||(row.key==='rates'&&u.role==='head');
-    case 'bills':return op==='update'?br&&isMgr(u):op==='delete'&&own;
-    case 'payments':return(op==='update'||op==='delete')&&own;
-    case 'bill_edits':return op==='insert'&&isMgr(u);
+    case 'bills':case 'payments':case 'bill_edits':return false;
     case 'bill_files':return op==='delete'?own:op==='insert'&&br;
     case 'cash_closes':return op==='delete'?own:br;
     case 'dlt_jobs':return op==='delete'?own:br;
     case 'insp_queue':return br;
-    case 'expenses':case 'remits':case 'cash_outs':return op==='insert'?br:br&&isMgr(u);
+    case 'expenses':return br&&isMgr(u);
+    case 'remits':return op==='insert'?br:br&&isMgr(u);
+    case 'cash_outs':return op==='insert'?(br&&(isMgr(u)||!(row.settled_ym||row.settled_by))):br&&isMgr(u);
     case 'exp_requests':if(op==='insert')return br&&row.status==='pending'&&row.req_uid===u.uid&&row.expense_id==null;
       if(op==='delete')return br&&((row.status==='pending'&&row.req_uid===u.uid)||isMgr(u));return false;
   }return false}
@@ -84,7 +84,9 @@ export async function runSelect(env,u,q){const t=q.t;await cols(env,t);const sel
 const strip=(t,o)=>{const x={...o};for(const c of HIDE[t]||[])delete x[c];return x};
 async function insertOne(env,u,t,o,conflict){const cs=await cols(env,t);o=strip(t,o);for(const k of Object.keys(o))if(!cs.has(k))fail(`ไม่พบช่อง ${t}.${k}`);
   if(t==='exp_requests'){o.req_uid=u.uid;if(!o.status)o.status='pending'}
-  if(conflict){const keys=conflict.split(',');const [w,p]=[keys.map(k=>`${k}=?`).join(' and '),keys.map(k=>val(t,k,o[k]))];
+  if(conflict){const keys=conflict.split(',').map(k=>k.trim()).filter(Boolean);if(!keys.length)fail('เงื่อนไข conflict ไม่ถูกต้อง');
+    for(const k of keys)await col(env,t,k);
+    const [s0,p0]=readScope(u,t),[w,p]=[[s0,...keys.map(k=>`${k}=?`)].join(' and '),[...p0,...keys.map(k=>val(t,k,o[k]))]];
     const old=await env.DB.prepare(`select * from ${t} where ${w}`).bind(...p).first();
     if(old){const patch={...o};for(const k of keys)delete patch[k];return updateRows(env,u,t,[decode(t,old)],patch)}}
   if(!canWrite(u,t,'insert',o))fail('ไม่มีสิทธิ์บันทึกข้อมูลนี้',403);
@@ -105,7 +107,9 @@ export async function runWrite(env,u,q){const t=q.t;await cols(env,t);let rows=[
     const olds=(await env.DB.prepare(`select * from ${t} where ${w}`).bind(...p).all()).results.map(x=>decode(t,x));
     if(q.op==='update')rows=await updateRows(env,u,t,olds,q.vals||{});
     else if(q.op==='delete'){const pk=PK[t]||'id';for(const old of olds){if(!canWrite(u,t,'delete',old))fail('ไม่มีสิทธิ์ลบข้อมูลนี้',403);
-        await beforeWrite(env,u,t,'delete',old,null);await env.DB.prepare(`delete from ${t} where ${pk}=?`).bind(old[pk]).run();await afterWrite(env,u,t,'delete',old,null);rows.push(old)}}
+        await beforeWrite(env,u,t,'delete',old,null);
+        const key=t==='close_acks'?'branch_id=? and close_date=?':`${pk}=?`,kv=t==='close_acks'?[old.branch_id,old.close_date]:[old[pk]];
+        await env.DB.prepare(`delete from ${t} where ${key}`).bind(...kv).run();await afterWrite(env,u,t,'delete',old,null);rows.push(old)}}
     else fail('คำสั่งไม่ถูกต้อง')}
   if(q.ret==null)return null;
   const sel=parseSel(q.ret);if(sel.cols.includes('*'))return rows;return rows.map(r=>Object.fromEntries(sel.cols.map(c=>[c,r[c]])))}

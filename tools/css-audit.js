@@ -3,9 +3,9 @@
 // (always overridden by another rule). Those are the "layered overrides" that make new styles silently fail.
 //   node tools/css-audit.js [index.html] [--json out.json] [--workers 4]
 // Exit code 1 when overridden declarations exist (use as a guard before deploy).
-const {chromium,devices}=require('playwright');const path=require('path');const fs=require('fs');
+const {chromium,devices}=require('playwright');const path=require('path');const fs=require('fs');const {pathToFileURL}=require('url');
+const args=process.argv.slice(2);const file=path.resolve(args.find(a=>a.endsWith('.html'))||'index.html');const fileUrl=pathToFileURL(file).href;
 const {parseFile}=require('./css-parse.js');
-const args=process.argv.slice(2);const file=path.resolve(args.find(a=>a.endsWith('.html'))||'index.html');
 const jsonOut=args.includes('--json')?args[args.indexOf('--json')+1]:null;
 const WORKERS=args.includes('--workers')?+args[args.indexOf('--workers')+1]:4;
 const WIDTHS=args.includes('--quick')?[390,900,1300,1920]:[360,390,500,560,610,645,660,690,710,740,780,870,900,910,940,980,1010,1050,1090,1150,1220,1300,1445,1500,1650,1920];
@@ -52,7 +52,7 @@ function analyze(model){
   const won=new Set();for(const m of best.values())for(const [,v] of m)won.add(v[1]);
   return {matched:[...matched],won:[...won],invalid:[...invalid]}}
 
-async function login(p,role='admin'){await p.goto('file://'+file);await p.waitForTimeout(500);await p.click(`[data-demo="${role}"]`);await p.waitForTimeout(500)}
+async function login(p,role='admin'){await p.goto(fileUrl);await p.waitForTimeout(500);await p.click(`[data-demo="${role}"]`);await p.waitForTimeout(500)}
 async function worker(widths,acc,log,pageFn=analyze,arg=model,sink=null){const b=await chromium.launch();
   for(const w of widths){const opt=w<=400?{...devices['iPhone 13'],viewport:{width:w,height:800}}:{viewport:{width:w,height:900}};
     const ctx=await b.newContext({...opt,reducedMotion:'reduce'});const p=await ctx.newPage();p.on('dialog',d=>d.dismiss().catch(()=>{}));
@@ -60,7 +60,7 @@ async function worker(widths,acc,log,pageFn=analyze,arg=model,sink=null){const b
     let n=0,MED='screen';const take=async tag=>{tag=(MED==='print'?'P:':'')+tag;try{await p.mouse.move(0,0);await p.waitForTimeout(150);const r=await p.evaluate(pageFn,arg);if(sink)sink(w+'|'+tag,r);else{r.matched.forEach(x=>acc.matched.add(x));r.won.forEach(x=>acc.won.add(x));(r.invalid||[]).forEach(x=>acc.invalid.add(x));if(acc.lost){const wn=new Set(r.won);for(const x of r.matched)if(!wn.has(x)){const l=acc.lost.get(x);if(l)l.push(w+' '+tag);else acc.lost.set(x,[w+' '+tag])}}}n++}catch(e){log.push(w+' '+tag+': '+e.message.slice(0,120))}};
     const step=async(tag,fn)=>{try{await fn();await take(tag)}catch(e){log.push(w+' '+tag+': '+e.message.slice(0,120))}};
     const fresh=async(role)=>{await login(p,role)};
-    await p.goto('file://'+file);await p.waitForTimeout(500);await take('login');
+    await p.goto(fileUrl);await p.waitForTimeout(500);await take('login');
     for(const media of [390,710,780,900,1050].includes(w)?['screen','print']:['screen']){await p.emulateMedia({media});MED=media;
       await fresh();
       const pages=await p.evaluate(()=>Object.keys(R).filter(k=>!['bill','edit','docsDay'].includes(k)));

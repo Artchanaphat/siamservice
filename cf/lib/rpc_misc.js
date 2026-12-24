@@ -1,6 +1,6 @@
 // สำรอง/กู้คืน, รหัส LINE/SMS, รหัสผูก LINE ลูกค้า
 import {fail} from './auth.js';
-import {encode,decode,now,PK,JSONC} from './meta.js';
+import {encode,decode,now,JSONC} from './meta.js';
 import {cols} from './query.js';
 import {NOTIFY} from './notify.js';
 
@@ -10,10 +10,10 @@ export const getSecret=async(env,n)=>(await env.DB.prepare('select value from se
 const putSecret=(env,n,v)=>env.DB.prepare(`insert into secrets (name,value,updated_at) values (?,?,?) on conflict(name) do update set value=excluded.value,updated_at=excluded.updated_at`).bind(n,v,now()).run();
 
 // ตารางในไฟล์สำรอง (staff ไม่มีรหัสผ่าน: หลังกู้คืน เจ้าของร้านต้องตั้งรหัสให้พนักงานใหม่)
-export const BK=[['branches','id'],['staff','user_id','user_id,username,full_name,role,branch_id,active,created_at'],['customers','id'],['vehicles','id'],['bills','id'],['payments','id'],['bill_edits','id'],['dlt_jobs','bill_id'],
+export const BK=[['branches','id'],['staff','user_id','user_id,username,full_name,role,branch_id,active,avatar_path,created_at'],['customers','id'],['vehicles','id'],['bills','id'],['payments','id'],['bill_edits','id'],['dlt_jobs','bill_id'],
   ['bill_files','id'],['bill_requests','id'],['insp_queue','id'],['cash_closes','id'],['expenses','id'],['remits','id'],['cash_outs','id'],['exp_requests','id'],['close_acks','branch_id'],['app_settings','key'],['news','id'],['audit_log','id']];
-export async function makeBackup(env,kind){const data={},counts={},skipped=[];
-  for(const [t,k,c] of BK){const r=await env.DB.prepare(`select ${c||'*'} from ${t} order by ${k}`).all();data[t]=r.results.map(x=>decode(t,x));counts[t]=data[t].length}
+export async function makeBackup(env,kind){const data={},counts={},skipped=['audit_log'];
+  for(const [t,k,c] of BK){if(t==='audit_log')continue;const r=await env.DB.prepare(`select ${c||'*'} from ${t} order by ${k}`).all();data[t]=r.results.map(x=>decode(t,x));counts[t]=data[t].length}
   const body=JSON.stringify(data),key=`backups/${new Date().toISOString().replace(/[:.]/g,'-')}-${kind}.json`;
   await env.FILES.put(key,body,{httpMetadata:{contentType:'application/json'}});
   const id=(await env.DB.prepare('insert into backup_snapshots (kind,size_bytes,counts,skipped,r2_key) values (?,?,?,?,?) returning id').bind(kind,body.length,JSON.stringify(counts),JSON.stringify(skipped),key).first()).id;
@@ -38,7 +38,7 @@ export const MISC={
         const res=await env.DB.batch(st);n+=res.reduce((a,x)=>a+(x.meta.changes||0),0)}
       out[t]=n;total+=n}
     // เลขบิลต่อจากเลขเดิม
-    const bs=(await env.DB.prepare(`select branch_id,cast(strftime('%Y',bill_at,'+7 hours') as integer)+543 y,max(cast(substr(bill_no,length(bill_no)-3) as integer)) n from bills where bill_no like '%-%' group by 1,2`).all()).results;
+    const bs=(await env.DB.prepare(`select branch_id,cast(strftime('%Y',bill_at,'+7 hours') as integer)+543 y,max(cast(substr(bill_no,instr(bill_no,'-')+3) as integer)) n from bills where bill_no like '%-%' group by 1,2`).all()).results;
     for(const x of bs)await env.DB.prepare('insert into bill_counters (branch_id,be_year,last_no) values (?,?,?) on conflict(branch_id,be_year) do update set last_no=max(last_no,excluded.last_no)').bind(x.branch_id,x.y,x.n||0).run();
     return{inserted:out,total}},
 

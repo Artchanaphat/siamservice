@@ -35,11 +35,13 @@ export const BILL={
     const d0=await dup();if(d0)return d0;
     if(qid){const q=await env.DB.prepare('select bill_id from insp_queue where id=?').bind(qid).first();if(q&&q.bill_id){const bn=await env.DB.prepare('select bill_no from bills where id=?').bind(q.bill_id).first('bill_no');fail(`คิวนี้เปิดบิลไปแล้ว (เลขที่ ${bn})`)}}
     if(!s(c.first_name).trim())fail('กรุณาระบุชื่อลูกค้า');if(!s(v.plate).trim())fail('กรุณาระบุทะเบียนรถ');
-    const total=+b.total||0,disc=+b.discount||0;if(total<0)fail('ยอดรวมบิลติดลบ กรุณาตรวจส่วนลด');if(disc<0)fail('ส่วนลดต้องไม่ติดลบ');
+    const total=+b.total||0,disc=+b.discount||0,items=Array.isArray(b.items)?b.items:[];if(total<0)fail('ยอดรวมบิลติดลบ กรุณาตรวจส่วนลด');if(disc<0)fail('ส่วนลดต้องไม่ติดลบ');
     if(total<=0)fail('ยอดรวมบิลเป็น 0 บาท กรุณาตรวจว่าใส่ราคาของแต่ละรายการครบแล้ว');
+    if(items.length){const itemSum=items.reduce((acc,it)=>acc+(+((Array.isArray(it)?it[1]:it&&it.amount)||0)),0);
+      if(Math.abs((itemSum-disc)-total)>0.01)fail(`ยอดรวมบิล (${money(total)}) ไม่ตรงกับผลรวมรายการหักส่วนลด (${money(itemSum-disc)})`)}
     const brow=await env.DB.prepare('select code from branches where id=?').bind(br).first();if(!brow)fail('ไม่พบสาขา');
     if(cid&&!(await env.DB.prepare('select 1 from customers where id=?').bind(cid).first()))cid=null;
-    const CF=['prefix','first_name','last_name','tel','id_card','address','tumbol','amphoe','province','zipcode','short_note','note'],cv=CF.map(f=>s(c[f]).trim?s(c[f]):'');
+    const CF=['prefix','first_name','last_name','tel','id_card','address','tumbol','amphoe','province','zipcode','short_note','note'],cv=CF.map(f=>s(c[f]).trim());
     const at=now(),y=+bkkDate(at).slice(0,4)+543,st=[],cidSql=cid?'?':'(select max(id) from customers)',cidArg=cid?[cid]:[];
     if(cid)st.push(env.DB.prepare(`update customers set ${CF.map(f=>f+'=?').join(',')},updated_at=? where id=?`).bind(...cv,at,cid));
     else st.push(env.DB.prepare(`insert into customers (${CF.join(',')}) values (${CF.map(()=>'?').join(',')})`).bind(...cv));
@@ -47,7 +49,7 @@ export const BILL={
       vv=VF.map(f=>s(v[f])),vd=[intOrNull(v.cc),intOrNull(v.weight_kg),dOrNull(v.reg_date),dOrNull(v.tax_exp),dOrNull(v.prb_exp),dOrNull(v.ins_exp),dOrNull(v.k_exp)],
       VA=[...VF,'cc','weight_kg','reg_date','tax_exp','prb_exp','ins_exp','k_exp'];
     st.push(env.DB.prepare(`insert into vehicles (customer_id,${VA.join(',')}) values (${cidSql},${VA.map(()=>'?').join(',')}) on conflict(plate,province) do update set customer_id=excluded.customer_id,`+
-      VA.filter(f=>f!=='plate'&&f!=='province').map(f=>`${f}=excluded.${f}`).join(',')+`,updated_at='${at}'`).bind(...cidArg,...vv,...vd));
+      VA.filter(f=>f!=='plate'&&f!=='province').map(f=>`${f}=coalesce(nullif(excluded.${f},''),vehicles.${f})`).join(',')+`,updated_at=?`).bind(...cidArg,...vv,...vd,at));
     const vidSql='(select id from vehicles where plate=? and province=?)',vidArg=[s(v.plate),s(v.province)];
     st.push(env.DB.prepare('insert into bill_counters (branch_id,be_year,last_no) values (?,?,1) on conflict(branch_id,be_year) do update set last_no=last_no+1').bind(br,y));
     st.push(env.DB.prepare(`insert into bills (branch_id,bill_no,bill_at,customer_id,vehicle_id,snapshot,items,ins_premium,discount,total,pick_date,note,client_key,files_pending,created_by,status)
@@ -57,8 +59,9 @@ export const BILL={
     for(const x of pays)if(!(+x.amount>0))fail('จำนวนเงินต้องมากกว่า 0');
     st.push(...payStmts(env,bidSql,[k],br,pays,k,u.name));
     st.push(env.DB.prepare(statusSql.replace('where id=?',`where id=(${bidSql})`)).bind(k));
-    if(qid)st.push(env.DB.prepare(`update insp_queue set bill_id=(${bidSql}),billed=1,updated_by_name=?,updated_at=? where id=? and bill_id is null`+(u.role==='owner'?'':' and branch_id=?')).bind(k,u.name,at,qid,...(u.role==='owner'?[]:[u.branch])));
+    if(qid)st.push(env.DB.prepare(`update insp_queue set bill_id=case when bill_id is null then (${bidSql}) else bill_id end,billed=case when bill_id is null then 1 else billed end,status=case when bill_id is null then status else 'DUP_Q' end,updated_by_name=?,updated_at=? where id=?`+(u.role==='owner'?'':' and branch_id=?')).bind(k,u.name,at,qid,...(u.role==='owner'?[]:[u.branch])));
     try{await env.DB.batch(st)}catch(e){if(/UNIQUE constraint failed: bills\.client_key/.test(e.message)){const d=await dup();if(d)return d}
+      if(qid&&overpay(e)){const q=await env.DB.prepare('select bill_id from insp_queue where id=?').bind(qid).first();if(q&&q.bill_id){const bn=await env.DB.prepare('select bill_no from bills where id=?').bind(q.bill_id).first('bill_no');fail(`คิวนี้เปิดบิลไปแล้ว (เลขที่ ${bn})`)}}
       if(overpay(e))fail(`ยอดรับเงิน ${money(pays.reduce((t,x)=>t+ +x.amount,0))} บาท เกินยอดค้างชำระ ${money(total)} บาท`);throw e}
     const nb=await env.DB.prepare('select * from bills where client_key=?').bind(k).first(),pr=(await env.DB.prepare('select * from payments where bill_id=? order by id').bind(nb.id).all()).results;
     await logRows(env,u,[['customers',cid?'update':'insert',null,{id:nb.customer_id}],['vehicles','upsert',null,{id:nb.vehicle_id}],['bills','insert',null,decode('bills',nb)],...pr.map(x=>['payments','insert',null,decode('payments',x)]),...(qid?[['insp_queue','update',{},{id:qid,branch_id:br,bill_id:nb.id}]]:[])]);
@@ -144,9 +147,9 @@ export const BILL={
     const r=await env.DB.prepare('select * from bill_requests where id=?').bind(p_id).first();if(!r||!canSee(u,r.branch_id))fail('ไม่พบคำขอ');
     if(r.status!=='pending')fail(`คำขอนี้ดำเนินการไปแล้ว (${r.status})`);if(u.role==='head'&&r.requested_uid===u.uid)fail('หัวหน้าสาขาอนุมัติคำขอของตัวเองไม่ได้ ให้ผู้อื่นอนุมัติ');
     const note=s(p_note).trim()||null,at=now(),kindTh=r.kind==='void'?'ยกเลิกบิล':'คืนเงิน';
-    // เงื่อนไข status='pending' ในคำสั่ง update กันการอนุมัติซ้ำพร้อมกันสองเครื่อง
-    if(!p_approve){const x=await env.DB.batch([env.DB.prepare(`update bill_requests set status='rejected',decided_by=?,decided_at=?,decide_note=? where id=? and status='pending'`).bind(u.name,at,note,p_id),
-        edit(env,r.bill_id,'ไม่อนุมัติคำขอ'+kindTh+(note?' : '+note:''),u.name)]);
+    // เงื่อนไข status='pending' ในคำสั่ง update กันการอนุมัติ/ปฏิเสธซ้ำพร้อมกันสองเครื่อง
+    if(!p_approve){try{await env.DB.batch([env.DB.prepare(`update bill_requests set status=case when status='pending' then 'rejected' else 'x' end,decided_by=?,decided_at=?,decide_note=? where id=?`).bind(u.name,at,note,p_id),
+        edit(env,r.bill_id,'ไม่อนุมัติคำขอ'+kindTh+(note?' : '+note:''),u.name)])}catch(e){if(/CHECK/.test(e.message))fail('คำขอนี้ดำเนินการไปแล้ว');throw e}
       await logRows(env,u,[['bill_requests','update',r,{...r,status:'rejected'}]]);return{id:p_id,status:'rejected'}}
     const b=await getBill(env,r.bill_id);if(b.status==='void')fail('บิลนี้ถูกยกเลิกไปแล้ว');
     const w=await env.DB.prepare(`select count(*) n,coalesce(sum(amount),0) s from payments where bill_id=? and kind='pay' and verified=0 and rejected=0`).bind(b.id).first();
@@ -155,7 +158,7 @@ export const BILL={
     const amt=r.kind==='void'?Math.max(paid,0):r.amount;if(amt>paid+0.005)fail(`ยอดที่รับไว้ (ยืนยันแล้ว) ตอนนี้ ${money(paid)} บาท น้อยกว่ายอดที่ขอคืน`);
     // คำสั่งแรกเปลี่ยนสถานะคำขอ ถ้าถูกอนุมัติไปแล้วจากอีกเครื่อง จะใส่ค่าไม่ถูกต้องให้ชน CHECK แล้วยกเลิกทั้งชุด
     const st=[env.DB.prepare(`update bill_requests set status=case when status='pending' then 'approved' else 'x' end,amount=?,decided_by=?,decided_at=?,decide_note=? where id=?`).bind(amt,u.name,at,note,p_id)];
-    if(amt>0)st.push(env.DB.prepare(`insert into payments (bill_id,branch_id,amount,method,by_name,verified,verified_by,verified_at,kind,request_id,note) values (?,?,?,?,?,1,?,?,'refund',?,?)`).bind(b.id,b.branch_id,amt,r.method,u.name,u.name,at,r.id,r.reason));
+    if(amt>0)st.push(env.DB.prepare(`insert into payments (bill_id,branch_id,amount,method,by_name,verified,verified_by,verified_at,kind,request_id,note) values (?,?,?,?,?,1,?,?,'refund',?,?)`).bind(b.id,b.branch_id,amt,r.method,r.requested_by||u.name,u.name,at,r.id,r.reason));
     if(r.kind==='void'){st.push(env.DB.prepare(`update bills set status='void',void_reason=?,void_by=?,void_approved_by=?,void_at=? where id=?`).bind(r.reason,r.requested_by,u.name,at,b.id));
       st.push(env.DB.prepare('update insp_queue set billed=0,bill_id=null where bill_id=?').bind(b.id))}
     else{st.push(env.DB.prepare('update bills set refund_total=refund_total+? where id=?').bind(amt,b.id));st.push(env.DB.prepare(statusSql).bind(b.id))}

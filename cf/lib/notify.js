@@ -72,9 +72,11 @@ export async function sendReminders(env,day){const d=day||bkkDate();const st=JSO
   const dd=(Array.isArray(st.line_days)&&st.line_days.length?st.line_days:[30,7]).map(Number);let n=0;
   const rows=(await env.DB.prepare(`select v.id,v.plate,v.province,c.first_name,c.line_user_id,v.tax_exp,v.prb_exp,v.ins_exp from vehicles v join customers c on c.id=v.customer_id where c.line_user_id is not null`).all()).results;
   for(const r of rows)for(const [kind,exp] of [['tax',r.tax_exp],['prb',r.prb_exp],['ins',r.ins_exp]]){if(!exp)continue;const left=Math.round((new Date(exp)-new Date(d))/864e5);if(!dd.includes(left))continue;
-    const ins=await env.DB.prepare('insert or ignore into line_reminders (vehicle_id,kind,exp_date,days) values (?,?,?,?)').bind(r.id,kind,exp,left).run();if(!ins.meta.changes)continue;
+    if(await one(env,'select 1 from line_reminders where vehicle_id=? and kind=? and exp_date=? and days=?',r.id,kind,exp,left))continue;
     const br=await one(env,'select name,phone from branches where id=coalesce((select branch_id from bills where vehicle_id=? order by bill_at desc limit 1),(select min(id) from branches where active=1))',r.id)||{};
-    await lineSend(env,r.line_user_id,`เรียนคุณ${r.first_name}\n${kind==='tax'?'ภาษีรถ':kind==='prb'?'พ.ร.บ. ของรถ':'ประกันภัยรถ'} ทะเบียน ${r.plate} ${r.province} จะหมดอายุวันที่ ${be(exp)} (อีก ${left} วัน)\nต่อได้ที่ ตรอ.${br.name||'สยามเซอร์วิส'}${br.phone?' โทร '+br.phone:''} ขอบคุณครับ`);n++}
+    const err=await lineSend(env,r.line_user_id,`เรียนคุณ${r.first_name}\n${kind==='tax'?'ภาษีรถ':kind==='prb'?'พ.ร.บ. ของรถ':'ประกันภัยรถ'} ทะเบียน ${r.plate} ${r.province} จะหมดอายุวันที่ ${be(exp)} (อีก ${left} วัน)\nต่อได้ที่ ตรอ.${br.name||'สยามเซอร์วิส'}${br.phone?' โทร '+br.phone:''} ขอบคุณครับ`);
+    if(err){console.error('line_remind',r.id,kind,err);continue}
+    await env.DB.prepare('insert or ignore into line_reminders (vehicle_id,kind,exp_date,days) values (?,?,?,?)').bind(r.id,kind,exp,left).run();n++}
   return n}
 
 // LINE webhook: /api/line-webhook (ตั้งใน LINE Developers > Messaging API > Webhook URL)
@@ -92,7 +94,7 @@ async function lineEvent(env,user,type,text,reply){const linked=!!(await one(env
   if(['ไอดี','id','myid','userid'].includes(t.replace(/\s/g,'').toLowerCase()))return lineSend(env,user,`User ID ของคุณคือ\n${user}\nคัดลอกไปใส่ในแอป › ตั้งค่าระบบ › ช่อง User ID (หลายคนคั่นด้วย ,)`,reply);
   const m=t.match(/(?:^|\D)(\d{6})(?:\D|$)/),code=m&&m[1];
   if(!code){if(!linked)await lineSend(env,user,'พิมพ์รหัส 6 หลักจากใบเสร็จ เพื่อรับการแจ้งเตือนก่อนภาษี / พ.ร.บ. หมดอายุ ครับ',reply);return}
-  const r=await env.DB.prepare('update customers set line_user_id=?,line_linked_at=? where line_code=?').bind(user,new Date().toISOString(),code).run();
+  const r=await env.DB.prepare('update customers set line_user_id=?,line_linked_at=? where line_code=? and (line_user_id is null or line_user_id=?)').bind(user,new Date().toISOString(),code,user).run();
   if(!r.meta.changes){if(!linked)await lineSend(env,user,`ไม่พบรหัส ${code} กรุณาตรวจรหัสบนใบเสร็จอีกครั้ง หรือโทรสอบถามร้านครับ`,reply);return}
   const cars=(await env.DB.prepare('select group_concat(v.plate||\' \'||v.province,\', \') c from vehicles v join customers c on c.id=v.customer_id where c.line_code=?').bind(code).first('c'));
   await lineSend(env,user,'✅ ผูกบัญชีเรียบร้อย ร้านจะแจ้งเตือนก่อนภาษี / พ.ร.บ. หมดอายุ'+(cars?'\nรถของคุณ: '+cars:'')+'\n(อย่าบล็อกหรือลบเพื่อน ไม่อย่างนั้นจะไม่ได้รับข้อความ)',reply)}
@@ -104,17 +106,23 @@ async function sms(env,method,path,form){const k=await getS(env,'sms_api_key'),s
 function smsErr(st,bd){let j=null;try{j=JSON.parse(bd)}catch(_){}const m=j&&(j.error&&(j.error.description||j.error.name)||j.message||j.error)||String(bd).slice(0,200);
   return st===401||st===403?`API Key / Secret ไม่ถูกต้อง (${m||''})`:st===0?'เชื่อมต่อ ThaiBulkSMS ไม่ได้: '+(m||''):(m||'HTTP '+st)}
 
-// ---------- งานตั้งเวลา: /api/cron (เรียกจาก Cloudflare Worker ตั้งเวลา ทุก 10 นาที) ----------
-export async function cron(env,req){const key=await getS(env,'cron_key');if(!key||req.headers.get('x-cron-key')!==key)return new Response('forbidden',{status:403});
+// ---------- งานตั้งเวลา: รันจาก Worker scheduled() ทุก 10 นาที (หรือเรียก /api/cron) ----------
+function eqConst(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
+export async function runCron(env){
   const nowB=new Date(Date.now()+7*36e5),hm=nowB.toISOString().slice(11,16),today=nowB.toISOString().slice(0,10),done=[];
-  const due=async(name,at)=>{if(hm<at)return false;const last=await getS(env,'last_'+name);if(last===today)return false;
-    await env.DB.prepare(`insert into secrets (name,value) values (?,?) on conflict(name) do update set value=excluded.value`).bind('last_'+name,today).run();return true};
-  // สำรองไม่สำเร็จ: ล้างเครื่องหมายว่าทำแล้ว ให้รอบถัดไป (10 นาที) ลองใหม่
-  if(await due('backup','02:00')){try{const {makeBackup}=await import('./rpc_misc.js');await makeBackup(env,'auto');done.push('backup')}
-    catch(e){await env.DB.prepare(`delete from secrets where name='last_backup'`).run();done.push('backup:'+e.message)}}
-  const dAt=(await getS(env,'sched_daily'))||'20:00';if(await due('daily',dAt)){try{await sendDaily(env,dAt<'12:00'?addDays(today,-1):today);done.push('daily')}catch(e){done.push('daily:'+e.message)}}
-  const rAt=(await getS(env,'sched_remind'))||'09:00';if(await due('remind',rAt)){try{done.push('remind:'+await sendReminders(env,today))}catch(e){done.push('remind:'+e.message)}}
-  return new Response(JSON.stringify({ok:true,at:hm,done}),{headers:{'content-type':'application/json'}})}
+  const isDue=async(name,at)=>hm>=at&&(await getS(env,'last_'+name))!==today;
+  const markDone=name=>env.DB.prepare(`insert into secrets (name,value) values (?,?) on conflict(name) do update set value=excluded.value`).bind('last_'+name,today).run();
+  try{await env.DB.prepare(`delete from changes where at < datetime('now','-7 days')`).run()}catch(e){console.error('cron prune_changes',e)}
+  // บันทึกว่าทำแล้วเฉพาะเมื่อสำเร็จ เพื่อให้รอบถัดไป (10 นาที) ลองใหม่ได้ถ้าเกิดข้อผิดพลาดชั่วคราว
+  if(await isDue('backup','02:00')){try{const {makeBackup}=await import('./rpc_misc.js');await makeBackup(env,'auto');await markDone('backup');done.push('backup')}
+    catch(e){console.error('cron backup',e);done.push('backup:'+e.message)}}
+  const dAt=(await getS(env,'sched_daily'))||'20:00';if(await isDue('daily',dAt)){try{await sendDaily(env,dAt<'12:00'?addDays(today,-1):today);await markDone('daily');done.push('daily')}
+    catch(e){console.error('cron daily',e);done.push('daily:'+e.message)}}
+  const rAt=(await getS(env,'sched_remind'))||'09:00';if(await isDue('remind',rAt)){try{const n=await sendReminders(env,today);await markDone('remind');done.push('remind:'+n)}
+    catch(e){console.error('cron remind',e);done.push('remind:'+e.message)}}
+  return{ok:true,at:hm,done}}
+export async function cron(env,req){const key=await getS(env,'cron_key');if(!key||!eqConst(req.headers.get('x-cron-key')||'',key))return new Response('forbidden',{status:403});
+  return new Response(JSON.stringify(await runCron(env)),{headers:{'content-type':'application/json'}})}
 
 const owner=u=>{if(u.role!=='owner')fail('เฉพาะเจ้าของร้านเท่านั้น',403)};
 export const NOTIFY={
