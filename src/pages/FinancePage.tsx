@@ -913,7 +913,11 @@ export function FinancePage({
           )}
 
           {/* Multi-staff drawer cards */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              drawerDrafts.length === 1 ? 'max-w-4xl' : 'lg:grid-cols-2'
+            }`}
+          >
             {drawerDrafts.map((d, idx) => {
               const floatNum = Number(d.floatCash) || 0;
               const expectedCash = round2(d.cash + floatNum - d.cashOut);
@@ -958,25 +962,25 @@ export function FinancePage({
                     {/* Channel breakdown */}
                     <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
                       <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label">เงินสดรับ</div>
+                        <div className="saas-kpi-label whitespace-nowrap">เงินสดรับ</div>
                         <div className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
                           {money(d.cash)}
                         </div>
                       </div>
                       <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label">เงินโอน (ยืนยัน)</div>
+                        <div className="saas-kpi-label whitespace-nowrap">เงินโอน (ยืนยัน)</div>
                         <div className="mt-0.5 text-sm font-bold text-sky-700 tabular-nums">
                           {money(d.transfer)}
                         </div>
                       </div>
                       <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label">บัตรเครดิต</div>
+                        <div className="saas-kpi-label whitespace-nowrap">บัตรเครดิต</div>
                         <div className="mt-0.5 text-sm font-bold text-violet-700 tabular-nums">
                           {money(d.card)}
                         </div>
                       </div>
                       <div className="saas-card-muted p-2.5">
-                        <div className="saas-kpi-label">จ่ายออกจากลิ้นชัก</div>
+                        <div className="saas-kpi-label whitespace-nowrap">จ่ายจากลิ้นชัก</div>
                         <div className="mt-0.5 text-sm font-bold text-rose-600 tabular-nums">
                           -{money(d.cashOut)}
                         </div>
@@ -1512,7 +1516,7 @@ export function FinancePage({
                 </div>
 
                 <div className="saas-card p-5">
-                  <div className="saas-kpi-label">รับชำระสะสมเดือนนี้ (MTD)</div>
+                  <div className="saas-kpi-label whitespace-nowrap">รับชำระเดือนนี้ (MTD)</div>
                   <div className="saas-kpi-value mt-1 text-sky-700">
                     {money(ownerTotals.mtdRecv)} ฿
                   </div>

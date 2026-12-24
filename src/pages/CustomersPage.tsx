@@ -310,9 +310,9 @@ export function CustomersPage({
             <thead>
               <tr>
                 <th>ทะเบียนรถ / ประเภท</th>
-                <th>ลูกค้า / เบอร์โทร</th>
+                <th className="min-w-[200px]">ลูกค้า / เบอร์โทร</th>
                 <th>วันหมดอายุ</th>
-                <th className="text-right">จัดการ</th>
+                <th className="w-px whitespace-nowrap text-right">จัดการ</th>
               </tr>
             </thead>
             <tbody>
@@ -326,31 +326,31 @@ export function CustomersPage({
                 return (
                   <tr key={v.id}>
                     <td className="align-top">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
-                          <Car className="h-4 w-4 text-sky-600" />
-                          {v.plate} {v.province || ''}
-                        </span>
-                        <span className="saas-badge saas-badge-slate">
+                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-bold text-slate-900">
+                        <Car className="h-4 w-4 shrink-0 text-sky-600" />
+                        {v.plate} {v.province || ''}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="saas-badge saas-badge-slate whitespace-nowrap">
                           {carTypeLabel(v.car_type)}
                         </span>
+                        {(v.brand || v.model) && (
+                          <span className="text-xs text-slate-500">
+                            {[v.brand, v.model].filter(Boolean).join(' ')}
+                          </span>
+                        )}
                       </div>
-                      {(v.brand || v.model) && (
-                        <div className="mt-0.5 text-xs text-slate-500">
-                          {[v.brand, v.model].filter(Boolean).join(' ')}
-                        </div>
-                      )}
                     </td>
 
-                    <td className="align-top">
+                    <td className="min-w-[200px] align-top">
                       <div className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-                        <User className="h-3.5 w-3.5 text-slate-400" />
-                        {custName}
+                        <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span>{custName}</span>
                       </div>
                       {c?.tel && (
                         <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                          <Phone className="h-3 w-3 text-slate-400" />
-                          {c.tel}
+                          <Phone className="h-3 w-3 shrink-0 text-slate-400" />
+                          <span className="tabular-nums">{c.tel}</span>
                         </div>
                       )}
                     </td>
@@ -371,7 +371,7 @@ export function CustomersPage({
                             {activeTab === 'k' && (
                               <CountdownBadge label="ตรอ." dateStr={v.k_exp} />
                             )}
-                            <span className="text-[11px] text-slate-400">
+                            <span className="whitespace-nowrap text-[11px] text-slate-400">
                               ({formatDateThai(v[expiryFieldForTab(activeTab) ?? 'tax_exp'])})
                             </span>
                           </>
@@ -383,7 +383,7 @@ export function CustomersPage({
                             <CountdownBadge label="ตรอ." dateStr={v.k_exp} compact />
                           </>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-slate-400">
                             <CalendarClock className="h-3.5 w-3.5" />
                             ยังไม่มีวันหมดอายุ
                           </span>
@@ -391,22 +391,22 @@ export function CustomersPage({
                       </div>
                     </td>
 
-                    <td className="text-right align-top">
+                    <td className="w-px whitespace-nowrap text-right align-top">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void openHistory(v)}
-                          className="saas-btn-secondary min-h-[34px] px-3 text-xs"
+                          className="saas-btn-secondary min-h-[34px] whitespace-nowrap px-3 text-xs"
                         >
-                          <History className="h-3.5 w-3.5 text-slate-500" />
+                          <History className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                           ประวัติบิล
                         </button>
                         <button
                           type="button"
                           onClick={() => onNewBillForVehicle(v, c)}
-                          className="saas-btn-primary min-h-[34px] px-3 text-xs"
+                          className="saas-btn-primary min-h-[34px] whitespace-nowrap px-3 text-xs"
                         >
-                          <PlusCircle className="h-3.5 w-3.5" />
+                          <PlusCircle className="h-3.5 w-3.5 shrink-0" />
                           เปิดบิล
                         </button>
                       </div>

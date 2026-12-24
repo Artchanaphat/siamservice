@@ -193,7 +193,7 @@ export function DashboardPage({
   }, [bills, todayQueue, todayIso]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page Header */}
       <div className="saas-page-header mb-0">
         <div>
@@ -285,7 +285,7 @@ export function DashboardPage({
 
       {/* Today's KPI Cards */}
       <div>
-        <h2 className="mb-3 text-xs font-semibold tracking-wide text-slate-500">สรุปภาพรวมวันนี้</h2>
+        <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-500">สรุปภาพรวมวันนี้</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="saas-card p-4">
             <div className="flex items-center justify-between">
@@ -349,7 +349,7 @@ export function DashboardPage({
 
       {/* Actionable Pending Work Cards */}
       <div>
-        <h2 className="mb-3 text-xs font-semibold tracking-wide text-slate-500">งานค้างที่ต้องทำต่อ</h2>
+        <h2 className="mb-2.5 text-xs font-semibold tracking-wide text-slate-500">งานค้างที่ต้องทำต่อ</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
@@ -458,14 +458,14 @@ export function DashboardPage({
         </div>
 
         {loading && bills.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-slate-400">กำลังโหลดข้อมูล...</div>
+          <div className="px-5 py-7 text-center text-sm text-slate-400">กำลังโหลดข้อมูล...</div>
         ) : stats.todayBills.length === 0 ? (
-          <div className="px-5 py-10 text-center">
+          <div className="px-5 py-7 text-center">
             <p className="text-sm text-slate-500">ยังไม่มีบิลที่เปิดในวันนี้</p>
             <button
               type="button"
               onClick={() => onNavigate('add')}
-              className="saas-btn-primary mt-3 text-xs"
+              className="saas-btn-primary mt-2.5 text-xs"
             >
               <PlusCircle className="h-4 w-4" />
               เปิดบิลแรกของวันนี้

@@ -524,7 +524,7 @@ export function SettingsPage({
 
       {/* TAB 1: BRANCHES */}
       {activeTab === 'branch' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
           <div className="saas-card overflow-hidden">
             <div className="saas-section-header">
               <h2 className="text-sm font-bold text-slate-900">รายชื่อสาขา ({branches.length})</h2>
@@ -741,7 +741,9 @@ export function SettingsPage({
                       </td>
                       <td>
                         {s.role === 'owner' ? (
-                          <span className="text-xs text-slate-400">ทุกสาขา</span>
+                          <span className="inline-block px-2.5 text-xs font-medium text-slate-500">
+                            ทุกสาขา
+                          </span>
                         ) : (
                           <select
                             value={s.branch_id ?? ''}
@@ -900,11 +902,11 @@ export function SettingsPage({
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
                     <label className="saas-label">หมวดรายจ่ายร้าน (คั่นด้วยจุลภาค ,)</label>
-                    <input
-                      type="text"
+                    <textarea
+                      rows={2}
                       value={expCatsText}
                       onChange={(e) => setExpCatsText(e.target.value)}
-                      className="saas-input"
+                      className="saas-textarea"
                     />
                   </div>
                   <div>
@@ -1006,7 +1008,7 @@ export function SettingsPage({
                 </div>
                 <div className="saas-card-muted p-3">
                   <div className="saas-kpi-label">ค่า Ping ล่าสุด</div>
-                  <div className="mt-1 font-semibold text-slate-700 tabular-nums">
+                  <div className="mt-1 whitespace-nowrap font-semibold text-slate-700 tabular-nums">
                     {(pingResult.db_ms || []).map((n) => `${n}ms`).join(' / ') || '–'}
                   </div>
                 </div>

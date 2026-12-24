@@ -183,6 +183,7 @@ export function OperationsPage({
   const [trackFilter, setTrackFilter] = useState<
     'all' | 'undelivered' | 'debt' | 'fail' | 'delivered'
   >('undelivered');
+  const [trackLimit, setTrackLimit] = useState(20);
 
   // DLT filters
   const [dltStage, setDltStage] = useState<'all' | DltStatus>('all');
@@ -813,28 +814,34 @@ export function OperationsPage({
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setTrackFilter(key)}
+                  onClick={() => {
+                    setTrackFilter(key);
+                    setTrackLimit(20);
+                  }}
                   className={`saas-tab ${trackFilter === key ? 'saas-tab-active' : ''}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-1 items-center justify-end gap-2 sm:min-w-[260px]">
+              <div className="relative flex-1 max-w-md">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   value={localSearch}
-                  onChange={(e) => setLocalSearch(e.target.value)}
-                  placeholder="ค้นหาเลขบิล / ทะเบียน..."
-                  className="saas-input h-9 w-48 pl-9 text-xs"
+                  onChange={(e) => {
+                    setLocalSearch(e.target.value);
+                    setTrackLimit(20);
+                  }}
+                  placeholder="ค้นหาเลขบิล / ทะเบียน / ชื่อลูกค้า..."
+                  className="saas-input h-9 w-full pl-9 text-xs"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void loadBills()}
-                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+                className="saas-btn-secondary min-h-[36px] shrink-0 px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -848,7 +855,7 @@ export function OperationsPage({
             <div className="saas-card saas-empty">ไม่พบรายการงานตามเงื่อนไขที่เลือก</div>
           ) : (
             <div className="space-y-3">
-              {filteredTrackBills.map((bill) => {
+              {filteredTrackBills.slice(0, trackLimit).map((bill) => {
                 const needInsp = hasInspectionItem(bill);
                 const qLink = getQueueLink(bill);
                 const inspState =
@@ -916,7 +923,7 @@ export function OperationsPage({
                   warn: 'border-amber-200/80 bg-amber-50/80 text-amber-800',
                   fail: 'border-rose-200/80 bg-rose-50/80 text-rose-700',
                   idle: 'border-slate-200/80 bg-slate-50 text-slate-600',
-                  skip: 'border-slate-100 bg-slate-50/50 text-slate-400',
+                  skip: 'border-slate-200/70 bg-slate-50/70 text-slate-600',
                 };
 
                 const dotClass = {
@@ -1002,7 +1009,7 @@ export function OperationsPage({
                           key={st.label}
                           className={`rounded-xl border px-3 py-2.5 transition-colors ${toneClass[st.tone]}`}
                         >
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold opacity-85">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass[st.tone]}`} />
                             <span className="truncate">{st.label}</span>
                           </div>
@@ -1013,6 +1020,18 @@ export function OperationsPage({
                   </div>
                 );
               })}
+
+              {filteredTrackBills.length > trackLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setTrackLimit((n) => n + 20)}
+                    className="saas-btn-secondary px-6 text-xs font-semibold"
+                  >
+                    แสดงเพิ่มเติม ({filteredTrackBills.length - trackLimit} รายการที่เหลือ)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1102,8 +1121,8 @@ export function OperationsPage({
                             {formatDateThai(bill.bill_at)}
                           </div>
                           {late.isLate && (
-                            <span className="saas-badge saas-badge-rose mt-1.5">
-                              <Clock className="h-3 w-3" />
+                            <span className="saas-badge saas-badge-rose mt-1.5 whitespace-nowrap">
+                              <Clock className="h-3 w-3 shrink-0" />
                               ล่าช้า {late.days} วัน
                             </span>
                           )}
@@ -1149,14 +1168,14 @@ export function OperationsPage({
                             <span className="text-slate-300">–</span>
                           )}
                         </td>
-                        <td className="align-top text-right">
-                          <div className="flex flex-wrap justify-end gap-1.5">
+                        <td className="w-px whitespace-nowrap align-top text-right">
+                          <div className="flex flex-nowrap items-center justify-end gap-1.5">
                             {meta.next && (
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => void updateDltJob(bill, meta.next!)}
-                                className="saas-btn-primary min-h-[32px] px-2.5 py-1 text-xs"
+                                className="saas-btn-primary min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs"
                               >
                                 {meta.nextLabel}
                               </button>
@@ -1172,14 +1191,14 @@ export function OperationsPage({
                                   note: job?.note || '',
                                 })
                               }
-                              className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs"
+                              className="saas-btn-secondary min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs"
                             >
                               รายละเอียด
                             </button>
                             <button
                               type="button"
                               onClick={() => onOpenBill(bill.id)}
-                              className="saas-btn-ghost min-h-[32px] px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
+                              className="saas-btn-ghost min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
                             >
                               บิล
                             </button>

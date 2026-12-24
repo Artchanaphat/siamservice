@@ -136,6 +136,13 @@ const ROLE_LABELS: Record<AuthUser['role'], string> = {
   staff: 'พนักงาน',
 };
 
+function thaiInitial(name: string): string {
+  const cleaned = String(name || '')
+    .trim()
+    .replace(/^[เแโใไ]+/, '');
+  return cleaned.slice(0, 1) || String(name || '').trim().slice(0, 1) || 'U';
+}
+
 export function Layout({
   user,
   branches,
@@ -309,7 +316,8 @@ export function Layout({
               <select
                 value={currentBranch?.id ?? ''}
                 onChange={(e) => onSelectBranch(Number(e.target.value))}
-                className="w-full cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold text-slate-100 focus:outline-none"
+                style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
+                className="w-full cursor-pointer appearance-none bg-transparent bg-none pr-6 text-xs font-semibold text-slate-100 focus:outline-none"
                 aria-label="เลือกสาขา"
               >
                 {branches.map((b) => (
@@ -588,7 +596,7 @@ export function Layout({
                 }`}
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-sky-600 text-xs font-bold text-white shadow-xs">
-                  {user.name.slice(0, 1) || 'U'}
+                  {thaiInitial(user.name)}
                 </span>
                 <span className="hidden max-w-[120px] truncate text-slate-800 sm:inline">
                   {user.name}
@@ -655,7 +663,7 @@ export function Layout({
         </header>
 
         {/* Main Content */}
-        <main className="w-full max-w-[1680px] flex-1 overflow-x-clip px-4 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
+        <main className="w-full flex-1 overflow-x-clip px-4 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
           {children}
         </main>
       </div>

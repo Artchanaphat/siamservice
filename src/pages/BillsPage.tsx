@@ -235,8 +235,8 @@ export function BillsPage({
     [onDataChanged],
   );
 
-  // Filtered list
-  const filteredBills = useMemo(() => {
+  // Base bills filtered by date range & search query (so status pill counts match displayed rows!)
+  const dateAndSearchBills = useMemo(() => {
     const q = localSearch.trim().toLowerCase();
     const todayIso = toIsoDate(new Date());
     const cutoffMs =
@@ -247,13 +247,6 @@ export function BillsPage({
           : 0;
 
     return bills.filter((b) => {
-      if (statusFilter === 'open' && b.status !== 'open') return false;
-      if (statusFilter === 'paid' && b.status !== 'paid') return false;
-      if (statusFilter === 'void' && b.status !== 'void') return false;
-      if (statusFilter === 'pending_transfer' && (b.status === 'void' || pendingTransferTotal(b) <= 0.004)) {
-        return false;
-      }
-
       if (!q && dateRange !== 'all') {
         if (dateRange === 'today') {
           if (toIsoDate(b.bill_at) !== todayIso) return false;
@@ -282,14 +275,14 @@ export function BillsPage({
 
       return true;
     });
-  }, [bills, statusFilter, dateRange, localSearch]);
+  }, [bills, dateRange, localSearch]);
 
   const counts = useMemo(() => {
     let open = 0;
     let pendingTr = 0;
     let paid = 0;
     let voided = 0;
-    for (const b of bills) {
+    for (const b of dateAndSearchBills) {
       if (b.status === 'void') {
         voided++;
         continue;
@@ -298,8 +291,21 @@ export function BillsPage({
       if (b.status === 'paid') paid++;
       if (pendingTransferTotal(b) > 0.004) pendingTr++;
     }
-    return { all: bills.length, open, pendingTr, paid, voided };
-  }, [bills]);
+    return { all: dateAndSearchBills.length, open, pendingTr, paid, voided };
+  }, [dateAndSearchBills]);
+
+  const filteredBills = useMemo(() => {
+    if (statusFilter === 'all') return dateAndSearchBills;
+    return dateAndSearchBills.filter((b) => {
+      if (statusFilter === 'open') return b.status === 'open';
+      if (statusFilter === 'paid') return b.status === 'paid';
+      if (statusFilter === 'void') return b.status === 'void';
+      if (statusFilter === 'pending_transfer') {
+        return b.status !== 'void' && pendingTransferTotal(b) > 0.004;
+      }
+      return true;
+    });
+  }, [dateAndSearchBills, statusFilter]);
 
   // Actions in detail modal
   const handleVerifyPayment = async (p: Payment) => {
