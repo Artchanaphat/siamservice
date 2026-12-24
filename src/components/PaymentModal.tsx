@@ -311,7 +311,7 @@ export function PaymentModal({
     >
       <div className="space-y-4">
         {/* Remaining Balance Summary */}
-        <div className="rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#0369A1] bg-[#F8FAFC] p-4">
+        <div className="rounded-xl border border-[#E4E4E7] border-l-[3px] border-l-[#18181B] bg-[#FAFAFA] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold tracking-wide text-slate-600">
               ยอดค้างชำระคงเหลือ
@@ -461,18 +461,18 @@ export function PaymentModal({
                     aria-pressed={active}
                     className={`relative flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors duration-150 ${
                       active
-                        ? 'border-[#0369A1] bg-sky-50/70 text-[#075985] ring-1 ring-inset ring-[#0369A1]/20'
-                        : 'border-[#E2E8F0] bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'border-[#18181B] bg-zinc-50 text-zinc-950 ring-1 ring-inset ring-[#18181B]/15'
+                        : 'border-[#E4E4E7] bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950'
                     }`}
                   >
                     {active && (
-                      <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#0369A1] text-white">
+                      <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#18181B] text-white">
                         <Check className="h-2.5 w-2.5" strokeWidth={3} />
                       </span>
                     )}
                     <span
                       className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                        active ? 'bg-[#0369A1] text-white' : 'bg-slate-100 text-slate-500'
+                        active ? 'bg-[#18181B] text-white' : 'bg-zinc-100 text-zinc-500'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -490,11 +490,11 @@ export function PaymentModal({
                 return (
                   <div
                     key={opt.key}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                    className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3.5"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex min-w-[112px] items-center gap-2 text-sm font-semibold text-slate-800">
-                        <Icon className="h-4 w-4 text-[#0369A1]" />
+                      <span className="inline-flex min-w-[112px] items-center gap-2 text-sm font-semibold text-zinc-900">
+                        <Icon className="h-4 w-4 text-zinc-700" />
                         {opt.display}
                       </span>
                       <div className="relative min-w-[130px] flex-1">
@@ -508,14 +508,14 @@ export function PaymentModal({
                           placeholder="0.00"
                           className="saas-input pl-3 pr-11 text-right font-semibold tabular-nums"
                         />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-400">
                           บาท
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => fillRemaining(opt.key)}
-                        className="saas-btn-secondary h-10 min-h-0 px-3 text-xs font-semibold text-[#0369A1] hover:border-sky-300 hover:bg-sky-50 hover:text-[#075985]"
+                        className="saas-btn-secondary h-10 min-h-0 px-3 text-xs font-semibold"
                       >
                         เต็มยอด
                       </button>
@@ -525,8 +525,8 @@ export function PaymentModal({
                           onClick={() => setShowQr((s) => !s)}
                           className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                             showQr
-                              ? 'border-[#0369A1] bg-[#0369A1] text-white'
-                              : 'border-sky-200 bg-sky-50 text-[#0369A1] hover:bg-sky-100'
+                              ? 'border-[#18181B] bg-[#18181B] text-white'
+                              : 'border-[#E4E4E7] bg-white text-zinc-800 hover:bg-zinc-50'
                           }`}
                         >
                           <QrCode className="h-3.5 w-3.5" />

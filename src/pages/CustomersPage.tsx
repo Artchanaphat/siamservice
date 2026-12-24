@@ -248,7 +248,7 @@ export function CustomersPage({
               type="button"
               onClick={() => setActiveTab(key)}
               className={`saas-tab ${
-                activeTab === key && !trimmedSearch ? 'saas-tab-active text-sky-700' : ''
+                activeTab === key && !trimmedSearch ? 'saas-tab-active text-[#09090B]' : ''
               }`}
             >
               {label}
@@ -278,9 +278,12 @@ export function CustomersPage({
         </div>
 
         {trimmedSearch && (
-          <div className="text-xs text-sky-700">
-            กำลังค้นหาจาก <b>รถทั้งหมดในระบบ</b> พบ{' '}
-            <span className="tabular-nums font-semibold">{displayedVehicles.length}</span> คัน
+          <div className="text-xs text-[#52525B]">
+            กำลังค้นหาจาก <b className="text-[#09090B]">รถทั้งหมดในระบบ</b> พบ{' '}
+            <span className="tabular-nums font-semibold text-[#09090B]">
+              {displayedVehicles.length}
+            </span>{' '}
+            คัน
           </div>
         )}
       </div>
@@ -326,8 +329,8 @@ export function CustomersPage({
                 return (
                   <tr key={v.id}>
                     <td className="align-top">
-                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-900">
-                        <Car className="h-4 w-4 shrink-0 text-[#0369A1]" />
+                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-[#09090B]">
+                        <Car className="h-4 w-4 shrink-0 text-zinc-500" />
                         {v.plate} {v.province || ''}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -427,7 +430,7 @@ export function CustomersPage({
         title={
           historyVehicle ? (
             <span className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-sky-600" />
+              <FileText className="h-5 w-5 text-[#18181B]" />
               ประวัติบิล · {historyVehicle.plate} {historyVehicle.province || ''}
             </span>
           ) : undefined

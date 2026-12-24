@@ -584,7 +584,7 @@ export function BillsPage({
                 key={key}
                 type="button"
                 onClick={() => setStatusFilter(key)}
-                className={`saas-tab ${statusFilter === key ? 'saas-tab-active text-sky-700' : ''}`}
+                className={`saas-tab ${statusFilter === key ? 'saas-tab-active text-[#09090B]' : ''}`}
               >
                 {label}
               </button>
@@ -757,7 +757,7 @@ export function BillsPage({
                             type="button"
                             onClick={() => setPayBill(b)}
                             title="รับชำระเพิ่ม"
-                            className="saas-btn-ghost min-h-[32px] bg-sky-50 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                            className="saas-btn-primary min-h-[32px] px-2.5 text-xs"
                           >
                             รับเงิน
                           </button>
@@ -850,7 +850,7 @@ export function BillsPage({
                 onClick={() => setPrintBill(selectedBill)}
                 className="saas-btn-secondary text-xs"
               >
-                <Printer className="h-4 w-4 text-sky-600" />
+                <Printer className="h-4 w-4 text-zinc-600" />
                 พิมพ์ใบเสร็จ A4
               </button>
 
@@ -863,7 +863,7 @@ export function BillsPage({
                 }}
                 className="saas-btn-secondary text-xs"
               >
-                <Copy className="h-4 w-4 text-violet-600" />
+                <Copy className="h-4 w-4 text-zinc-600" />
                 เปิดบิลใหม่ (Copy ข้อมูล)
               </button>
 
@@ -950,10 +950,10 @@ export function BillsPage({
                     </tr>
                   )}
                 </tbody>
-                <tfoot className="border-t border-slate-200 bg-slate-50/80 font-semibold">
+                <tfoot className="border-t border-zinc-200 bg-[#FAFAFA] font-semibold">
                   <tr>
-                    <td className="px-4 py-3 text-slate-700">รวมสุทธิ</td>
-                    <td className="px-4 py-3 text-right text-base tabular-nums text-sky-700">
+                    <td className="px-4 py-3 text-[#52525B]">รวมสุทธิ</td>
+                    <td className="px-4 py-3 text-right text-base tabular-nums text-[#09090B]">
                       {money(selectedSplit.netTotal)} ฿
                     </td>
                   </tr>

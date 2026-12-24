@@ -514,7 +514,7 @@ export function SettingsPage({
                 onClick={() => onTabChange(t.key)}
                 className={`saas-tab px-3 py-2 sm:text-sm ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                <Icon className={`h-4 w-4 ${active ? 'text-zinc-950' : 'text-zinc-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -547,8 +547,8 @@ export function SettingsPage({
                   onClick={() => setSelectedBranchId(b.id)}
                   className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition-colors ${
                     b.id === selectedBranchId
-                      ? 'border-sky-300 bg-sky-50/80 text-sky-900'
-                      : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-[#18181B] bg-zinc-50 text-zinc-950'
+                      : 'border-[#E4E4E7] bg-white text-zinc-700 hover:bg-zinc-50'
                   }`}
                 >
                   <div>
@@ -1011,7 +1011,7 @@ export function SettingsPage({
                 </div>
                 <div className="saas-stat-card p-3.5">
                   <div className="saas-kpi-label">DB Latency เฉลี่ย</div>
-                  <div className="mt-1 font-bold text-sky-700 tabular-nums">
+                  <div className="mt-1 font-bold text-zinc-950 tabular-nums">
                     {pingResult.avg} ms
                   </div>
                 </div>
@@ -1125,7 +1125,7 @@ export function SettingsPage({
               <div className="saas-card overflow-hidden">
                 <div className="saas-section-header">
                   <div className="flex items-center gap-2">
-                    <Database className="h-5 w-5 text-sky-600" />
+                    <Database className="h-5 w-5 text-zinc-700" />
                     <h2 className="text-base font-bold text-slate-900">สำรองข้อมูล (เก็บ 7 ชุดล่าสุด)</h2>
                   </div>
                   <button

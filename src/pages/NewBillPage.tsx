@@ -880,7 +880,7 @@ export function NewBillPage({
               setMode('full');
               setOverrides(new Set());
             }}
-            className={`saas-tab py-1.5 ${mode === 'full' ? 'saas-tab-active text-sky-700' : ''}`}
+            className={`saas-tab py-1.5 ${mode === 'full' ? 'saas-tab-active text-[#09090B]' : ''}`}
           >
             <Sparkles className="h-4 w-4" />
             บริการครบวงจร (ภาษี / พ.ร.บ. / ตรอ. / ประกัน)
@@ -893,7 +893,7 @@ export function NewBillPage({
             }}
             className={`saas-tab py-1.5 ${
               mode === 'insp'
-                ? 'bg-emerald-600 text-white shadow-xs hover:text-white'
+                ? 'bg-[#18181B] text-white shadow-xs hover:text-white'
                 : ''
             }`}
           >
@@ -905,9 +905,9 @@ export function NewBillPage({
 
       {/* Prefill Notice */}
       {prefill && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/80 px-4 py-2.5 text-sm text-sky-900">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm text-[#09090B]">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-sky-600" />
+            <Sparkles className="h-4 w-4 text-zinc-500" />
             <span>
               ดึงข้อมูลอัตโนมัติ
               {prefill.queueId ? ` จากคิวตรวจสภาพ #${prefill.queueId}` : ''}
@@ -920,7 +920,7 @@ export function NewBillPage({
               onClearPrefill();
               resetForm();
             }}
-            className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs text-sky-700"
+            className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs"
           >
             <X className="h-3.5 w-3.5" />
             ล้างข้อมูล
@@ -930,10 +930,10 @@ export function NewBillPage({
 
       {/* 1-Click Quick Service Presets */}
       <div className="saas-card mb-3 p-3">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-          <Zap className="h-3.5 w-3.5 text-[#0369A1]" />
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#52525B]">
+          <Zap className="h-3.5 w-3.5 text-[#18181B]" />
           <span>ทางลัดงานยอดฮิต</span>
-          <span className="font-normal text-slate-400">· กดเลือกได้ทันทีโดยไม่ล้างข้อมูลรถ/ลูกค้า</span>
+          <span className="font-normal text-[#71717A]">· กดเลือกได้ทันทีโดยไม่ล้างข้อมูลรถ/ลูกค้า</span>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(
@@ -974,24 +974,24 @@ export function NewBillPage({
                 aria-pressed={active}
                 className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors active:scale-[0.99] ${
                   active
-                    ? 'border-[#0369A1] bg-[#F0F9FF] text-[#0C4A6E] ring-1 ring-[#0369A1]/20'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                    ? 'border-[#18181B] bg-[#FAFAFA] text-[#09090B] ring-1 ring-[#18181B]/15'
+                    : 'border-zinc-200 bg-white text-[#52525B] hover:border-zinc-300 hover:bg-[#FAFAFA]'
                 }`}
               >
                 <span
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
                     active
-                      ? 'border-[#0369A1] bg-[#0369A1] text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-500'
+                      ? 'border-[#18181B] bg-[#18181B] text-white'
+                      : 'border-zinc-200 bg-[#F4F4F5] text-zinc-500'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-semibold sm:text-[13px]">
+                  <div className="truncate text-xs font-semibold text-[#09090B] sm:text-[13px]">
                     {item.label}
                   </div>
-                  <div className="truncate text-[11px] text-slate-500">{item.desc}</div>
+                  <div className="truncate text-[11px] text-[#71717A]">{item.desc}</div>
                 </div>
               </button>
             );
@@ -1048,15 +1048,15 @@ export function NewBillPage({
                       e.preventDefault();
                       applySearchPick(item);
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50/70"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[#FAFAFA]"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-slate-900">
+                      <div className="truncate text-sm font-semibold text-[#09090B]">
                         {item.label}
                       </div>
-                      <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
+                      <div className="truncate text-xs text-[#71717A]">{item.sublabel}</div>
                     </div>
-                    <span className="saas-badge saas-badge-sky shrink-0">เลือกใช้</span>
+                    <span className="saas-badge saas-badge-slate shrink-0">เลือกใช้</span>
                   </button>
                 ))}
               </div>
@@ -1369,7 +1369,7 @@ export function NewBillPage({
                 <div className="space-y-4">
                   {/* Service Checkboxes */}
                   <div className="flex flex-wrap gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#FAFAFA]">
                       <input
                         type="checkbox"
                         checked={wantTax}
@@ -1383,11 +1383,11 @@ export function NewBillPage({
                             return next;
                           });
                         }}
-                        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                        className="h-4 w-4 rounded border-zinc-300 text-[#18181B] accent-[#18181B]"
                       />
                       ต่อภาษีประจำปี
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#FAFAFA]">
                       <input
                         type="checkbox"
                         checked={wantInsp ?? taxBreakdown.insp > 0}
@@ -1399,11 +1399,11 @@ export function NewBillPage({
                             return next;
                           });
                         }}
-                        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                        className="h-4 w-4 rounded border-zinc-300 text-[#18181B] accent-[#18181B]"
                       />
                       ตรวจสภาพ ตรอ.
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#FAFAFA]">
                       <input
                         type="checkbox"
                         checked={wantPrb}
@@ -1416,7 +1416,7 @@ export function NewBillPage({
                             return next;
                           });
                         }}
-                        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                        className="h-4 w-4 rounded border-zinc-300 text-[#18181B] accent-[#18181B]"
                       />
                       พ.ร.บ.
                     </label>
@@ -1739,13 +1739,13 @@ export function NewBillPage({
                       type="button"
                       onClick={() => togglePayMethod(opt.key)}
                       aria-pressed={active}
-                      className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all active:scale-[0.99] sm:text-sm ${
+                      className={`flex min-h-[50px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors active:scale-[0.99] sm:text-sm ${
                         active
-                          ? 'border-sky-500 bg-sky-50/90 text-sky-700 ring-2 ring-sky-500/20'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                          ? 'border-[#18181B] bg-[#18181B] text-white'
+                          : 'border-zinc-200 bg-white text-[#52525B] hover:border-zinc-300 hover:bg-[#FAFAFA]'
                       }`}
                     >
-                      <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                      <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-zinc-400'}`} />
                       <span>{opt.display}</span>
                     </button>
                   );
@@ -1759,8 +1759,8 @@ export function NewBillPage({
                     return (
                       <div key={opt.key} className="saas-card-muted p-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex min-w-[110px] items-center gap-1.5 text-sm font-semibold text-slate-700">
-                            <Icon className="h-4 w-4 text-sky-600" />
+                          <span className="inline-flex min-w-[110px] items-center gap-1.5 text-sm font-semibold text-[#09090B]">
+                            <Icon className="h-4 w-4 text-zinc-500" />
                             {opt.display}
                           </span>
                           <div className="relative min-w-[130px] flex-1">
@@ -1774,14 +1774,14 @@ export function NewBillPage({
                               placeholder="0.00"
                               className="saas-input pr-11 text-right font-semibold tabular-nums"
                             />
-                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400">
                               บาท
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => fillFullBalance(opt.key)}
-                            className="saas-btn-secondary px-3 text-xs font-semibold text-sky-700"
+                            className="saas-btn-secondary px-3 text-xs font-semibold"
                           >
                             เต็มยอด
                           </button>
@@ -1789,7 +1789,7 @@ export function NewBillPage({
                             <button
                               type="button"
                               onClick={() => setShowQr((s) => !s)}
-                              className="saas-btn-secondary border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                              className="saas-btn-secondary px-3 text-xs font-semibold"
                             >
                               <QrCode className="h-3.5 w-3.5" />
                               QR
@@ -1893,8 +1893,8 @@ export function NewBillPage({
 
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-700">ยอดรวมสุทธิ</span>
-                  <span className="text-2xl font-bold tracking-tight text-[#0369A1] tabular-nums">
+                  <span className="text-sm font-semibold text-[#52525B]">ยอดรวมสุทธิ</span>
+                  <span className="text-2xl font-bold tracking-tight text-[#09090B] tabular-nums">
                     {money(summary.total)} ฿
                   </span>
                 </div>
@@ -1907,7 +1907,7 @@ export function NewBillPage({
                         const nextDisc = round2(numVal(discountAmt) + satang);
                         setDiscountAmt(nextDisc.toFixed(2));
                       }}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#0369A1]/25 bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#0369A1] transition-colors hover:bg-sky-100 active:scale-[0.98]"
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-[#FAFAFA] px-2.5 py-1 text-xs font-semibold text-[#18181B] transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98]"
                     >
                       ปัดเศษลง (-{round2(summary.total - Math.floor(summary.total)).toFixed(2)} ฿)
                     </button>
@@ -2018,7 +2018,7 @@ export function NewBillPage({
                 <ChevronUp className="h-3.5 w-3.5" />
               )}
             </span>
-            <span className="text-xl font-bold tracking-tight text-sky-700 tabular-nums">
+            <span className="text-xl font-bold tracking-tight text-[#09090B] tabular-nums">
               {money(summary.total)} ฿
             </span>
           </button>

@@ -876,7 +876,7 @@ export function OperationsPage({
                 onClick={() => onTabChange(t.key)}
                 className={`saas-tab px-3.5 py-2 text-sm ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                <Icon className={`h-4 w-4 ${active ? 'text-zinc-950' : 'text-zinc-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -930,7 +930,7 @@ export function OperationsPage({
             {[
               { label: 'คิวทั้งหมด', val: queueStats.total, cls: 'text-slate-900', dot: 'bg-slate-400' },
               { label: 'รอตรวจ', val: queueStats.wait, cls: 'text-amber-700', dot: 'bg-amber-500' },
-              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-sky-700', dot: 'bg-sky-600' },
+              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-zinc-900', dot: 'bg-blue-700' },
               { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700', dot: 'bg-emerald-500' },
               { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-600', dot: 'bg-rose-500' },
             ].map((s) => (
@@ -997,9 +997,9 @@ export function OperationsPage({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'check')}
-                            className="saas-btn-secondary min-h-[34px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                            className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs font-semibold"
                           >
-                            <Play className="h-3.5 w-3.5" />
+                            <Play className="h-3.5 w-3.5 text-zinc-700" />
                             เริ่มตรวจ
                           </button>
                         )}
@@ -1237,7 +1237,7 @@ export function OperationsPage({
                             }
                             className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs"
                           >
-                            <ClipboardCheck className="h-3.5 w-3.5 text-sky-600" />
+                            <ClipboardCheck className="h-3.5 w-3.5 text-zinc-700" />
                             ผลตรวจ
                           </button>
                         )}
@@ -1257,9 +1257,9 @@ export function OperationsPage({
                         <button
                           type="button"
                           onClick={() => onOpenBill(bill.id)}
-                          className="saas-btn-secondary min-h-[34px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                          className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs font-semibold"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExternalLink className="h-3.5 w-3.5 text-zinc-600" />
                           เปิดบิล
                         </button>
                       </div>
@@ -1355,7 +1355,7 @@ export function OperationsPage({
           </div>
 
           {selectedDltRows.length > 0 && (
-            <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-sky-700 px-4 py-3">
+            <div className="saas-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-[#18181B] px-4 py-3">
               <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
                 <span className="saas-badge saas-badge-sky">
                   เลือกแล้ว {selectedDltRows.length} คัน
@@ -1436,14 +1436,14 @@ export function OperationsPage({
                       actualCost !== null ? round2(billedDlt - actualCost) : null;
 
                     return (
-                      <tr key={bill.id} className={isSelected ? 'bg-sky-50/40' : ''}>
+                      <tr key={bill.id} className={isSelected ? 'bg-zinc-50' : ''}>
                         <td className="w-10 text-center align-top">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelectOneDlt(bill.id)}
                             aria-label={`เลือกบิล ${bill.bill_no || bill.id}`}
-                            className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-600"
+                            className="mt-1 h-4 w-4 rounded border-zinc-300 accent-[#18181B]"
                           />
                         </td>
                         <td className="align-top">
@@ -1553,7 +1553,7 @@ export function OperationsPage({
                             <button
                               type="button"
                               onClick={() => onOpenBill(bill.id)}
-                              className="saas-btn-ghost min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
+                              className="saas-btn-ghost min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs font-semibold text-zinc-700"
                             >
                               บิล
                             </button>
