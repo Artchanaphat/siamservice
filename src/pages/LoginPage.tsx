@@ -19,32 +19,16 @@ export interface LoginPageProps {
   initialMessage?: string;
 }
 
-function SiamShieldEmblem({ size = 24 }: { size?: number }) {
+function SiamLogo({ size = 40 }: { size?: number }) {
   return (
-    <svg
+    <img
+      src="/logo.png"
+      alt="ตรอ.สยามเซอร์วิส"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <path
-        d="M12 2.5L4.5 5.6V11.8C4.5 16.55 7.7 20.65 12 21.8C16.3 20.65 19.5 16.55 19.5 11.8V5.6L12 2.5Z"
-        fill="#0369A1"
-        fillOpacity="0.28"
-        stroke="#38BDF8"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.75 12.15L10.95 14.35L15.4 9.75"
-        stroke="#F8FAFC"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+      className="shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-white/20"
+      style={{ width: size, height: size }}
+    />
   );
 }
 
@@ -142,9 +126,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
 
         {/* Brand Lockup */}
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121C33]">
-            <SiamShieldEmblem size={24} />
-          </div>
+          <SiamLogo size={42} />
           <div>
             <div className="text-base font-bold tracking-tight text-white">SiamService</div>
             <div className="text-xs text-[#8FA3C4]">ระบบบริหารงาน ตรอ.</div>
@@ -196,9 +178,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
       <main className="flex flex-col items-center justify-center px-4 py-8 sm:px-8 lg:col-span-7">
         {/* Compact Mobile Brand Header */}
         <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#1E2A45] bg-[#0B1324] shadow-sm">
-            <SiamShieldEmblem size={26} />
-          </div>
+          <SiamLogo size={52} />
           <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-900">
             SiamService · ตรอ.สยามเซอร์วิส
           </h1>

@@ -112,7 +112,15 @@ function ReceiptCopy({
   return (
     <section className={`rcx-copy${fullPage ? ' full' : ''}${isDense ? ' dense' : ''}`}>
       <header className="rcx-h">
-        {Boolean(opts.logo) && <div className="rcx-logo">ตรอ.</div>}
+        {Boolean(opts.logo) && (
+          <div className="rcx-logo" style={{ background: '#fff', border: 'none', padding: 0, overflow: 'hidden' }}>
+            <img
+              src="/logo.png"
+              alt="ตรอ."
+              style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+            />
+          </div>
+        )}
         <div className="rcx-shop">
           <b>{shop.title}</b>
           {shop.address && <div>{shop.address}</div>}

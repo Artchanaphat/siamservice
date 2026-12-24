@@ -286,34 +286,11 @@ export function Layout({
     <div className="flex h-full flex-col bg-[#0B1324] text-slate-200">
       {/* Brand Header */}
       <div className="flex items-center gap-3 border-b border-[#1E2A45] px-4 py-4">
-        <div
-          aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#121C33]"
-        >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M12 2.5L4.5 5.6V11.8C4.5 16.55 7.7 20.65 12 21.8C16.3 20.65 19.5 16.55 19.5 11.8V5.6L12 2.5Z"
-              fill="#0369A1"
-              fillOpacity="0.28"
-              stroke="#38BDF8"
-              strokeWidth="1.75"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M8.75 12.15L10.95 14.35L15.4 9.75"
-              stroke="#F8FAFC"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
+        <img
+          src="/logo.png"
+          alt="ตรอ.สยามเซอร์วิส"
+          className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-white/20"
+        />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-bold tracking-tight text-white">
             SiamService
