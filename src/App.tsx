@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import { Layout, type NavAlertItem, type TodaySummary } from './components/Layout.tsx';
 import { Modal } from './components/Modal.tsx';
@@ -6,6 +6,7 @@ import { DEFAULT_RECEIPT_OPTIONS } from './components/ReceiptPrint.tsx';
 import {
   api,
   friendlyErr,
+  hasStoredToken,
   setCurrentUserRole,
   setUnauthorizedHandler,
 } from './lib/api.ts';
@@ -29,14 +30,32 @@ import type {
 } from './lib/types.ts';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
-import { NewBillPage } from './pages/NewBillPage.tsx';
-import { BillsPage } from './pages/BillsPage.tsx';
-import { CustomersPage } from './pages/CustomersPage.tsx';
-import { OperationsPage, type OperationsTab } from './pages/OperationsPage.tsx';
-import { FinancePage, type FinanceTab } from './pages/FinancePage.tsx';
-import { SettingsPage, type SettingsTab } from './pages/SettingsPage.tsx';
+import type { OperationsTab } from './pages/OperationsPage.tsx';
+import type { FinanceTab } from './pages/FinancePage.tsx';
+import type { SettingsTab } from './pages/SettingsPage.tsx';
+
+const NewBillPage = lazy(() =>
+  import('./pages/NewBillPage.tsx').then((m) => ({ default: m.NewBillPage })),
+);
+const BillsPage = lazy(() =>
+  import('./pages/BillsPage.tsx').then((m) => ({ default: m.BillsPage })),
+);
+const CustomersPage = lazy(() =>
+  import('./pages/CustomersPage.tsx').then((m) => ({ default: m.CustomersPage })),
+);
+const OperationsPage = lazy(() =>
+  import('./pages/OperationsPage.tsx').then((m) => ({ default: m.OperationsPage })),
+);
+const FinancePage = lazy(() =>
+  import('./pages/FinancePage.tsx').then((m) => ({ default: m.FinancePage })),
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })),
+);
 
 const BRANCH_STORAGE_KEY = 'siam-branch-id';
+const BOOT_CACHE_KEY = 'siam-boot-cache-v1';
+const DASH_CACHE_PREFIX = 'siam-dash-v1:';
 
 const DEFAULT_APP_SETTINGS: AppSettings = {
   ...DEFAULT_TAX_SETTINGS,
@@ -80,21 +99,99 @@ interface BillPrefill {
   queueId?: number;
 }
 
+interface BootCacheData {
+  user: AuthUser;
+  branches: Branch[];
+  settings: AppSettings;
+}
+
+function mergeAppSettings(raw?: Partial<AppSettings> | null): AppSettings {
+  if (!raw) return DEFAULT_APP_SETTINGS;
+  return {
+    ...DEFAULT_APP_SETTINGS,
+    ...raw,
+    rc: { ...DEFAULT_RECEIPT_OPTIONS, ...(raw.rc || {}) },
+  };
+}
+
+function readBootCache(): BootCacheData | null {
+  if (!hasStoredToken()) return null;
+  try {
+    const raw = window.localStorage.getItem(BOOT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BootCacheData>;
+    if (!parsed?.user?.uid || !Array.isArray(parsed.branches)) return null;
+    setCurrentUserRole(parsed.user.role);
+    return {
+      user: parsed.user,
+      branches: parsed.branches,
+      settings: mergeAppSettings(parsed.settings),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeBootCache(data: BootCacheData): void {
+  try {
+    window.localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearBootAndDashCaches(): void {
+  try {
+    window.localStorage.removeItem(BOOT_CACHE_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i++) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.startsWith(DASH_CACHE_PREFIX)) toRemove.push(k);
+    }
+    for (const k of toRemove) window.sessionStorage.removeItem(k);
+  } catch {
+    // Ignore
+  }
+}
+
+function resolveBranchId(
+  targetUser: AuthUser,
+  brList: Branch[],
+  prevId: number | null,
+): number | null {
+  if (targetUser.role !== 'owner' && targetUser.branchId) return targetUser.branchId;
+  if (prevId && brList.some((b) => b.id === prevId)) return prevId;
+  const firstActive = brList.find((b) => b.active) || brList[0];
+  return firstActive ? firstActive.id : null;
+}
+
 export function App() {
-  const [booting, setBooting] = useState(true);
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [initialCache] = useState<BootCacheData | null>(() => readBootCache());
+  const [booting, setBooting] = useState(() => !initialCache && hasStoredToken());
+  const [user, setUser] = useState<AuthUser | null>(() => initialCache?.user ?? null);
   const [loginMessage, setLoginMessage] = useState<string | undefined>(undefined);
 
-  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branches, setBranches] = useState<Branch[]>(() => initialCache?.branches ?? []);
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(() => {
+    let savedId: number | null = null;
     try {
       const saved = window.localStorage.getItem(BRANCH_STORAGE_KEY);
-      return saved ? Number(saved) || null : null;
+      savedId = saved ? Number(saved) || null : null;
     } catch {
-      return null;
+      savedId = null;
     }
+    if (initialCache) {
+      return resolveBranchId(initialCache.user, initialCache.branches, savedId);
+    }
+    return savedId;
   });
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(
+    () => initialCache?.settings ?? DEFAULT_APP_SETTINGS,
+  );
 
   const [activePage, setActivePage] = useState<NavPage>('home');
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('branch');
@@ -139,6 +236,7 @@ export function App() {
   // Global 401 handler
   useEffect(() => {
     setUnauthorizedHandler((thaiMessage) => {
+      clearBootAndDashCaches();
       setUser(null);
       setCurrentUserRole(null);
       setLoginMessage(thaiMessage || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
@@ -146,24 +244,42 @@ export function App() {
     return () => setUnauthorizedHandler(null);
   }, []);
 
-  // Restore session on initial mount
+  // Restore / revalidate session on initial mount in a single parallel round-trip
   useEffect(() => {
+    if (!hasStoredToken()) {
+      setBooting(false);
+      return;
+    }
     let alive = true;
     async function restore() {
       try {
         const meRes = await api.auth.me();
         const uid = meRes.data?.user?.id;
         if (!uid) {
-          if (alive) setBooting(false);
+          if (alive) {
+            clearBootAndDashCaches();
+            setUser(null);
+            setCurrentUserRole(null);
+            setBooting(false);
+          }
           return;
         }
-        const stRes = await api
-          .from<StaffMember>('staff')
-          .select('user_id,username,full_name,role,branch_id,active,avatar_path')
-          .eq('user_id', uid)
-          .maybeSingle();
+        const [stRes, brRes, setRes] = await Promise.all([
+          api
+            .from<StaffMember>('staff')
+            .select('user_id,username,full_name,role,branch_id,active,avatar_path')
+            .eq('user_id', uid)
+            .maybeSingle(),
+          api.from<Branch>('branches').select('*').order('id', { ascending: true }),
+          api
+            .from<{ key: string; value: Partial<AppSettings> }>('app_settings')
+            .select('*')
+            .eq('key', 'main')
+            .maybeSingle(),
+        ]);
+        if (!alive) return;
         const st = stRes.data;
-        if (alive && st && st.active) {
+        if (st && st.active) {
           const restored: AuthUser = {
             uid: st.user_id,
             username: st.username,
@@ -172,11 +288,21 @@ export function App() {
             branchId: st.branch_id,
             avatarPath: st.avatar_path,
           };
+          const brList = brRes.data || [];
+          const mergedSettings = mergeAppSettings(setRes.data?.value);
           setCurrentUserRole(restored.role);
           setUser(restored);
+          setBranches(brList);
+          setSettings(mergedSettings);
+          setSelectedBranchId((prev) => resolveBranchId(restored, brList, prev));
+          writeBootCache({ user: restored, branches: brList, settings: mergedSettings });
+        } else {
+          clearBootAndDashCaches();
+          setUser(null);
+          setCurrentUserRole(null);
         }
       } catch {
-        // Stay on LoginPage
+        // Keep cached session if offline, or stay on LoginPage if uncached
       } finally {
         if (alive) setBooting(false);
       }
@@ -187,46 +313,31 @@ export function App() {
     };
   }, []);
 
-  const loadBranchesAndSettings = useCallback(async () => {
-    if (!user) return;
-    try {
-      const [brRes, setRes] = await Promise.all([
-        api.from<Branch>('branches').select('*').order('id', { ascending: true }),
-        api
-          .from<{ key: string; value: Partial<AppSettings> }>('app_settings')
-          .select('*')
-          .eq('key', 'main')
-          .maybeSingle(),
-      ]);
-      const brList = brRes.data || [];
-      setBranches(brList);
-
-      if (setRes.data?.value) {
-        const raw = setRes.data.value;
-        setSettings({
-          ...DEFAULT_APP_SETTINGS,
-          ...raw,
-          rc: { ...DEFAULT_RECEIPT_OPTIONS, ...(raw.rc || {}) },
-        });
+  const loadBranchesAndSettings = useCallback(
+    async (targetUser?: AuthUser | null) => {
+      const activeUser = targetUser ?? user;
+      if (!activeUser) return;
+      try {
+        const [brRes, setRes] = await Promise.all([
+          api.from<Branch>('branches').select('*').order('id', { ascending: true }),
+          api
+            .from<{ key: string; value: Partial<AppSettings> }>('app_settings')
+            .select('*')
+            .eq('key', 'main')
+            .maybeSingle(),
+        ]);
+        const brList = brRes.data || [];
+        const mergedSettings = mergeAppSettings(setRes.data?.value);
+        setBranches(brList);
+        setSettings(mergedSettings);
+        setSelectedBranchId((prev) => resolveBranchId(activeUser, brList, prev));
+        writeBootCache({ user: activeUser, branches: brList, settings: mergedSettings });
+      } catch (err) {
+        notify(friendlyErr(err, 'โหลดข้อมูลสาขาไม่สำเร็จ'), 'error');
       }
-
-      setSelectedBranchId((prev) => {
-        if (user.role !== 'owner' && user.branchId) return user.branchId;
-        if (prev && brList.some((b) => b.id === prev)) return prev;
-        const firstActive = brList.find((b) => b.active) || brList[0];
-        return firstActive ? firstActive.id : null;
-      });
-    } catch (err) {
-      notify(friendlyErr(err, 'โหลดข้อมูลสาขาไม่สำเร็จ'), 'error');
-    }
-  }, [user, notify]);
-
-  useEffect(() => {
-    if (user) {
-      setCurrentUserRole(user.role);
-      void loadBranchesAndSettings();
-    }
-  }, [user, loadBranchesAndSettings]);
+    },
+    [user, notify],
+  );
 
   const currentBranch = useMemo(() => {
     if (!branches.length) return null;
@@ -466,6 +577,7 @@ export function App() {
   );
 
   const handleLogout = async () => {
+    clearBootAndDashCaches();
     await api.auth.logout();
     setUser(null);
     setCurrentUserRole(null);
@@ -520,6 +632,7 @@ export function App() {
           setCurrentUserRole(loggedInUser.role);
           setUser(loggedInUser);
           setActivePage('home');
+          void loadBranchesAndSettings(loggedInUser);
         }}
       />
     );
@@ -639,8 +752,11 @@ export function App() {
         activeTab={settingsTab}
         onTabChange={setSettingsTab}
         refreshKey={refreshKey}
-        onBranchesUpdated={loadBranchesAndSettings}
-        onSettingsUpdated={setSettings}
+        onBranchesUpdated={() => loadBranchesAndSettings()}
+        onSettingsUpdated={(next) => {
+          setSettings(next);
+          writeBootCache({ user, branches, settings: next });
+        }}
         onNotify={notify}
       />
     );
@@ -668,7 +784,15 @@ export function App() {
         }}
         onLogout={() => void handleLogout()}
       >
-        {renderPage()}
+        <Suspense
+          fallback={
+            <div className="saas-card p-8 text-center text-sm text-slate-500">
+              กำลังเปิดหน้าจอ...
+            </div>
+          }
+        >
+          {renderPage()}
+        </Suspense>
       </Layout>
 
       {/* Change Password Modal */}

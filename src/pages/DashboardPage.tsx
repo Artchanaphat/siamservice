@@ -63,6 +63,146 @@ function normalizeDlt(dlt: Bill['dlt_jobs']): DltJob | null {
   return Array.isArray(dlt) ? (dlt[0] ?? null) : dlt;
 }
 
+interface DashboardStats {
+  todayBills: Bill[];
+  todayCount: number;
+  todayTotal: number;
+  todayConfirmedPaid: number;
+  todayPendingTransferAmt: number;
+  todayInspCount: number;
+  pendingTransferAmt: number;
+  pendingTransferCount: number;
+  openDebtCount: number;
+  openDebtAmt: number;
+  dltPendingCount: number;
+  undeliveredCount: number;
+}
+
+const EMPTY_STATS: DashboardStats = {
+  todayBills: [],
+  todayCount: 0,
+  todayTotal: 0,
+  todayConfirmedPaid: 0,
+  todayPendingTransferAmt: 0,
+  todayInspCount: 0,
+  pendingTransferAmt: 0,
+  pendingTransferCount: 0,
+  openDebtCount: 0,
+  openDebtAmt: 0,
+  dltPendingCount: 0,
+  undeliveredCount: 0,
+};
+
+function dashCacheKey(branchId: number | null | undefined): string {
+  return `siam-dash-v1:${branchId ?? 'all'}`;
+}
+
+function readDashCache(branchId: number | null | undefined, todayIso: string): DashboardStats | null {
+  try {
+    const raw = window.sessionStorage.getItem(dashCacheKey(branchId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { date?: string; stats?: DashboardStats };
+    if (parsed?.date !== todayIso || !parsed.stats) return null;
+    return parsed.stats;
+  } catch {
+    return null;
+  }
+}
+
+function writeDashCache(
+  branchId: number | null | undefined,
+  todayIso: string,
+  stats: DashboardStats,
+): void {
+  try {
+    const compact: DashboardStats = {
+      ...stats,
+      todayBills: stats.todayBills.slice(0, 20),
+    };
+    window.sessionStorage.setItem(
+      dashCacheKey(branchId),
+      JSON.stringify({ date: todayIso, stats: compact }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function computeDashboardStats(
+  bills: Bill[],
+  todayQueue: InspQueueItem[],
+  todayIso: string,
+): DashboardStats {
+  const validBills = bills.filter((b) => b.status !== 'void');
+  const todayBills = validBills.filter((b) => toIsoDate(b.bill_at) === todayIso);
+
+  const todayTotal = round2(todayBills.reduce((sum, b) => sum + billNetTotal(b), 0));
+  const todayConfirmedPaid = round2(
+    todayBills.reduce((sum, b) => sum + confirmedPaid(b), 0),
+  );
+
+  let pendingTransferAmt = 0;
+  let pendingTransferCount = 0;
+  let todayPendingTransferAmt = 0;
+  let openDebtCount = 0;
+  let openDebtAmt = 0;
+  let dltPendingCount = 0;
+  let undeliveredCount = 0;
+  const inspBillIds = new Set<number>();
+
+  for (const b of validBills) {
+    const split = billSplit(b);
+    const pending = pendingTransferTotal(b);
+    if (pending > 0.004) {
+      pendingTransferAmt = round2(pendingTransferAmt + pending);
+      pendingTransferCount += activePayments(b).filter(isPaymentPending).length;
+      if (toIsoDate(b.bill_at) === todayIso) {
+        todayPendingTransferAmt = round2(todayPendingTransferAmt + pending);
+      }
+    }
+    if (b.status === 'open' && split.debt > 0.004) {
+      openDebtCount++;
+      openDebtAmt = round2(openDebtAmt + split.debt);
+    }
+    const dlt = normalizeDlt(b.dlt_jobs);
+    if (dlt && dlt.status !== 'done') {
+      dltPendingCount++;
+    }
+    if (
+      !b.delivered_at &&
+      (dlt || (b.items || []).some(([lbl]) => /ภาษี|พ\.ร\.บ\.|โอน|ย้าย/.test(lbl)))
+    ) {
+      undeliveredCount++;
+    }
+    if (
+      toIsoDate(b.bill_at) === todayIso &&
+      (b.items || []).some(([lbl]) => /ตรวจสภาพ/.test(lbl))
+    ) {
+      inspBillIds.add(b.id);
+    }
+  }
+
+  const queueUnbilledCount = todayQueue.filter(
+    (q) => !q.bill_id || !inspBillIds.has(q.bill_id),
+  ).length;
+  const todayInspCount = inspBillIds.size + queueUnbilledCount;
+
+  return {
+    todayBills,
+    todayCount: todayBills.length,
+    todayTotal,
+    todayConfirmedPaid,
+    todayPendingTransferAmt,
+    todayInspCount,
+    pendingTransferAmt,
+    pendingTransferCount,
+    openDebtCount,
+    openDebtAmt,
+    dltPendingCount,
+    undeliveredCount,
+  };
+}
+
 export function DashboardPage({
   user,
   branch,
@@ -70,55 +210,79 @@ export function DashboardPage({
   onNavigate,
   refreshKey,
 }: DashboardPageProps) {
-  const [bills, setBills] = useState<Bill[]>([]);
-  const [todayQueue, setTodayQueue] = useState<InspQueueItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const todayIso = useMemo(() => toIsoDate(new Date()), []);
+  const initialCached = useMemo(() => readDashCache(branch?.id, todayIso), [branch?.id, todayIso]);
+
+  const [stats, setStats] = useState<DashboardStats>(() => initialCached ?? EMPTY_STATS);
+  const [hasData, setHasData] = useState<boolean>(() => Boolean(initialCached));
+  const [refreshing, setRefreshing] = useState<boolean>(() => !initialCached);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const todayIso = useMemo(() => toIsoDate(new Date()), []);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const billQuery = api
-        .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*)')
-        .order('bill_at', { ascending: false })
-        .limit(400);
-
-      if (branch?.id) {
-        billQuery.eq('branch_id', branch.id);
-      }
-
-      const queueQuery = api
-        .from<InspQueueItem>('insp_queue')
-        .select('*')
-        .gte('created_at', `${todayIso}T00:00:00`)
-        .order('created_at', { ascending: false })
-        .limit(200);
-
-      if (branch?.id) {
-        queueQuery.eq('branch_id', branch.id);
-      }
-
-      const [billRes, queueRes] = await Promise.all([billQuery, queueQuery]);
-      if (billRes.error) {
-        setErrorMsg(friendlyErr(billRes.error));
-        return;
-      }
-      setBills(billRes.data || []);
-      setTodayQueue(queueRes.error ? [] : queueRes.data || []);
-    } catch (err) {
-      setErrorMsg(friendlyErr(err));
-    } finally {
-      setLoading(false);
+  // Immediately hydrate from sessionStorage whenever branch changes (frame-0 paint)
+  useEffect(() => {
+    const cached = readDashCache(branch?.id, todayIso);
+    if (cached) {
+      setStats(cached);
+      setHasData(true);
+      setRefreshing(false);
+    } else {
+      setHasData(false);
+      setRefreshing(true);
     }
   }, [branch?.id, todayIso]);
 
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (!silent) setRefreshing(true);
+      setErrorMsg(null);
+      try {
+        const billQuery = api
+          .from<Bill>('bills')
+          .select('*,payments(*),dlt_jobs(*)')
+          .order('bill_at', { ascending: false })
+          .limit(400);
+
+        if (branch?.id) {
+          billQuery.eq('branch_id', branch.id);
+        }
+
+        const queueQuery = api
+          .from<InspQueueItem>('insp_queue')
+          .select('*')
+          .gte('created_at', `${todayIso}T00:00:00`)
+          .order('created_at', { ascending: false })
+          .limit(200);
+
+        if (branch?.id) {
+          queueQuery.eq('branch_id', branch.id);
+        }
+
+        const [billRes, queueRes] = await Promise.all([billQuery, queueQuery]);
+        if (billRes.error) {
+          setErrorMsg(friendlyErr(billRes.error));
+          return;
+        }
+        const computed = computeDashboardStats(
+          billRes.data || [],
+          queueRes.error ? [] : queueRes.data || [],
+          todayIso,
+        );
+        setStats(computed);
+        setHasData(true);
+        writeDashCache(branch?.id, todayIso, computed);
+      } catch (err) {
+        setErrorMsg(friendlyErr(err));
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [branch?.id, todayIso],
+  );
+
   useEffect(() => {
-    void loadData();
-  }, [loadData, refreshKey]);
+    const hasCached = Boolean(readDashCache(branch?.id, todayIso));
+    void loadData(hasCached);
+  }, [loadData, refreshKey, branch?.id, todayIso]);
 
   const branchMap = useMemo(() => {
     const m = new Map<number, string>();
@@ -126,71 +290,7 @@ export function DashboardPage({
     return m;
   }, [branches]);
 
-  const stats = useMemo(() => {
-    const validBills = bills.filter((b) => b.status !== 'void');
-    const todayBills = validBills.filter((b) => toIsoDate(b.bill_at) === todayIso);
-
-    const todayTotal = round2(todayBills.reduce((sum, b) => sum + billNetTotal(b), 0));
-    const todayConfirmedPaid = round2(
-      todayBills.reduce((sum, b) => sum + confirmedPaid(b), 0),
-    );
-
-    let pendingTransferAmt = 0;
-    let pendingTransferCount = 0;
-    let todayPendingTransferAmt = 0;
-    let openDebtCount = 0;
-    let openDebtAmt = 0;
-    let dltPendingCount = 0;
-    let undeliveredCount = 0;
-    const inspBillIds = new Set<number>();
-
-    for (const b of validBills) {
-      const split = billSplit(b);
-      const pending = pendingTransferTotal(b);
-      if (pending > 0.004) {
-        pendingTransferAmt = round2(pendingTransferAmt + pending);
-        pendingTransferCount += activePayments(b).filter(isPaymentPending).length;
-        if (toIsoDate(b.bill_at) === todayIso) {
-          todayPendingTransferAmt = round2(todayPendingTransferAmt + pending);
-        }
-      }
-      if (b.status === 'open' && split.debt > 0.004) {
-        openDebtCount++;
-        openDebtAmt = round2(openDebtAmt + split.debt);
-      }
-      const dlt = normalizeDlt(b.dlt_jobs);
-      if (dlt && dlt.status !== 'done') {
-        dltPendingCount++;
-      }
-      if (!b.delivered_at && (dlt || (b.items || []).some(([lbl]) => /ภาษี|พ\.ร\.บ\.|โอน|ย้าย/.test(lbl)))) {
-        undeliveredCount++;
-      }
-      if (
-        toIsoDate(b.bill_at) === todayIso &&
-        (b.items || []).some(([lbl]) => /ตรวจสภาพ/.test(lbl))
-      ) {
-        inspBillIds.add(b.id);
-      }
-    }
-
-    const queueUnbilledCount = todayQueue.filter((q) => !q.bill_id || !inspBillIds.has(q.bill_id)).length;
-    const todayInspCount = inspBillIds.size + queueUnbilledCount;
-
-    return {
-      todayBills,
-      todayCount: todayBills.length,
-      todayTotal,
-      todayConfirmedPaid,
-      todayPendingTransferAmt,
-      todayInspCount,
-      pendingTransferAmt,
-      pendingTransferCount,
-      openDebtCount,
-      openDebtAmt,
-      dltPendingCount,
-      undeliveredCount,
-    };
-  }, [bills, todayQueue, todayIso]);
+  const loading = refreshing && !hasData;
 
   return (
     <div className="space-y-4">
@@ -205,11 +305,11 @@ export function DashboardPage({
         </div>
         <button
           type="button"
-          onClick={() => void loadData()}
-          disabled={loading}
+          onClick={() => void loadData(false)}
+          disabled={refreshing}
           className="saas-btn-secondary"
         >
-          <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 text-slate-500 ${refreshing ? 'animate-spin' : ''}`} />
           รีเฟรชข้อมูล
         </button>
       </div>
@@ -457,7 +557,7 @@ export function DashboardPage({
           </button>
         </div>
 
-        {loading && bills.length === 0 ? (
+        {loading ? (
           <div className="px-5 py-7 text-center text-sm text-slate-400">กำลังโหลดข้อมูล...</div>
         ) : stats.todayBills.length === 0 ? (
           <div className="px-5 py-7 text-center">
