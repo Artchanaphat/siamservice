@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Eye,
   FileCheck2,
   FileText,
@@ -476,6 +477,65 @@ export function BillsPage({
   const selectedSplit = selectedBill ? billSplit(selectedBill) : null;
   const selectedBranch = selectedBill ? branchById.get(selectedBill.branch_id) ?? branch : branch;
 
+  const handleExportCsv = () => {
+    if (filteredBills.length === 0) return;
+    const esc = (v: unknown) => {
+      const s = String(v ?? '');
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      'เลขที่บิล',
+      'วันที่',
+      'ทะเบียน',
+      'จังหวัด',
+      'ชื่อลูกค้า',
+      'ยอดสุทธิ',
+      'ชำระแล้ว',
+      'ค้างชำระ',
+      'สถานะ',
+      'รายการ',
+    ];
+    const rows = filteredBills.map((b) => {
+      const split = billSplit(b);
+      const snap = b.snapshot || {};
+      const statusText =
+        b.status === 'void'
+          ? 'ยกเลิก'
+          : split.pendingTransfer > 0.004
+            ? 'รอตรวจโอน'
+            : split.debt > 0.004
+              ? 'ค้างชำระ'
+              : 'ชำระแล้ว';
+      const itemsText = (b.items || [])
+        .map(([lbl, amt]) => `${lbl} (${money(amt)})`)
+        .join(' | ');
+      return [
+        receiptNumber(b),
+        `${formatDateThai(b.bill_at)} ${formatTimeHM(b.bill_at)}`.trim(),
+        snap.plate || '',
+        snap.prov || '',
+        `${snap.prefix || 'คุณ'}${snap.name || ''}`.trim(),
+        split.netTotal.toFixed(2),
+        split.paid.toFixed(2),
+        split.debt.toFixed(2),
+        statusText,
+        itemsText,
+      ]
+        .map(esc)
+        .join(',');
+    });
+    const csv = `\uFEFF${header.map(esc).join(',')}\r\n${rows.join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `siamservice-bills-${toIsoDate(new Date())}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-5">
       {/* Page Header */}
@@ -486,15 +546,26 @@ export function BillsPage({
             ตรวจสอบสถานะการชำระเงิน ยืนยันเงินโอน พิมพ์ใบเสร็จ และจัดการเอกสาร
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadBills()}
-          disabled={loading}
-          className="saas-btn-secondary"
-        >
-          <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
-          รีเฟรช
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filteredBills.length === 0}
+            className="saas-btn-secondary"
+          >
+            <Download className="h-4 w-4 text-slate-500" />
+            ส่งออก Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadBills()}
+            disabled={loading}
+            className="saas-btn-secondary"
+          >
+            <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+            รีเฟรช
+          </button>
+        </div>
       </div>
 
       {/* Filter Toolbar */}

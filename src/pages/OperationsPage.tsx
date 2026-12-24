@@ -9,6 +9,7 @@ import {
   PackageCheck,
   Play,
   Plus,
+  Printer,
   Receipt,
   RefreshCw,
   Search,
@@ -33,11 +34,13 @@ import {
   DAY_MS,
   carTypeLabel,
   confirmedDebt,
+  formatDateFullBE,
   formatDateThai,
   formatDateTimeThai,
   formatTimeHM,
   money,
   pendingTransferTotal,
+  round2,
   toIsoDate,
 } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
@@ -158,6 +161,54 @@ function getDltLateDays(
   return { isLate: elapsed > limit, days: Math.max(0, elapsed), limit };
 }
 
+const ACTUAL_COST_RE = /\[จ่ายขนส่ง:(\d+(?:\.\d+)?)\]/;
+
+function parseActualDltCost(rawNote: string | null | undefined): {
+  actualCost: number | null;
+  cleanNote: string;
+} {
+  const raw = String(rawNote || '');
+  const match = ACTUAL_COST_RE.exec(raw);
+  const actualCost = match ? Number(match[1]) : null;
+  const cleanNote = raw.replace(ACTUAL_COST_RE, '').replace(/\s{2,}/g, ' ').trim();
+  return {
+    actualCost: actualCost !== null && !Number.isNaN(actualCost) ? actualCost : null,
+    cleanNote,
+  };
+}
+
+function encodeActualDltCost(cleanNote: string, actualCostStr: string): string {
+  const stripped = cleanNote.replace(ACTUAL_COST_RE, '').trim();
+  const num = Number(actualCostStr.trim());
+  if (actualCostStr.trim() === '' || Number.isNaN(num) || num < 0) {
+    return stripped;
+  }
+  const tag = `[จ่ายขนส่ง:${round2(num)}]`;
+  return stripped ? `${tag} ${stripped}` : tag;
+}
+
+function calcBilledDltAmount(bill: Bill, settings: AppSettings): number {
+  const dltNames = new Set([
+    ...(settings.dlt_items_tax || []),
+    ...(settings.dlt_items_tr || []),
+    'ค่าปรับล่าช้า',
+    'ค่าอากรแสตมป์',
+  ]);
+  const sum = (bill.items || [])
+    .filter(([label]) => dltNames.has(label))
+    .reduce((acc, [, amt]) => acc + (Number(amt) || 0), 0);
+  if (sum > 0) return round2(sum);
+  return round2((Number(bill.total) || 0) - (Number(bill.refund_total) || 0));
+}
+
+function escapeHtml(s: string): string {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export function OperationsPage({
   user,
   branch,
@@ -186,9 +237,12 @@ export function OperationsPage({
   >('all');
   const [trackLimit, setTrackLimit] = useState(20);
 
-  // DLT filters
+  // DLT filters & batch selection
   const [dltStage, setDltStage] = useState<'all' | DltStatus>('all');
   const [dltLateOnly, setDltLateOnly] = useState(false);
+  const [selectedDltIds, setSelectedDltIds] = useState<number[]>([]);
+  const [batchUpdatingDlt, setBatchUpdatingDlt] = useState(false);
+  const [runnerSheetOpen, setRunnerSheetOpen] = useState(false);
 
   // Add to queue modal
   const [addQueueOpen, setAddQueueOpen] = useState(false);
@@ -218,6 +272,7 @@ export function OperationsPage({
     status: DltStatus;
     certNo: string;
     receiptNo: string;
+    actualCost: string;
     note: string;
   } | null>(null);
   const [savingDlt, setSavingDlt] = useState(false);
@@ -513,15 +568,171 @@ export function OperationsPage({
     if (!dltModal) return;
     setSavingDlt(true);
     try {
+      const encodedNote = encodeActualDltCost(dltModal.note, dltModal.actualCost);
       await updateDltJob(dltModal.bill, dltModal.status, {
         cert_no: dltModal.certNo.trim(),
         receipt_no: dltModal.receiptNo.trim(),
-        note: dltModal.note.trim(),
+        note: encodedNote,
       });
       setDltModal(null);
     } finally {
       setSavingDlt(false);
     }
+  };
+
+  const handleBatchDltStatus = async (
+    rows: Array<{ bill: Bill; job: DltJob | null }>,
+    status: DltStatus,
+  ) => {
+    if (!branch || rows.length === 0) return;
+    setBatchUpdatingDlt(true);
+    const nowIso = new Date().toISOString();
+    let okCount = 0;
+    let firstErr = '';
+    try {
+      for (const { bill, job } of rows) {
+        const payload: Record<string, unknown> = {
+          bill_id: bill.id,
+          branch_id: bill.branch_id || branch.id,
+          status,
+          cert_no: job?.cert_no ?? '',
+          receipt_no: job?.receipt_no ?? '',
+          note: job?.note ?? '',
+          submitted_at:
+            status === 'submitted'
+              ? job?.submitted_at || nowIso
+              : job?.submitted_at || null,
+          plate_at:
+            status === 'plate' ? job?.plate_at || nowIso : job?.plate_at || null,
+          done_at: status === 'done' ? nowIso : job?.done_at || null,
+          updated_by_name: user.name,
+        };
+        const res = await api
+          .from('dlt_jobs')
+          .upsert(payload, { onConflict: 'bill_id' });
+        if (res.error) {
+          if (!firstErr) firstErr = res.error.message;
+        } else {
+          okCount++;
+        }
+      }
+      if (okCount > 0) {
+        onNotify(
+          `อัปเดตสถานะเป็น "${DLT_STAGE_META[status].label}" สำเร็จ ${okCount}/${rows.length} คัน`,
+          firstErr ? 'info' : 'success',
+        );
+        setSelectedDltIds([]);
+        onDataChanged();
+        void loadBills();
+      }
+      if (firstErr) {
+        onNotify(friendlyErr(firstErr, 'บางรายการไม่สามารถอัปเดตได้'), 'error');
+      }
+    } finally {
+      setBatchUpdatingDlt(false);
+    }
+  };
+
+  const handlePrintRunnerSheet = (
+    rows: Array<{ bill: Bill; job: DltJob | null; status: DltStatus }>,
+  ) => {
+    if (rows.length === 0) return;
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (!win) {
+      onNotify('กรุณาอนุญาตป๊อปอัปเพื่อพิมพ์ใบนำส่งขนส่ง', 'error');
+      return;
+    }
+    const todayBE = formatDateFullBE(new Date());
+    const totalBilled = rows.reduce(
+      (s, r) => s + calcBilledDltAmount(r.bill, settings),
+      0,
+    );
+    const bodyRows = rows
+      .map(({ bill }, idx) => {
+        const billed = calcBilledDltAmount(bill, settings);
+        const docStatus = bill.snapshot?.doc || 'รับเล่มแล้ว';
+        const itemsText = (bill.items || []).map(([lbl]) => lbl).join(', ');
+        return `<tr>
+          <td class="c">${idx + 1}</td>
+          <td><b>${escapeHtml(bill.snapshot?.plate || '–')}</b><br/><span class="sub">${escapeHtml(bill.snapshot?.prov || '')}</span></td>
+          <td>${escapeHtml(carTypeLabel(bill.snapshot?.ctype))}</td>
+          <td>${escapeHtml(bill.snapshot?.name || 'ลูกค้าทั่วไป')}${bill.snapshot?.tel ? `<br/><span class="sub">${escapeHtml(bill.snapshot.tel)}</span>` : ''}</td>
+          <td>${escapeHtml(docStatus)}<br/><span class="sub">${escapeHtml(itemsText)}</span></td>
+          <td class="c">${escapeHtml(bill.bill_no || `#${bill.id}`)}</td>
+          <td class="r">${money(billed)}</td>
+          <td></td>
+        </tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<title>ใบนำส่งงานขนส่ง — ${escapeHtml(branch?.name || 'สยามเซอร์วิส')}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: "Sarabun", "Noto Sans Thai", sans-serif; color: #0f172a; margin: 0; font-size: 11pt; }
+  h1 { margin: 0; font-size: 16pt; color: #14248f; }
+  .meta { display: flex; justify-content: space-between; margin: 6px 0 14px; font-size: 10pt; color: #475569; border-bottom: 2px solid #14248f; padding-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 7px; vertical-align: top; }
+  th { background: #eef2ff; color: #1e293b; font-weight: 700; text-align: left; }
+  .c { text-align: center; }
+  .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sub { font-size: 8.5pt; color: #64748b; }
+  tfoot td { font-weight: 700; background: #f8fafc; }
+  .signs { display: flex; justify-content: space-around; margin-top: 36px; font-size: 10pt; }
+  .sign-box { width: 220px; text-align: center; }
+  .sign-line { border-bottom: 1px dotted #334155; height: 34px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <h1>ใบนำส่งงานขนส่ง — ${escapeHtml(branch?.name || 'ตรอ.สยามเซอร์วิส')}</h1>
+  <div class="meta">
+    <div>วันที่พิมพ์: <b>${escapeHtml(todayBE)}</b> · ผู้จัดทำ: ${escapeHtml(user.name)}</div>
+    <div>จำนวนทั้งหมด: <b>${rows.length} คัน</b></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="c" style="width:32px">#</th>
+        <th>ทะเบียน / จังหวัด</th>
+        <th>ประเภทรถ</th>
+        <th>ชื่อลูกค้า</th>
+        <th>สถานะเล่ม / รายการ</th>
+        <th class="c">เลขที่บิล</th>
+        <th class="r">ยอดภาษี/บิล (฿)</th>
+        <th style="width:90px">จ่ายจริง / หมายเหตุ</th>
+      </tr>
+    </thead>
+    <tbody>${bodyRows}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6" class="r">รวมยอดเรียกเก็บ (${rows.length} คัน)</td>
+        <td class="r">${money(totalBilled)}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+  </table>
+  <div class="signs">
+    <div class="sign-box">
+      <div class="sign-line"></div>
+      <div>ผู้ส่งงาน (${escapeHtml(user.name)})</div>
+      <div class="sub">วันที่ ......../......../............</div>
+    </div>
+    <div class="sign-box">
+      <div class="sign-line"></div>
+      <div>ผู้ตรวจรับ / เจ้าหน้าที่วิ่งขนส่ง</div>
+      <div class="sub">วันที่ ......../......../............</div>
+    </div>
+  </div>
+  <script>window.onload = function(){ window.print(); };</script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   };
 
   // Filtered queue
@@ -614,6 +825,28 @@ export function OperationsPage({
       return true;
     });
   }, [dltRows, dltStage, dltLateOnly, effectiveSearch]);
+
+  const selectedDltRows = useMemo(
+    () => filteredDltRows.filter((r) => selectedDltIds.includes(r.bill.id)),
+    [filteredDltRows, selectedDltIds],
+  );
+
+  const allFilteredDltSelected =
+    filteredDltRows.length > 0 && selectedDltRows.length === filteredDltRows.length;
+
+  const toggleSelectAllDlt = () => {
+    if (allFilteredDltSelected) {
+      setSelectedDltIds([]);
+    } else {
+      setSelectedDltIds(filteredDltRows.map((r) => r.bill.id));
+    }
+  };
+
+  const toggleSelectOneDlt = (billId: number) => {
+    setSelectedDltIds((prev) =>
+      prev.includes(billId) ? prev.filter((id) => id !== billId) : [...prev, billId],
+    );
+  };
 
   const TABS: Array<{ key: OperationsTab; label: string; icon: typeof ClipboardCheck }> = [
     { key: 'queue', label: 'คิวตรวจสภาพ', icon: ClipboardCheck },
@@ -1107,10 +1340,60 @@ export function OperationsPage({
             </button>
           </div>
 
+          {selectedDltRows.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3 shadow-xs">
+              <div className="flex items-center gap-2 text-sm font-semibold text-sky-900">
+                <span>เลือกแล้ว {selectedDltRows.length} คัน</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDltIds([])}
+                  className="text-xs font-medium text-sky-700 underline hover:text-sky-900"
+                >
+                  ล้างการเลือก
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRunnerSheetOpen(true)}
+                  className="saas-btn-primary min-h-[36px] whitespace-nowrap px-3.5 text-xs"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  พิมพ์ใบนำส่งขนส่ง ({selectedDltRows.length} คัน)
+                </button>
+                <button
+                  type="button"
+                  disabled={batchUpdatingDlt}
+                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'submitted')}
+                  className="saas-btn-secondary min-h-[36px] whitespace-nowrap px-3 text-xs font-semibold"
+                >
+                  ยื่นขนส่งแล้ว ({selectedDltRows.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={batchUpdatingDlt}
+                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'done')}
+                  className="saas-btn-success min-h-[36px] whitespace-nowrap px-3 text-xs"
+                >
+                  เสร็จสิ้น ({selectedDltRows.length})
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="saas-table-wrap">
-            <table className="saas-table min-w-[780px]">
+            <table className="saas-table min-w-[820px]">
               <thead>
                 <tr>
+                  <th className="w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredDltSelected}
+                      onChange={toggleSelectAllDlt}
+                      aria-label="เลือกงานขนส่งทั้งหมด"
+                      className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                    />
+                  </th>
                   <th>บิล / วันที่</th>
                   <th>ทะเบียน / ลูกค้า</th>
                   <th>รายการขนส่ง</th>
@@ -1122,7 +1405,7 @@ export function OperationsPage({
               <tbody>
                 {filteredDltRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-sm text-slate-400">
+                    <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
                       ไม่พบงานขนส่งตามเงื่อนไขที่เลือก
                     </td>
                   </tr>
@@ -1130,8 +1413,23 @@ export function OperationsPage({
                   filteredDltRows.map(({ bill, job, status, late }) => {
                     const meta = DLT_STAGE_META[status];
                     const isBusy = busyId === `dlt-${bill.id}`;
+                    const isSelected = selectedDltIds.includes(bill.id);
+                    const { actualCost, cleanNote } = parseActualDltCost(job?.note);
+                    const billedDlt = calcBilledDltAmount(bill, settings);
+                    const variance =
+                      actualCost !== null ? round2(billedDlt - actualCost) : null;
+
                     return (
-                      <tr key={bill.id}>
+                      <tr key={bill.id} className={isSelected ? 'bg-sky-50/40' : ''}>
+                        <td className="w-10 text-center align-top">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectOneDlt(bill.id)}
+                            aria-label={`เลือกบิล ${bill.bill_no || bill.id}`}
+                            className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-600"
+                          />
+                        </td>
                         <td className="align-top">
                           <div className="font-semibold text-slate-900 tabular-nums">
                             {bill.bill_no || `#${bill.id}`}
@@ -1182,8 +1480,27 @@ export function OperationsPage({
                         <td className="align-top text-xs text-slate-600">
                           {job?.cert_no && <div>เลขใบรับรอง: {job.cert_no}</div>}
                           {job?.receipt_no && <div>เลขใบเสร็จขนส่ง: {job.receipt_no}</div>}
-                          {job?.note && <div className="text-slate-500">{job.note}</div>}
-                          {!job?.cert_no && !job?.receipt_no && !job?.note && (
+                          {variance !== null && (
+                            <div className="mt-1">
+                              <span
+                                className={`saas-badge whitespace-nowrap ${
+                                  Math.abs(variance) < 0.005
+                                    ? 'saas-badge-slate'
+                                    : variance > 0
+                                      ? 'saas-badge-emerald'
+                                      : 'saas-badge-rose'
+                                }`}
+                              >
+                                {Math.abs(variance) < 0.005
+                                  ? 'พอดี 0 ฿'
+                                  : variance > 0
+                                    ? `เก็บเกิน +${money(variance).replace(/\.00$/, '')} ฿`
+                                    : `เก็บขาด -${money(Math.abs(variance)).replace(/\.00$/, '')} ฿`}
+                              </span>
+                            </div>
+                          )}
+                          {cleanNote && <div className="mt-0.5 text-slate-500">{cleanNote}</div>}
+                          {!job?.cert_no && !job?.receipt_no && !cleanNote && variance === null && (
                             <span className="text-slate-300">–</span>
                           )}
                         </td>
@@ -1201,15 +1518,18 @@ export function OperationsPage({
                             )}
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                const parsed = parseActualDltCost(job?.note);
                                 setDltModal({
                                   bill,
                                   status,
                                   certNo: job?.cert_no || '',
                                   receiptNo: job?.receipt_no || '',
-                                  note: job?.note || '',
-                                })
-                              }
+                                  actualCost:
+                                    parsed.actualCost !== null ? String(parsed.actualCost) : '',
+                                  note: parsed.cleanNote,
+                                });
+                              }}
                               className="saas-btn-secondary min-h-[32px] whitespace-nowrap px-2.5 py-1 text-xs"
                             >
                               รายละเอียด
@@ -1505,6 +1825,48 @@ export function OperationsPage({
               />
             </div>
             <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="saas-label mb-0">ยอดจ่ายจริงที่ขนส่ง (บาท)</label>
+                <span className="text-[11px] text-slate-500 tabular-nums">
+                  ยอดในบิล {money(calcBilledDltAmount(dltModal.bill, settings))} ฿
+                </span>
+              </div>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={dltModal.actualCost}
+                onChange={(e) => setDltModal({ ...dltModal, actualCost: e.target.value })}
+                placeholder="กรอกยอดที่จ่ายจริง (ถ้ามี)"
+                className="saas-input tabular-nums"
+              />
+              {dltModal.actualCost.trim() !== '' &&
+                !Number.isNaN(Number(dltModal.actualCost)) && (() => {
+                  const diff = round2(
+                    calcBilledDltAmount(dltModal.bill, settings) - Number(dltModal.actualCost),
+                  );
+                  return (
+                    <div className="mt-1.5">
+                      <span
+                        className={`saas-badge ${
+                          Math.abs(diff) < 0.005
+                            ? 'saas-badge-slate'
+                            : diff > 0
+                              ? 'saas-badge-emerald'
+                              : 'saas-badge-rose'
+                        }`}
+                      >
+                        {Math.abs(diff) < 0.005
+                          ? 'พอดี 0 ฿'
+                          : diff > 0
+                            ? `เก็บเกิน +${money(diff).replace(/\.00$/, '')} ฿`
+                            : `เก็บขาด -${money(Math.abs(diff)).replace(/\.00$/, '')} ฿`}
+                      </span>
+                    </div>
+                  );
+                })()}
+            </div>
+            <div>
               <label className="saas-label">หมายเหตุ</label>
               <textarea
                 rows={2}
@@ -1515,6 +1877,80 @@ export function OperationsPage({
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Modal: DLT Runner Sheet Preview */}
+      <Modal
+        open={runnerSheetOpen}
+        onClose={() => setRunnerSheetOpen(false)}
+        title={`ใบนำส่งงานขนส่ง (${selectedDltRows.length} คัน)`}
+        subtitle={`${branch?.name || 'ตรอ.สยามเซอร์วิส'} · ${formatDateFullBE(new Date())}`}
+        size="xl"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setRunnerSheetOpen(false)}
+              className="saas-btn-secondary"
+            >
+              ปิด
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePrintRunnerSheet(selectedDltRows)}
+              className="saas-btn-primary"
+            >
+              <Printer className="h-4 w-4" />
+              พิมพ์ใบนำส่ง A4
+            </button>
+          </>
+        }
+      >
+        <div className="saas-table-wrap">
+          <table className="saas-table min-w-[680px] text-xs">
+            <thead>
+              <tr>
+                <th className="w-10 text-center">#</th>
+                <th>ทะเบียน / จังหวัด</th>
+                <th>ประเภทรถ</th>
+                <th>ชื่อลูกค้า</th>
+                <th>สถานะเล่ม / รายการ</th>
+                <th className="text-center">เลขที่บิล</th>
+                <th className="text-right">ยอดภาษี/บิล (฿)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {selectedDltRows.map(({ bill }, idx) => (
+                <tr key={bill.id}>
+                  <td className="text-center tabular-nums">{idx + 1}</td>
+                  <td>
+                    <div className="font-bold text-slate-900">{bill.snapshot?.plate || '–'}</div>
+                    <div className="text-slate-500">{bill.snapshot?.prov || ''}</div>
+                  </td>
+                  <td>{carTypeLabel(bill.snapshot?.ctype)}</td>
+                  <td>
+                    <div>{bill.snapshot?.name || 'ลูกค้าทั่วไป'}</div>
+                    {bill.snapshot?.tel && (
+                      <div className="text-slate-500">{bill.snapshot.tel}</div>
+                    )}
+                  </td>
+                  <td>
+                    <div className="font-medium text-slate-800">
+                      {bill.snapshot?.doc || 'รับเล่มแล้ว'}
+                    </div>
+                    <div className="text-slate-500">
+                      {(bill.items || []).map(([lbl]) => lbl).join(', ')}
+                    </div>
+                  </td>
+                  <td className="text-center tabular-nums">{bill.bill_no || `#${bill.id}`}</td>
+                  <td className="text-right font-semibold tabular-nums">
+                    {money(calcBilledDltAmount(bill, settings))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Modal>
     </div>
   );

@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Crown,
+  Download,
   Landmark,
   Plus,
   RefreshCw,
@@ -145,6 +146,30 @@ function bkkDayRange(isoDate: string): [string, string] {
   const start = new Date(`${isoDate}T00:00:00+07:00`);
   const end = new Date(start.getTime() + DAY_MS);
   return [start.toISOString(), end.toISOString()];
+}
+
+function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number>>,
+): void {
+  const esc = (cell: string | number): string => {
+    const s = String(cell ?? '');
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  };
+  const lines = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))];
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 const PAID_FROM_LABELS: Record<string, string> = {
@@ -788,6 +813,63 @@ export function FinancePage({
     }
   };
 
+  const handleExportCloseCsv = () => {
+    const rows = drawerDrafts.map((d) => {
+      const floatNum = Number(d.floatCash) || 0;
+      const expectedCash = round2(d.cash + floatNum - d.cashOut);
+      const hasCounted =
+        d.countedCash.trim() !== '' && !Number.isNaN(Number(d.countedCash));
+      const counted = hasCounted ? round2(Number(d.countedCash)) : '';
+      const diff = hasCounted ? round2(Number(d.countedCash) - expectedCash) : '';
+      return [
+        formatDateThai(closeDate),
+        d.staffName,
+        round2(d.cash).toFixed(2),
+        round2(d.transfer).toFixed(2),
+        round2(d.cashOut).toFixed(2),
+        expectedCash.toFixed(2),
+        counted === '' ? '' : counted.toFixed(2),
+        diff === '' ? '' : diff.toFixed(2),
+        d.note,
+      ];
+    });
+    downloadCsv(
+      `ปิดยอด-${closeDate}.csv`,
+      [
+        'วันที่',
+        'พนักงาน',
+        'เงินสดรับ',
+        'เงินโอน',
+        'จ่ายจากลิ้นชัก',
+        'เงินสดที่ควรมี',
+        'นับได้จริง',
+        'ส่วนต่าง',
+        'หมายเหตุ',
+      ],
+      rows,
+    );
+    onNotify('ส่งออกไฟล์ Excel (CSV) ปิดยอดเรียบร้อย', 'success');
+  };
+
+  const handleExportExpensesCsv = () => {
+    const rows = expenses.map((e) => [
+      formatDateThai(e.exp_date),
+      e.category,
+      e.note || '',
+      round2(Number(e.amount) || 0).toFixed(2),
+      `${PAID_FROM_LABELS[e.paid_from] || e.paid_from || ''}${
+        e.paid_from === 'drawer' && e.drawer_staff ? ` (${e.drawer_staff})` : ''
+      }`,
+      e.by_name || '',
+    ]);
+    downloadCsv(
+      `รายจ่าย-${expFrom}-ถึง-${expTo}.csv`,
+      ['วันที่', 'หมวดหมู่', 'รายละเอียด', 'จำนวนเงิน', 'จ่ายจาก', 'ผู้บันทึก'],
+      rows,
+    );
+    onNotify('ส่งออกไฟล์ Excel (CSV) รายจ่ายเรียบร้อย', 'success');
+  };
+
   const TABS: Array<{ key: FinanceTab; label: string; icon: typeof Wallet; ownerOnly?: boolean }> = [
     { key: 'close', label: 'ปิดยอดประจำวัน', icon: Wallet },
     { key: 'expense', label: 'รายจ่าย & คำขอเบิก', icon: Banknote },
@@ -866,6 +948,15 @@ export function FinancePage({
               >
                 <RefreshCw className={`h-4 w-4 ${closeLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
+              </button>
+              <button
+                type="button"
+                disabled={drawerDrafts.length === 0}
+                onClick={handleExportCloseCsv}
+                className="saas-btn-secondary"
+              >
+                <Download className="h-4 w-4" />
+                ส่งออก Excel
               </button>
             </div>
 
@@ -1139,14 +1230,25 @@ export function FinancePage({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setExpModalOpen(true)}
-              className="saas-btn-primary min-h-[36px] text-xs"
-            >
-              <Plus className="h-4 w-4" />
-              {isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิกจ่าย'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={expenses.length === 0}
+                onClick={handleExportExpensesCsv}
+                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                ส่งออก Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpModalOpen(true)}
+                className="saas-btn-primary min-h-[36px] text-xs"
+              >
+                <Plus className="h-4 w-4" />
+                {isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิกจ่าย'}
+              </button>
+            </div>
           </div>
 
           {/* Always-visible Expense Requests Card */}

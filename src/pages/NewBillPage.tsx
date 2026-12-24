@@ -97,6 +97,44 @@ const COMMON_PROVINCES = [
   'เชียงใหม่',
 ];
 
+const COMMON_PRB_COMPANIES = [
+  'กลางคุ้มครองผู้ประสบภัยจากรถ',
+  'วิริยะประกันภัย',
+  'เมืองไทยประกันภัย',
+  'ทิพยประกันภัย',
+  'กรุงเทพประกันภัย',
+  'ธนชาตประกันภัย',
+  'สินมั่นคงประกันภัย',
+];
+
+const PRB_CO_STORAGE_KEY = 'siam-last-prb-co';
+
+function loadLastPrbCoMap(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(PRB_CO_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLastPrbCo(carType: string, company: string): void {
+  const trimmed = company.trim();
+  if (!carType || !trimmed) return;
+  try {
+    const map = loadLastPrbCoMap();
+    map[carType] = trimmed;
+    window.localStorage.setItem(PRB_CO_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function numVal(v: string): number {
   const n = parseFloat((v || '').replace(/,/g, ''));
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -147,8 +185,9 @@ export function NewBillPage({
   const [taxExp, setTaxExp] = useState('');
   const [prbExp, setPrbExp] = useState('');
   const [insExp, setInsExp] = useState('');
-  const [prbCompany, setPrbCompany] = useState('');
+  const [prbCompany, setPrbCompany] = useState(() => loadLastPrbCoMap().sedan || '');
   const [insCompany, setInsCompany] = useState('');
+  const prbCoFromVehicleRef = useRef(false);
 
   // Customer fields
   const [prefix, setPrefix] = useState('คุณ');
@@ -287,7 +326,12 @@ export function NewBillPage({
       if (v.tax_exp) setTaxExp(toIsoDate(v.tax_exp));
       if (v.prb_exp) setPrbExp(toIsoDate(v.prb_exp));
       if (v.ins_exp) setInsExp(toIsoDate(v.ins_exp));
-      if (v.prb_company) setPrbCompany(v.prb_company);
+      if (v.prb_company) {
+        prbCoFromVehicleRef.current = true;
+        setPrbCompany(v.prb_company);
+      } else {
+        prbCoFromVehicleRef.current = false;
+      }
       if (v.ins_company) setInsCompany(v.ins_company);
     }
     if (c) {
@@ -402,7 +446,17 @@ export function NewBillPage({
       setTaxExp(v.tax_exp ? toIsoDate(v.tax_exp) : '');
       setPrbExp(v.prb_exp ? toIsoDate(v.prb_exp) : '');
       setInsExp(v.ins_exp ? toIsoDate(v.ins_exp) : '');
-      setPrbCompany(v.prb_company || '');
+      if (v.prb_company) {
+        prbCoFromVehicleRef.current = true;
+        setPrbCompany(v.prb_company);
+      } else {
+        prbCoFromVehicleRef.current = false;
+        const nextType =
+          v.car_type && CAR_TYPES.some(([code]) => code === v.car_type)
+            ? v.car_type
+            : carType;
+        setPrbCompany(loadLastPrbCoMap()[nextType] || '');
+      }
       setInsCompany(v.ins_company || '');
       setOverrides(new Set());
     }
@@ -474,6 +528,23 @@ export function NewBillPage({
       discountAmt,
     ],
   );
+
+  // Remembered PRB insurer per vehicle type when carType changes (unless overridden by prefill/picked vehicle)
+  useEffect(() => {
+    if (prbCoFromVehicleRef.current) return;
+    const saved = loadLastPrbCoMap()[carType];
+    if (saved !== undefined) {
+      setPrbCompany(saved);
+    }
+  }, [carType]);
+
+  const handlePrbCompanyChange = (val: string) => {
+    prbCoFromVehicleRef.current = false;
+    setPrbCompany(val);
+    if (val.trim()) {
+      saveLastPrbCo(carType, val);
+    }
+  };
 
   // Payment calculations
   const parsePay = useCallback(
@@ -552,7 +623,8 @@ export function NewBillPage({
     setTaxExp('');
     setPrbExp('');
     setInsExp('');
-    setPrbCompany('');
+    prbCoFromVehicleRef.current = false;
+    setPrbCompany(loadLastPrbCoMap().sedan || '');
     setInsCompany('');
     setPrefix('คุณ');
     setFirstName('');
@@ -1055,6 +1127,7 @@ export function NewBillPage({
                   <select
                     value={carType}
                     onChange={(e) => {
+                      prbCoFromVehicleRef.current = false;
                       setCarType(e.target.value as CarTypeCode);
                       setOverrides(new Set());
                     }}
@@ -1421,6 +1494,27 @@ export function NewBillPage({
                       />
                     </div>
                   </div>
+
+                  {wantPrb && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="saas-label">บริษัท พ.ร.บ. (จำค่าล่าสุดตามประเภทรถ)</label>
+                        <input
+                          type="text"
+                          list="siam-prb-co-list"
+                          value={prbCompany}
+                          onChange={(e) => handlePrbCompanyChange(e.target.value)}
+                          placeholder="เช่น วิริยะประกันภัย, กลางคุ้มครองฯ"
+                          className="saas-input"
+                        />
+                        <datalist id="siam-prb-co-list">
+                          {COMMON_PRB_COMPANIES.map((co) => (
+                            <option key={co} value={co} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Expandable Sub-sections */}
                   <div className="space-y-2 border-t border-slate-100 pt-3">
@@ -1792,12 +1886,27 @@ export function NewBillPage({
               )}
 
               <div className="space-y-1.5 border-t border-slate-100 pt-3.5">
-                <div className="flex items-baseline justify-between">
+                <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-700">ยอดรวมสุทธิ</span>
                   <span className="text-2xl font-bold tracking-tight text-sky-700 tabular-nums">
                     {money(summary.total)} ฿
                   </span>
                 </div>
+                {summary.total > 0 && round2(summary.total - Math.floor(summary.total)) > 0.004 && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const satang = round2(summary.total - Math.floor(summary.total));
+                        const nextDisc = round2(numVal(discountAmt) + satang);
+                        setDiscountAmt(nextDisc.toFixed(2));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200 transition-colors hover:bg-sky-100 active:scale-[0.98]"
+                    >
+                      ปัดเศษลง (-{round2(summary.total - Math.floor(summary.total)).toFixed(2)} ฿)
+                    </button>
+                  </div>
+                )}
                 {summary.collectToday !== summary.total && (
                   <div className="flex items-baseline justify-between text-xs text-slate-500">
                     <span>เก็บเงินวันนี้ (รวมมัดจำประกัน)</span>
