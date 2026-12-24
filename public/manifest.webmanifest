@@ -4,8 +4,8 @@
   "description": "ระบบบริหารงานศูนย์ตรวจสภาพรถเอกชน ภาษี พ.ร.บ. และงานขนส่ง",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafafa",
-  "theme_color": "#111318",
+  "background_color": "#f8fafc",
+  "theme_color": "#0b1220",
   "lang": "th",
   "icons": [
     {

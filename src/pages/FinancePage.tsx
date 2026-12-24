@@ -922,7 +922,7 @@ export function FinancePage({
                 onClick={() => onTabChange(t.key)}
                 className={`saas-tab px-3 py-2 sm:text-sm ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-zinc-950' : 'text-zinc-400'}`} />
+                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -1060,13 +1060,13 @@ export function FinancePage({
                       </div>
                       <div className="saas-card-muted p-2.5">
                         <div className="saas-kpi-label whitespace-nowrap">เงินโอน (ยืนยัน)</div>
-                        <div className="mt-0.5 text-sm font-bold text-zinc-900 tabular-nums">
+                        <div className="mt-0.5 text-sm font-bold text-sky-700 tabular-nums">
                           {money(d.transfer)}
                         </div>
                       </div>
                       <div className="saas-card-muted p-2.5">
                         <div className="saas-kpi-label whitespace-nowrap">บัตรเครดิต</div>
-                        <div className="mt-0.5 text-sm font-bold text-zinc-900 tabular-nums">
+                        <div className="mt-0.5 text-sm font-bold text-violet-700 tabular-nums">
                           {money(d.card)}
                         </div>
                       </div>
@@ -1273,7 +1273,7 @@ export function FinancePage({
                 <button
                   type="button"
                   onClick={() => setExpModalOpen(true)}
-                  className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs font-semibold"
+                  className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs font-semibold text-sky-700"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   ส่งคำขอเบิกจ่าย
@@ -1469,7 +1469,7 @@ export function FinancePage({
                 <div className="text-sm font-bold text-slate-900">
                   เงินนำส่ง (ภาษี/พ.ร.บ./ประกัน)
                 </div>
-                <div className="text-sm font-bold text-zinc-950 tabular-nums">
+                <div className="text-sm font-bold text-sky-700 tabular-nums">
                   {money(remits.reduce((s, r) => s + Number(r.amount || 0), 0))} ฿
                 </div>
               </div>
@@ -1641,7 +1641,7 @@ export function FinancePage({
 
                 <div className="saas-stat-card">
                   <div className="saas-kpi-label whitespace-nowrap">รับชำระเดือนนี้ (MTD)</div>
-                  <div className="saas-kpi-value mt-1.5 text-zinc-950">
+                  <div className="saas-kpi-value mt-1.5 text-sky-700">
                     {money(ownerTotals.mtdRecv)} ฿
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
@@ -1712,7 +1712,7 @@ export function FinancePage({
                           </div>
                           <div className="saas-stat-card p-3">
                             <div className="saas-kpi-label">สุทธิเดือนนี้ (MTD)</div>
-                            <div className="mt-1 text-sm font-bold text-zinc-950 tabular-nums">
+                            <div className="mt-1 text-sm font-bold text-sky-700 tabular-nums">
                               {money(b.mtd.recv - b.mtd.expense)} ฿
                             </div>
                           </div>

@@ -227,9 +227,9 @@ export function Layout({
     const items = visibleItems.filter((i) => i.group === group);
     if (!items.length) return null;
     return (
-      <div className={withDivider ? 'mt-3 border-t border-[#262A34] pt-3 space-y-0.5' : 'space-y-0.5'}>
+      <div className={withDivider ? 'mt-3 border-t border-[#1E2A45] pt-3 space-y-0.5' : 'space-y-0.5'}>
         {title && (
-          <div className="px-3 pb-1.5 pt-1 text-[10.5px] font-semibold tracking-wider text-[#71717A] uppercase">
+          <div className="px-3 pb-1.5 pt-1 text-[10.5px] font-semibold tracking-wider text-[#647B9E] uppercase">
             {title}
           </div>
         )}
@@ -245,28 +245,28 @@ export function Layout({
               type="button"
               onClick={() => go(item.page)}
               aria-current={isActive ? 'page' : undefined}
-              className={`group relative flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/25 ${
+              className={`group relative flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]/40 ${
                 isActive
-                  ? 'bg-white/[0.09] text-white'
-                  : 'text-[#9CA3AF] hover:bg-white/[0.04] hover:text-white'
+                  ? 'bg-[#16223B] text-white ring-1 ring-inset ring-white/10'
+                  : 'text-[#B6C5DC] hover:bg-white/[0.04] hover:text-white'
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-r-full bg-white"
+                  className="absolute left-0 top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-r-full bg-[#38BDF8]"
                 />
               )}
               <Icon
                 className={`h-[16px] w-[16px] shrink-0 transition-colors ${
                   isActive
-                    ? 'text-white'
-                    : 'text-[#71717A] group-hover:text-[#D4D4D8]'
+                    ? 'text-[#38BDF8]'
+                    : 'text-[#7B91B2] group-hover:text-[#CBD5E1]'
                 }`}
               />
               <span className="flex-1 truncate">{item.label}</span>
               {item.shortcut && badge === 0 && (
-                <kbd className="hidden rounded border border-[#262A34] bg-[#1A1D24] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#9CA3AF] lg:inline-block">
+                <kbd className="hidden rounded border border-[#24324F] bg-[#121C33] px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#8FA3C4] lg:inline-block">
                   {item.shortcut}
                 </kbd>
               )}
@@ -274,8 +274,8 @@ export function Layout({
                 <span
                   className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
                     isActive
-                      ? 'bg-white/15 text-white ring-1 ring-inset ring-white/20'
-                      : 'bg-rose-700 text-white'
+                      ? 'bg-[#0284C7]/25 text-[#BAE6FD] ring-1 ring-inset ring-[#38BDF8]/30'
+                      : 'bg-rose-600 text-white'
                   }`}
                 >
                   {badge}
@@ -289,19 +289,19 @@ export function Layout({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#111318] text-zinc-200">
+    <div className="flex h-full flex-col bg-[#0B1324] text-slate-200">
       {/* Brand Header */}
-      <div className="flex items-center gap-3 border-b border-[#262A34] px-4 py-4">
+      <div className="flex items-center gap-3 border-b border-[#1E2A45] px-4 py-4">
         <img
           src="/logo.png"
           alt="ตรอ.สยามเซอร์วิส"
-          className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-white/15"
+          className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-white/20"
         />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-bold tracking-tight text-white">
             SiamService
           </div>
-          <div className="truncate text-[11px] font-medium text-[#9CA3AF]">
+          <div className="truncate text-[11px] font-medium text-[#8FA3C4]">
             ระบบบริหารงาน ตรอ.
           </div>
         </div>
@@ -309,7 +309,7 @@ export function Layout({
           type="button"
           onClick={() => setDrawerOpen(false)}
           aria-label="ปิดเมนู"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9CA3AF] transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[#8FA3C4] transition-colors hover:bg-white/10 hover:text-white lg:hidden"
         >
           <X className="h-5 w-5" />
         </button>
@@ -317,7 +317,7 @@ export function Layout({
 
       {/* Branch Switcher */}
       {branches.length > 0 && (
-        <div className="border-b border-[#262A34] px-3 py-3">
+        <div className="border-b border-[#1E2A45] px-3 py-3">
           {isOwner && branches.length > 1 && onSelectBranch ? (
             <div className="relative" data-branch-switcher="">
               <button
@@ -326,17 +326,17 @@ export function Layout({
                 aria-haspopup="listbox"
                 aria-expanded={branchOpen}
                 aria-label="เลือกสาขา"
-                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold text-zinc-100 transition-colors focus:outline-none ${
+                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold text-slate-100 transition-colors focus:outline-none ${
                   branchOpen
-                    ? 'border-zinc-500 bg-[#222631] ring-2 ring-white/10'
-                    : 'border-[#262A34] bg-[#1A1D24] hover:border-zinc-600 hover:bg-[#20242E]'
+                    ? 'border-[#0284C7] bg-[#16223B] ring-2 ring-[#0284C7]/25'
+                    : 'border-[#1E2A45] bg-[#121C33] hover:border-[#2C3E61] hover:bg-[#16223B]'
                 }`}
               >
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
                 <span className="flex-1 truncate">{currentBranch?.name || 'สยามเซอร์วิส'}</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 ${
-                    branchOpen ? 'rotate-180 text-zinc-200' : ''
+                  className={`h-3.5 w-3.5 shrink-0 text-[#8FA3C4] transition-transform duration-150 ${
+                    branchOpen ? 'rotate-180 text-white' : ''
                   }`}
                 />
               </button>
@@ -345,7 +345,7 @@ export function Layout({
                 <div
                   role="listbox"
                   aria-label="รายชื่อสาขา"
-                  className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-[#2E3340] bg-[#181B22] p-1 shadow-[0_12px_28px_rgba(0,0,0,0.45)] animate-[saas-modal-in_120ms_ease-out]"
+                  className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-[#2C3E61] bg-[#121C33] p-1 shadow-[0_12px_28px_rgba(6,11,22,0.5)] animate-[saas-modal-in_120ms_ease-out]"
                 >
                   {branches.map((b) => {
                     const selected = b.id === currentBranch?.id;
@@ -361,12 +361,12 @@ export function Layout({
                         }}
                         className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                           selected
-                            ? 'bg-white/[0.10] text-white'
-                            : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+                            ? 'bg-[#1D2D4E] text-white'
+                            : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
                         }`}
                       >
                         <span className="flex-1 truncate">{b.name}</span>
-                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-zinc-100" />}
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />}
                       </button>
                     );
                   })}
@@ -374,8 +374,8 @@ export function Layout({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-lg border border-[#262A34] bg-[#1A1D24] px-3 py-2 text-xs font-semibold text-zinc-200">
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-[#D4D4D8]" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#1E2A45] bg-[#121C33] px-3 py-2 text-xs font-semibold text-slate-200">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
               <span className="truncate">{currentBranch?.name || 'สยามเซอร์วิส'}</span>
             </div>
           )}
@@ -393,10 +393,10 @@ export function Layout({
 
       {/* Today's Mini-Summary */}
       {todaySummary && (
-        <div className="border-t border-[#262A34] p-3">
-          <div className="rounded-lg border border-[#262A34] bg-[#1A1D24] p-3">
+        <div className="border-t border-[#1E2A45] p-3">
+          <div className="rounded-lg border border-[#1E2A45] bg-[#101A2F] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold tracking-wide text-[#9CA3AF]">
+              <span className="text-[11px] font-semibold tracking-wide text-[#8FA3C4]">
                 สรุปงานวันนี้
               </span>
               <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-emerald-400">
@@ -408,7 +408,7 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => go('income')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#9FB2CE] transition-colors hover:bg-white/[0.04] hover:text-white"
               >
                 <span>บิลวันนี้</span>
                 <span className="font-semibold text-white tabular-nums">
@@ -418,7 +418,7 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => go('income')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#9FB2CE] transition-colors hover:bg-white/[0.04] hover:text-white"
               >
                 <span>รับชำระวันนี้</span>
                 <span className="font-semibold text-emerald-400 tabular-nums">
@@ -428,12 +428,12 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => go('income')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#9FB2CE] transition-colors hover:bg-white/[0.04] hover:text-white"
               >
                 <span>ค้างชำระวันนี้</span>
                 <span
                   className={`font-semibold tabular-nums ${
-                    todaySummary.debtCount > 0 ? 'text-rose-400' : 'text-zinc-300'
+                    todaySummary.debtCount > 0 ? 'text-rose-400' : 'text-slate-300'
                   }`}
                 >
                   {todaySummary.debtCount} บิล
@@ -442,10 +442,10 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => go('dlt')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-[#9FB2CE] transition-colors hover:bg-white/[0.04] hover:text-white"
               >
                 <span>ขนส่งรอยื่น</span>
-                <span className="font-semibold text-zinc-100 tabular-nums">
+                <span className="font-semibold text-[#7DD3FC] tabular-nums">
                   {todaySummary.dltWaiting} คัน
                 </span>
               </button>
@@ -469,9 +469,9 @@ export function Layout({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAFAFA] text-zinc-950">
-      {/* Desktop Obsidian Sidebar */}
-      <aside className="no-print hidden w-64 shrink-0 border-r border-[#262A34] lg:fixed lg:inset-y-0 lg:left-0 lg:block">
+    <div className="flex min-h-screen bg-[#F6F8FB] text-slate-900">
+      {/* Desktop Royal Navy Sidebar */}
+      <aside className="no-print hidden w-64 shrink-0 border-r border-[#1E2A45] lg:fixed lg:inset-y-0 lg:left-0 lg:block">
         {sidebarContent}
       </aside>
 
@@ -483,7 +483,7 @@ export function Layout({
           aria-modal="true"
         >
           <div
-            className="fixed inset-0 bg-[#111318]/60 backdrop-blur-[2px] animate-[saas-fade-in_140ms_ease-out]"
+            className="fixed inset-0 bg-[#0B1324]/60 backdrop-blur-[2px] animate-[saas-fade-in_140ms_ease-out]"
             onClick={() => setDrawerOpen(false)}
           />
           <div className="relative z-10 w-72 max-w-[85vw] shadow-2xl animate-[saas-drawer-in_190ms_cubic-bezier(0.16,1,0.3,1)]">
@@ -495,12 +495,12 @@ export function Layout({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Crisp Formal Topbar */}
-        <header className="no-print sticky top-0 z-30 flex h-15 items-center gap-3 border-b border-[#E4E4E7] bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+        <header className="no-print sticky top-0 z-30 flex h-15 items-center gap-3 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="เปิดเมนู"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-950 lg:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -513,7 +513,7 @@ export function Layout({
               onSearch?.(localSearch);
             }}
           >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="global-search-input"
               type="search"
@@ -523,7 +523,7 @@ export function Layout({
                 onSearch?.(e.target.value);
               }}
               placeholder="ค้นหาทะเบียนรถ / ชื่อลูกค้า / เบอร์โทร"
-              className="h-9 w-full rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] pl-9 pr-9 text-sm text-zinc-900 placeholder:text-zinc-400 transition-colors hover:border-zinc-300 focus:border-[#18181B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#18181B]/15"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-[#F6F8FB] pl-9 pr-9 text-sm text-slate-800 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-[#0284C7] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0284C7]/20"
             />
             {localSearch ? (
               <button
@@ -533,12 +533,12 @@ export function Layout({
                   onSearch?.('');
                 }}
                 aria-label="ล้างคำค้นหา"
-                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-200/80 hover:text-zinc-700"
+                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/80 hover:text-slate-600"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             ) : (
-              <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#E4E4E7] bg-white px-1.5 py-0.5 font-sans text-[10.5px] font-semibold text-zinc-400 sm:inline-block">
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10.5px] font-semibold text-slate-400 sm:inline-block">
                 /
               </kbd>
             )}
@@ -547,19 +547,19 @@ export function Layout({
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             {/* Branch Context Indicator */}
             {currentBranch && (
-              <span className="hidden items-center gap-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] px-2.5 py-1.5 text-xs font-medium text-zinc-700 md:inline-flex">
-                <Building2 className="h-3.5 w-3.5 text-zinc-600" />
+              <span className="hidden items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-slate-700 md:inline-flex">
+                <Building2 className="h-3.5 w-3.5 text-[#0369A1]" />
                 <span className="max-w-[140px] truncate">{currentBranch.name}</span>
               </span>
             )}
 
             {/* Live Thai Date & Time */}
             <div className="hidden text-right text-xs leading-tight xl:block">
-              <div className="font-medium text-zinc-700">{thaiDateStr}</div>
-              <div className="text-zinc-400 tabular-nums">{thaiTimeStr}</div>
+              <div className="font-medium text-slate-700">{thaiDateStr}</div>
+              <div className="text-slate-400 tabular-nums">{thaiTimeStr}</div>
             </div>
 
-            <div className="hidden h-5 w-px bg-[#E4E4E7] xl:block" aria-hidden="true" />
+            <div className="hidden h-5 w-px bg-slate-200 xl:block" aria-hidden="true" />
 
             {/* Alert Bell */}
             <div className="relative" ref={bellRef}>
@@ -570,29 +570,29 @@ export function Layout({
                 aria-expanded={bellOpen}
                 className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
                   bellOpen
-                    ? 'border-zinc-300 bg-zinc-100 text-zinc-950'
-                    : 'border-transparent text-zinc-600 hover:border-[#E4E4E7] hover:bg-zinc-50 hover:text-zinc-950'
+                    ? 'border-sky-200 bg-sky-50 text-[#0369A1]'
+                    : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
                 <Bell className="h-[18px] w-[18px]" />
                 {totalAlertCount > 0 && (
-                  <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-700 px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
+                  <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
                     {totalAlertCount}
                   </span>
                 )}
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-[#E4E4E7] bg-white shadow-[var(--shadow-popover)] animate-[saas-modal-in_130ms_cubic-bezier(0.16,1,0.3,1)]">
-                  <div className="flex items-center justify-between border-b border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3">
-                    <span className="text-sm font-semibold text-zinc-950">รายการแจ้งเตือน</span>
+                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[var(--shadow-popover)] animate-[saas-modal-in_130ms_cubic-bezier(0.16,1,0.3,1)]">
+                  <div className="flex items-center justify-between border-b border-slate-200/80 bg-[#F8FAFC] px-4 py-3">
+                    <span className="text-sm font-semibold text-slate-900">รายการแจ้งเตือน</span>
                     {totalAlertCount > 0 && (
                       <span className="saas-badge saas-badge-rose">{totalAlertCount} รายการ</span>
                     )}
                   </div>
-                  <div className="max-h-80 divide-y divide-zinc-100 overflow-y-auto">
+                  <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
                     {activeAlerts.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-sm text-zinc-400">
+                      <div className="px-4 py-8 text-center text-sm text-slate-400">
                         ไม่มีรายการที่ต้องติดตาม
                       </div>
                     ) : (
@@ -604,9 +604,9 @@ export function Layout({
                             setBellOpen(false);
                             a.onClick?.();
                           }}
-                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-zinc-50"
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-slate-50"
                         >
-                          <span className="font-medium text-zinc-700">{a.label}</span>
+                          <span className="font-medium text-slate-700">{a.label}</span>
                           <span
                             className={`saas-badge ${
                               a.tone === 'rose'
@@ -636,28 +636,28 @@ export function Layout({
                 aria-expanded={profileOpen}
                 className={`flex h-9 items-center gap-2 rounded-lg border px-2 text-sm font-medium transition-colors sm:px-2.5 ${
                   profileOpen
-                    ? 'border-zinc-300 bg-zinc-100 text-zinc-950'
-                    : 'border-[#E4E4E7] bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50'
+                    ? 'border-sky-200 bg-sky-50/70 text-[#075985]'
+                    : 'border-[#E2E8F0] bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#18181B] text-[11px] font-semibold text-white">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0B1324] text-[11px] font-semibold text-white">
                   {thaiInitial(user.name)}
                 </span>
-                <span className="hidden max-w-[120px] truncate text-zinc-800 sm:inline">
+                <span className="hidden max-w-[120px] truncate text-slate-800 sm:inline">
                   {user.name}
                 </span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-150 ${
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 ${
                     profileOpen ? 'rotate-180' : ''
                   }`}
                 />
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-[#E4E4E7] bg-white shadow-[var(--shadow-popover)] animate-[saas-modal-in_130ms_cubic-bezier(0.16,1,0.3,1)]">
-                  <div className="border-b border-[#E4E4E7] bg-[#FAFAFA] px-4 py-3">
-                    <div className="text-sm font-semibold text-zinc-950">{user.name}</div>
-                    <div className="mt-0.5 text-xs text-zinc-500">
+                <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[var(--shadow-popover)] animate-[saas-modal-in_130ms_cubic-bezier(0.16,1,0.3,1)]">
+                  <div className="border-b border-slate-200/80 bg-[#F8FAFC] px-4 py-3">
+                    <div className="text-sm font-semibold text-slate-900">{user.name}</div>
+                    <div className="mt-0.5 text-xs text-slate-500">
                       {ROLE_LABELS[user.role]} · {currentBranch?.name || 'ทุกสาขา'}
                     </div>
                   </div>
@@ -669,9 +669,9 @@ export function Layout({
                           setProfileOpen(false);
                           onChangePassword();
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
                       >
-                        <KeyRound className="h-4 w-4 text-zinc-400" />
+                        <KeyRound className="h-4 w-4 text-slate-400" />
                         เปลี่ยนรหัสผ่าน
                       </button>
                     )}
@@ -682,13 +682,13 @@ export function Layout({
                           setProfileOpen(false);
                           go('settings');
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
                       >
-                        <Settings className="h-4 w-4 text-zinc-400" />
+                        <Settings className="h-4 w-4 text-slate-400" />
                         ตั้งค่าระบบ
                       </button>
                     )}
-                    <div className="my-1 border-t border-zinc-100" />
+                    <div className="my-1 border-t border-slate-100" />
                     <button
                       type="button"
                       onClick={() => {
@@ -716,7 +716,7 @@ export function Layout({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="เมนูหลักมือถือ"
-        className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E4E4E7] bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(9,9,11,0.04)] backdrop-blur-sm lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[#E2E8F0] bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(11,19,36,0.05)] backdrop-blur-sm lg:hidden"
       >
         {MOBILE_BOTTOM_PAGES.map((page) => {
           const item = NAV_ITEMS.find((n) => n.page === page);
@@ -732,18 +732,18 @@ export function Layout({
               aria-current={isActive ? 'page' : undefined}
               className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                 isPrimary
-                  ? 'text-[#18181B]'
+                  ? 'text-[#0369A1]'
                   : isActive
-                    ? 'font-semibold text-[#18181B]'
-                    : 'text-zinc-500'
+                    ? 'font-semibold text-[#0369A1]'
+                    : 'text-slate-500'
               }`}
             >
               <span
                 className={`flex h-7 w-11 items-center justify-center rounded-lg transition-colors ${
                   isPrimary
-                    ? 'bg-[#18181B] text-white'
+                    ? 'bg-[#0369A1] text-white'
                     : isActive
-                      ? 'bg-zinc-100 text-[#18181B] ring-1 ring-inset ring-zinc-200'
+                      ? 'bg-sky-50 text-[#0369A1] ring-1 ring-inset ring-sky-200'
                       : ''
                 }`}
               >

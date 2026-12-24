@@ -19,6 +19,19 @@ export interface LoginPageProps {
   initialMessage?: string;
 }
 
+function SiamLogo({ size = 40 }: { size?: number }) {
+  return (
+    <img
+      src="/logo.png"
+      alt="ตรอ.สยามเซอร์วิส"
+      width={size}
+      height={size}
+      className="shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-white/20"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 const FEATURE_PILLARS = [
   {
     icon: Calculator,
@@ -97,60 +110,54 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#FAFAFA] lg:grid-cols-12">
-      {/* Left Executive Brand Panel (Desktop) — Deep Obsidian Monochrome */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-[#262A34] bg-[#111318] px-10 py-10 text-zinc-100 lg:col-span-5 lg:flex xl:px-14 xl:py-12">
-        {/* Subtle architectural hairline grid */}
+    <div className="grid min-h-screen grid-cols-1 bg-[#F6F8FB] lg:grid-cols-12">
+      {/* Left Executive Brand Panel (Desktop) */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-[#1E2A45] bg-[#0B1324] px-10 py-10 text-slate-100 lg:col-span-5 lg:flex xl:px-14 xl:py-12">
+        {/* Subtle geometric hairline grid */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
           style={{
             backgroundImage:
-              'linear-gradient(to right, #262A34 1px, transparent 1px), linear-gradient(to bottom, #262A34 1px, transparent 1px)',
+              'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
             backgroundSize: '40px 40px',
           }}
         />
 
-        {/* Brand Lockup with Official Circular Logo */}
-        <div className="relative z-10 flex items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 ring-2 ring-white/85">
-            <img
-              src="/logo.png"
-              alt="ตรอ.สยามเซอร์วิส"
-              className="h-full w-full rounded-full object-cover"
-            />
-          </div>
+        {/* Brand Lockup */}
+        <div className="relative z-10 flex items-center gap-3">
+          <SiamLogo size={42} />
           <div>
             <div className="text-base font-bold tracking-tight text-white">SiamService</div>
-            <div className="text-xs text-[#A1A1AA]">ระบบบริหารงาน ตรอ.</div>
+            <div className="text-xs text-[#8FA3C4]">ระบบบริหารงาน ตรอ.</div>
           </div>
         </div>
 
         {/* Center Headline + 3 Restrained Pillars */}
         <div className="relative z-10 my-auto py-10">
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-[#262A34] bg-[#1A1D24] px-2.5 py-1 text-[11px] font-semibold text-zinc-300">
-            <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" />
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2A45] bg-[#121C33] px-2.5 py-1 text-[11px] font-semibold text-[#7DD3FC]">
+            <ShieldCheck className="h-3.5 w-3.5" />
             ตรอ.สยามเซอร์วิส · แพลตฟอร์มบริหารหน้าร้าน
           </div>
           <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white">
             ระบบบริหารจัดการสถานตรวจสภาพรถครบวงจร
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#A1A1AA]">
+          <p className="mt-3 text-sm leading-relaxed text-[#94A9C9]">
             ออกแบบเฉพาะสำหรับสถานตรวจสภาพรถเอกชน (ตรอ.) และตัวแทนต่อภาษี–พ.ร.บ.
             ให้ทำงานหน้าร้านได้รวดเร็ว แม่นยำ และตรวจสอบบัญชีได้ทุกขั้นตอน
           </p>
 
-          <div className="mt-8 space-y-5 border-t border-[#262A34] pt-7">
+          <div className="mt-8 space-y-5 border-t border-[#1E2A45] pt-7">
             {FEATURE_PILLARS.map((item) => {
               const Icon = item.icon;
               return (
                 <div key={item.title} className="flex items-start gap-3.5">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#262A34] bg-[#1A1D24] text-zinc-300">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#1E2A45] bg-[#121C33] text-[#38BDF8]">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-white">{item.title}</div>
-                    <div className="mt-0.5 text-xs leading-relaxed text-[#A1A1AA]">{item.desc}</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-[#8FA3C4]">{item.desc}</div>
                   </div>
                 </div>
               );
@@ -159,29 +166,23 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
         </div>
 
         {/* Footer Version Badge */}
-        <div className="relative z-10 flex items-center justify-between border-t border-[#262A34] pt-5 text-xs text-zinc-500">
+        <div className="relative z-10 flex items-center justify-between border-t border-[#1E2A45] pt-5 text-xs text-[#647B9E]">
           <span>© {new Date().getFullYear()} SiamService</span>
-          <span className="rounded border border-[#262A34] bg-[#1A1D24] px-2 py-0.5 font-medium text-zinc-400">
+          <span className="rounded border border-[#1E2A45] bg-[#121C33] px-2 py-0.5 font-medium text-[#8FA3C4]">
             SiamService Cloud · v2.0
           </span>
         </div>
       </aside>
 
-      {/* Right Form Surface — Alabaster #FAFAFA */}
+      {/* Right Form Surface */}
       <main className="flex flex-col items-center justify-center px-4 py-8 sm:px-8 lg:col-span-7">
         {/* Compact Mobile Brand Header */}
         <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-          <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 shadow-sm ring-1 ring-zinc-200">
-            <img
-              src="/logo.png"
-              alt="ตรอ.สยามเซอร์วิส"
-              className="h-full w-full rounded-full object-cover"
-            />
-          </div>
-          <h1 className="mt-3 text-xl font-bold tracking-tight text-[#09090B]">
+          <SiamLogo size={52} />
+          <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-900">
             SiamService · ตรอ.สยามเซอร์วิส
           </h1>
-          <p className="mt-0.5 text-xs text-[#71717A]">
+          <p className="mt-0.5 text-xs text-slate-500">
             ระบบบริหารจัดการสถานตรวจสภาพรถครบวงจร
           </p>
         </div>
@@ -189,8 +190,8 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
         {/* Formal Login Card */}
         <div className="saas-card w-full max-w-[420px] p-6 sm:p-8">
           <div className="mb-6">
-            <h2 className="text-xl font-bold tracking-tight text-[#09090B]">เข้าสู่ระบบ</h2>
-            <p className="mt-1 text-sm text-[#71717A]">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">เข้าสู่ระบบ</h2>
+            <p className="mt-1 text-sm text-slate-500">
               ลงชื่อเข้าใช้งานด้วยบัญชีพนักงานของสาขา
             </p>
           </div>
@@ -198,9 +199,9 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
           {initialMessage && !errorMsg && (
             <div
               role="status"
-              className="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-sm text-amber-800"
+              className="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
               <span>{initialMessage}</span>
             </div>
           )}
@@ -208,9 +209,9 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
           {errorMsg && (
             <div
               role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3.5 py-3 text-sm text-rose-700"
+              className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -221,7 +222,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
                 ชื่อผู้ใช้
               </label>
               <div className="relative">
-                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="login-username"
                   type="text"
@@ -244,7 +245,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
                 รหัสผ่าน
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
@@ -263,7 +264,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
                   tabIndex={-1}
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -271,13 +272,13 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
             </div>
 
             <div className="flex items-center justify-between pt-0.5">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#52525B] select-none">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
                 <input
                   type="checkbox"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                   disabled={loading}
-                  className="h-4 w-4 rounded border-zinc-300 text-[#18181B] accent-[#18181B] focus:ring-[#18181B]"
+                  className="h-4 w-4 rounded border-slate-300 text-[#0369A1] focus:ring-[#0369A1]"
                 />
                 จำการเข้าสู่ระบบบนเครื่องนี้
               </label>
@@ -295,13 +296,13 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
 
           <div className="saas-divider my-5" />
 
-          <p className="text-center text-xs text-[#71717A]">
+          <p className="text-center text-xs text-slate-500">
             บัญชีพนักงานสร้างโดยผู้ดูแลระบบหรือเจ้าของกิจการ
           </p>
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-zinc-400 lg:hidden">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#18181B]" />
+        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 lg:hidden">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#0369A1]" />
           <span>SiamService Cloud · v2.0</span>
         </div>
       </main>
