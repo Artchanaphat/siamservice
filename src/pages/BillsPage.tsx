@@ -86,6 +86,7 @@ export function BillsPage({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [dateRange, setDateRange] = useState<DateRangeFilter>('30d');
   const [localSearch, setLocalSearch] = useState(searchQuery);
+  const userPickedDateRangeRef = useRef(false);
 
   // Active modals
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
@@ -144,6 +145,18 @@ export function BillsPage({
       }
       const rows = res.data || [];
       setBills(rows);
+
+      // If default 30d range has 0 bills while older bills exist, auto-switch to 'all' once
+      if (!userPickedDateRangeRef.current && rows.length > 0) {
+        const cutoff30 = Date.now() - 30 * 86_400_000;
+        const hasRecent = rows.some((r) => {
+          const ts = new Date(r.bill_at).getTime();
+          return Number.isFinite(ts) && ts >= cutoff30;
+        });
+        if (!hasRecent) {
+          setDateRange((curr) => (curr === '30d' ? 'all' : curr));
+        }
+      }
 
       setSelectedBill((curr) => (curr ? rows.find((r) => r.id === curr.id) ?? curr : null));
     } catch (err) {
@@ -520,7 +533,10 @@ export function BillsPage({
               <button
                 key={k}
                 type="button"
-                onClick={() => setDateRange(k)}
+                onClick={() => {
+                  userPickedDateRangeRef.current = true;
+                  setDateRange(k);
+                }}
                 className={`saas-tab ${dateRange === k ? 'saas-tab-active' : ''}`}
               >
                 {lbl}
@@ -566,8 +582,25 @@ export function BillsPage({
         {loading && bills.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">กำลังโหลดรายการบิล...</div>
         ) : filteredBills.length === 0 ? (
-          <div className="py-12 text-center text-sm text-slate-500">
-            ไม่พบบิลที่ตรงกับเงื่อนไขการค้นหา
+          <div className="px-5 py-12 text-center">
+            <p className="text-sm text-slate-500">
+              {bills.length > 0 && dateRange !== 'all' && !localSearch.trim()
+                ? `ไม่พบบิลในช่วงเวลาที่เลือก (มีบิลทั้งหมด ${bills.length} รายการในระบบ)`
+                : 'ไม่พบบิลที่ตรงกับเงื่อนไขการค้นหา'}
+            </p>
+            {bills.length > 0 && (dateRange !== 'all' || statusFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  userPickedDateRangeRef.current = true;
+                  setDateRange('all');
+                  setStatusFilter('all');
+                }}
+                className="saas-btn-primary mt-3 text-xs"
+              >
+                ดูบิลทั้งหมด ({bills.length})
+              </button>
+            )}
           </div>
         ) : (
           <table className="saas-table min-w-[760px]">

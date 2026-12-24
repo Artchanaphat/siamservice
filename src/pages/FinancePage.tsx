@@ -35,6 +35,7 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
+import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
 export type FinanceTab = 'close' | 'expense' | 'remit' | 'owner';
 
@@ -853,11 +854,10 @@ export function FinancePage({
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <label className="text-xs font-semibold text-slate-500">วันที่ปิดยอด</label>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={closeDate}
-                onChange={(e) => setCloseDate(e.target.value)}
-                className="saas-input w-auto font-medium"
+                onChange={(iso) => iso && setCloseDate(iso)}
+                showToday
               />
               <button
                 type="button"
@@ -1119,18 +1119,15 @@ export function FinancePage({
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
+              <ThaiDateInput
                 value={expFrom}
-                onChange={(e) => setExpFrom(e.target.value)}
-                className="saas-input h-9 w-auto text-xs font-medium"
+                onChange={(iso) => iso && setExpFrom(iso)}
               />
               <span className="text-xs text-slate-400">ถึง</span>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={expTo}
-                onChange={(e) => setExpTo(e.target.value)}
-                className="saas-input h-9 w-auto text-xs font-medium"
+                onChange={(iso) => iso && setExpTo(iso)}
+                showToday
               />
               <button
                 type="button"
@@ -1148,21 +1145,43 @@ export function FinancePage({
               className="saas-btn-primary min-h-[36px] text-xs"
             >
               <Plus className="h-4 w-4" />
-              {isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิกรายจ่าย'}
+              {isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิกจ่าย'}
             </button>
           </div>
 
-          {/* Pending Requests Queue */}
-          {pendingExpReqs.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-              <h2 className="mb-3 text-sm font-bold text-amber-900">
-                คำขอเบิกรายจ่ายรออนุมัติ ({pendingExpReqs.length})
-              </h2>
-              <div className="space-y-2">
+          {/* Always-visible Expense Requests Card */}
+          <div className="saas-card overflow-hidden">
+            <div className="saas-section-header">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-900">คำขอเบิกจ่าย</h2>
+                {pendingExpReqs.length > 0 && (
+                  <span className="saas-badge saas-badge-amber">
+                    รออนุมัติ {pendingExpReqs.length} รายการ
+                  </span>
+                )}
+              </div>
+              {!isMgr && (
+                <button
+                  type="button"
+                  onClick={() => setExpModalOpen(true)}
+                  className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs font-semibold text-sky-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  ส่งคำขอเบิกจ่าย
+                </button>
+              )}
+            </div>
+
+            {pendingExpReqs.length === 0 ? (
+              <div className="px-5 py-6 text-center text-sm text-slate-400">
+                ไม่มีคำขอเบิกรออนุมัติในขณะนี้
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
                 {pendingExpReqs.map((r) => (
                   <div
                     key={r.id}
-                    className="saas-card flex flex-col gap-2 border-amber-200/80 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -1217,8 +1236,8 @@ export function FinancePage({
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Recorded Expenses Table */}
           <div className="saas-table-wrap">
@@ -1294,18 +1313,15 @@ export function FinancePage({
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
+              <ThaiDateInput
                 value={remitFrom}
-                onChange={(e) => setRemitFrom(e.target.value)}
-                className="saas-input h-9 w-auto text-xs font-medium"
+                onChange={(iso) => iso && setRemitFrom(iso)}
               />
               <span className="text-xs text-slate-400">ถึง</span>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={remitTo}
-                onChange={(e) => setRemitTo(e.target.value)}
-                className="saas-input h-9 w-auto text-xs font-medium"
+                onChange={(iso) => iso && setRemitTo(iso)}
+                showToday
               />
               <button
                 type="button"
@@ -1449,13 +1465,12 @@ export function FinancePage({
       {activeTab === 'owner' && isOwner && (
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <label className="text-xs font-semibold text-slate-500">ข้อมูล ณ วันที่</label>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={ownerDate}
-                onChange={(e) => setOwnerDate(e.target.value)}
-                className="saas-input w-auto font-medium"
+                onChange={(iso) => iso && setOwnerDate(iso)}
+                showToday
               />
               <button
                 type="button"
@@ -1658,14 +1673,13 @@ export function FinancePage({
         }
       >
         <form id="exp-form" onSubmit={handleSubmitExpense} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="saas-label">วันที่</label>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={expForm.date}
-                onChange={(e) => setExpForm({ ...expForm, date: e.target.value })}
-                className="saas-input"
+                onChange={(iso) => iso && setExpForm({ ...expForm, date: iso })}
+                className="w-full justify-between"
               />
             </div>
             <div>
@@ -1860,14 +1874,13 @@ export function FinancePage({
         }
       >
         <form id="remit-form" onSubmit={handleSaveRemit} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="saas-label">วันที่</label>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={remitForm.date}
-                onChange={(e) => setRemitForm({ ...remitForm, date: e.target.value })}
-                className="saas-input"
+                onChange={(iso) => iso && setRemitForm({ ...remitForm, date: iso })}
+                className="w-full justify-between"
               />
             </div>
             <div>
@@ -1983,14 +1996,13 @@ export function FinancePage({
         }
       >
         <form id="cashout-form" onSubmit={handleSaveCashOut} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="saas-label">วันที่</label>
-              <input
-                type="date"
+              <ThaiDateInput
                 value={cashOutForm.date}
-                onChange={(e) => setCashOutForm({ ...cashOutForm, date: e.target.value })}
-                className="saas-input"
+                onChange={(iso) => iso && setCashOutForm({ ...cashOutForm, date: iso })}
+                className="w-full justify-between"
               />
             </div>
             <div>

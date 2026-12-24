@@ -41,6 +41,7 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
+import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
 export type OperationsTab = 'queue' | 'track' | 'dlt';
 
@@ -181,8 +182,8 @@ export function OperationsPage({
 
   // Track filters
   const [trackFilter, setTrackFilter] = useState<
-    'all' | 'undelivered' | 'debt' | 'fail' | 'delivered'
-  >('undelivered');
+    'all' | 'need_insp' | 'need_dlt' | 'undelivered'
+  >('all');
   const [trackLimit, setTrackLimit] = useState(20);
 
   // DLT filters
@@ -541,23 +542,43 @@ export function OperationsPage({
     return { total: queueItems.length, wait, check, pass, fail };
   }, [queueItems]);
 
-  // Filtered track bills
+  // Track counts & filtered bills
+  const trackCounts = useMemo(() => {
+    let needInsp = 0;
+    let needDlt = 0;
+    let undelivered = 0;
+    for (const b of bills) {
+      const q = getQueueLink(b);
+      const inspState =
+        q?.status === 'pass' || q?.status === 'fail' ? q.status : b.insp_result || '';
+      if (hasInspectionItem(b) && inspState !== 'pass') needInsp++;
+      const job = getDltJob(b);
+      if (isDltBill(b, settings) && (job?.status || 'received') !== 'done') needDlt++;
+      if (!b.delivered_at) undelivered++;
+    }
+    return { all: bills.length, needInsp, needDlt, undelivered };
+  }, [bills, settings]);
+
   const filteredTrackBills = useMemo(() => {
     return bills.filter((b) => {
       const q = getQueueLink(b);
-      const inspStatus = q?.status === 'pass' || q?.status === 'fail' ? q.status : b.insp_result || '';
-      const debt = confirmedDebt(b);
+      const inspState =
+        q?.status === 'pass' || q?.status === 'fail' ? q.status : b.insp_result || '';
+      const job = getDltJob(b);
+      if (trackFilter === 'need_insp' && !(hasInspectionItem(b) && inspState !== 'pass')) {
+        return false;
+      }
+      if (trackFilter === 'need_dlt' && !(isDltBill(b, settings) && (job?.status || 'received') !== 'done')) {
+        return false;
+      }
       if (trackFilter === 'undelivered' && b.delivered_at) return false;
-      if (trackFilter === 'delivered' && !b.delivered_at) return false;
-      if (trackFilter === 'debt' && debt <= 0.004) return false;
-      if (trackFilter === 'fail' && inspStatus !== 'fail') return false;
       if (effectiveSearch) {
         const hay = `${b.bill_no || ''} ${b.snapshot?.plate || ''} ${b.snapshot?.prov || ''} ${b.snapshot?.name || ''} ${b.snapshot?.tel || ''}`.toLowerCase();
         if (!hay.includes(effectiveSearch)) return false;
       }
       return true;
     });
-  }, [bills, trackFilter, effectiveSearch]);
+  }, [bills, settings, trackFilter, effectiveSearch]);
 
   // DLT bills
   const dltRows = useMemo(() => {
@@ -636,11 +657,10 @@ export function OperationsPage({
           {/* Toolbar */}
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <input
-                type="date"
+              <ThaiDateInput
                 value={queueDate}
-                onChange={(e) => setQueueDate(e.target.value)}
-                className="saas-input w-auto font-medium"
+                onChange={(iso) => iso && setQueueDate(iso)}
+                showToday
               />
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -804,11 +824,10 @@ export function OperationsPage({
             <div className="saas-tabs flex-wrap">
               {(
                 [
-                  ['undelivered', 'ยังไม่ส่งมอบ'],
-                  ['all', 'ทั้งหมด'],
-                  ['debt', 'ค้างชำระ'],
-                  ['fail', 'ตรวจไม่ผ่าน'],
-                  ['delivered', 'ส่งมอบแล้ว'],
+                  ['all', `ทั้งหมด (${trackCounts.all})`],
+                  ['need_insp', `รอตรวจสภาพ (${trackCounts.needInsp})`],
+                  ['need_dlt', `รอส่งขนส่ง (${trackCounts.needDlt})`],
+                  ['undelivered', `รอส่งมอบลูกค้า (${trackCounts.undelivered})`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -818,7 +837,7 @@ export function OperationsPage({
                     setTrackFilter(key);
                     setTrackLimit(20);
                   }}
-                  className={`saas-tab ${trackFilter === key ? 'saas-tab-active' : ''}`}
+                  className={`saas-tab tabular-nums ${trackFilter === key ? 'saas-tab-active' : ''}`}
                 >
                   {label}
                 </button>
@@ -1395,13 +1414,11 @@ export function OperationsPage({
                 </div>
                 <div>
                   <label className="saas-label">วันนัดตรวจซ้ำ</label>
-                  <input
-                    type="date"
+                  <ThaiDateInput
                     value={inspModal.retest}
-                    onChange={(e) =>
-                      setInspModal({ ...inspModal, retest: e.target.value })
-                    }
-                    className="saas-input"
+                    onChange={(iso) => setInspModal({ ...inspModal, retest: iso })}
+                    clearable
+                    className="w-full justify-between"
                   />
                 </div>
               </>

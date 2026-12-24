@@ -46,6 +46,7 @@ import {
 } from '../lib/format.ts';
 import { calculateTaxBreakdown, recalcBillSummary } from '../lib/tax.ts';
 import { ReceiptPrintModal, makeQrSvg } from '../components/ReceiptPrint.tsx';
+import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
 export interface NewBillPageProps {
   user: AuthUser;
@@ -1147,22 +1148,12 @@ export function NewBillPage({
 
                   <div>
                     <label className="saas-label">วันจดทะเบียน</label>
-                    <input
-                      type="date"
-                      value={regDate}
-                      onChange={(e) => setRegDate(e.target.value)}
-                      className="saas-input"
-                    />
+                    <ThaiDateInput value={regDate} onChange={setRegDate} clearable />
                   </div>
 
                   <div>
                     <label className="saas-label">วันสิ้นอายุภาษีเดิม</label>
-                    <input
-                      type="date"
-                      value={taxExp}
-                      onChange={(e) => setTaxExp(e.target.value)}
-                      className="saas-input"
-                    />
+                    <ThaiDateInput value={taxExp} onChange={setTaxExp} clearable />
                   </div>
                 </div>
               )}
@@ -1217,12 +1208,7 @@ export function NewBillPage({
                     {mode === 'insp' && (
                       <div>
                         <label className="saas-label">วันจดทะเบียน</label>
-                        <input
-                          type="date"
-                          value={regDate}
-                          onChange={(e) => setRegDate(e.target.value)}
-                          className="saas-input h-9"
-                        />
+                        <ThaiDateInput value={regDate} onChange={setRegDate} clearable />
                       </div>
                     )}
                     <div>
@@ -1604,11 +1590,11 @@ export function NewBillPage({
                             </div>
                             <div>
                               <label className="saas-label">วันนัดรับเอกสาร</label>
-                              <input
-                                type="date"
+                              <ThaiDateInput
                                 value={pickDate}
-                                onChange={(e) => setPickDate(e.target.value)}
-                                className="saas-input h-9"
+                                onChange={setPickDate}
+                                showToday
+                                clearable
                               />
                             </div>
                             <div>
