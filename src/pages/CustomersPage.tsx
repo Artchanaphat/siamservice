@@ -54,34 +54,27 @@ function CountdownBadge({
   const days = daysUntil(dateStr);
   if (days === null) {
     if (compact) return null;
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
-        {label}: ไม่ระบุ
-      </span>
-    );
+    return <span className="saas-badge saas-badge-slate">{label}: ไม่ระบุ</span>;
   }
 
-  let tone = 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80';
+  let badgeClass = 'saas-badge-emerald';
   let text = `เหลือ ${days} วัน`;
   if (days < 0) {
-    tone = 'bg-rose-100 text-rose-800 ring-1 ring-rose-200';
+    badgeClass = 'saas-badge-rose';
     text = `หมดอายุ ${Math.abs(days)} วัน`;
   } else if (days === 0) {
-    tone = 'bg-rose-100 text-rose-800 ring-1 ring-rose-200';
+    badgeClass = 'saas-badge-rose';
     text = 'หมดอายุวันนี้';
   } else if (days <= 30) {
-    tone = 'bg-amber-100 text-amber-900 ring-1 ring-amber-200';
+    badgeClass = 'saas-badge-amber';
     text = `เหลือ ${days} วัน`;
   } else if (days <= 60) {
-    tone = 'bg-sky-50 text-sky-700 ring-1 ring-sky-200';
+    badgeClass = 'saas-badge-sky';
     text = `เหลือ ${days} วัน`;
   }
 
   return (
-    <span
-      title={`${label}: ${formatDateThai(dateStr)}`}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tone}`}
-    >
+    <span title={`${label}: ${formatDateThai(dateStr)}`} className={`saas-badge ${badgeClass}`}>
       <span>{label}</span>
       <span>·</span>
       <span>{text}</span>
@@ -204,7 +197,6 @@ export function CustomersPage({
 
     const field = expiryFieldForTab(activeTab);
     if (!field) {
-      // "รถทั้งหมด": show EVERY vehicle including inspection-only without expiry dates
       return vehicles;
     }
 
@@ -220,13 +212,11 @@ export function CustomersPage({
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Page Header */}
+      <div className="saas-page-header mb-0">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            ทะเบียนรถและลูกค้า
-          </h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="saas-page-title">ทะเบียนรถและลูกค้า</h1>
+          <p className="saas-page-subtitle">
             ค้นหารถทั้งหมดในระบบ ตรวจสอบวันหมดอายุภาษี พ.ร.บ. ประกัน และเปิดบิลได้ทันที
           </p>
         </div>
@@ -234,7 +224,7 @@ export function CustomersPage({
           type="button"
           onClick={() => void loadVehicles()}
           disabled={loading}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          className="saas-btn-secondary"
         >
           <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
           รีเฟรช
@@ -242,8 +232,8 @@ export function CustomersPage({
       </div>
 
       {/* Tabs & Search */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="saas-card space-y-3 p-4">
+        <div className="saas-tabs flex-wrap">
           {(
             [
               ['all', `รถทั้งหมด (${tabCounts.all})`],
@@ -257,10 +247,8 @@ export function CustomersPage({
               key={key}
               type="button"
               onClick={() => setActiveTab(key)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === key && !trimmedSearch
-                  ? 'bg-sky-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+              className={`saas-tab ${
+                activeTab === key && !trimmedSearch ? 'saas-tab-active text-sky-700' : ''
               }`}
             >
               {label}
@@ -275,7 +263,7 @@ export function CustomersPage({
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="ค้นหาทะเบียนรถ, ชื่อลูกค้า, เบอร์โทร, ยี่ห้อ/รุ่น (ค้นหาจากรถทั้งหมดทุกแท็บ)..."
-            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm focus:border-sky-500 focus:bg-white focus:outline-none"
+            className="saas-input pl-10 pr-10"
           />
           {localSearch && (
             <button
@@ -291,7 +279,8 @@ export function CustomersPage({
 
         {trimmedSearch && (
           <div className="text-xs text-sky-700">
-            กำลังค้นหาจาก <b>รถทั้งหมดในระบบ</b> พบ {displayedVehicles.length} คัน
+            กำลังค้นหาจาก <b>รถทั้งหมดในระบบ</b> พบ{' '}
+            <span className="tabular-nums font-semibold">{displayedVehicles.length}</span> คัน
           </div>
         )}
       </div>
@@ -306,8 +295,8 @@ export function CustomersPage({
         </div>
       )}
 
-      {/* Vehicle List */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      {/* Vehicle Table */}
+      <div className="saas-table-wrap">
         {loading && vehicles.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">กำลังโหลดข้อมูลรถและลูกค้า...</div>
         ) : displayedVehicles.length === 0 ? (
@@ -317,111 +306,116 @@ export function CustomersPage({
               : 'ยังไม่มีรายการรถในหมวดนี้'}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {displayedVehicles.map((v) => {
-              const c = v.customers ?? undefined;
-              const custName = c
-                ? `${c.prefix || 'คุณ'}${c.first_name || ''} ${c.last_name || ''}`.trim()
-                : 'ไม่ระบุชื่อลูกค้า';
-              const hasAnyExpiry = Boolean(v.tax_exp || v.prb_exp || v.ins_exp || v.k_exp);
+          <table className="saas-table min-w-[760px]">
+            <thead>
+              <tr>
+                <th>ทะเบียนรถ / ประเภท</th>
+                <th>ลูกค้า / เบอร์โทร</th>
+                <th>วันหมดอายุ</th>
+                <th className="text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedVehicles.map((v) => {
+                const c = v.customers ?? undefined;
+                const custName = c
+                  ? `${c.prefix || 'คุณ'}${c.first_name || ''} ${c.last_name || ''}`.trim()
+                  : 'ไม่ระบุชื่อลูกค้า';
+                const hasAnyExpiry = Boolean(v.tax_exp || v.prb_exp || v.ins_exp || v.k_exp);
 
-              return (
-                <div
-                  key={v.id}
-                  className="flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-base font-bold text-slate-900">
-                        <Car className="h-4 w-4 text-sky-600" />
-                        {v.plate} {v.province || ''}
-                      </span>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                        {carTypeLabel(v.car_type)}
-                      </span>
-                      {(v.brand || v.model) && (
-                        <span className="text-xs text-slate-500">
-                          {[v.brand, v.model].filter(Boolean).join(' ')}
+                return (
+                  <tr key={v.id}>
+                    <td className="align-top">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
+                          <Car className="h-4 w-4 text-sky-600" />
+                          {v.plate} {v.province || ''}
                         </span>
+                        <span className="saas-badge saas-badge-slate">
+                          {carTypeLabel(v.car_type)}
+                        </span>
+                      </div>
+                      {(v.brand || v.model) && (
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          {[v.brand, v.model].filter(Boolean).join(' ')}
+                        </div>
                       )}
-                    </div>
+                    </td>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                      <span className="inline-flex items-center gap-1">
+                    <td className="align-top">
+                      <div className="inline-flex items-center gap-1.5 font-medium text-slate-800">
                         <User className="h-3.5 w-3.5 text-slate-400" />
                         {custName}
-                      </span>
+                      </div>
                       {c?.tel && (
-                        <span className="inline-flex items-center gap-1">
-                          <Phone className="h-3.5 w-3.5 text-slate-400" />
+                        <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                          <Phone className="h-3 w-3 text-slate-400" />
                           {c.tel}
-                        </span>
+                        </div>
                       )}
-                    </div>
+                    </td>
 
-                    {/* Expiry Badges */}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {!trimmedSearch && activeTab !== 'all' ? (
-                        <>
-                          {activeTab === 'tax' && (
-                            <CountdownBadge label="ภาษี" dateStr={v.tax_exp} />
-                          )}
-                          {activeTab === 'prb' && (
-                            <CountdownBadge label="พ.ร.บ." dateStr={v.prb_exp} />
-                          )}
-                          {activeTab === 'ins' && (
-                            <CountdownBadge label="ประกัน" dateStr={v.ins_exp} />
-                          )}
-                          {activeTab === 'k' && (
-                            <CountdownBadge label="ตรอ." dateStr={v.k_exp} />
-                          )}
-                          <span className="text-[11px] text-slate-400">
-                            (วันหมดอายุ:{' '}
-                            {formatDateThai(
-                              v[expiryFieldForTab(activeTab) ?? 'tax_exp'],
+                    <td className="align-top">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {!trimmedSearch && activeTab !== 'all' ? (
+                          <>
+                            {activeTab === 'tax' && (
+                              <CountdownBadge label="ภาษี" dateStr={v.tax_exp} />
                             )}
-                            )
+                            {activeTab === 'prb' && (
+                              <CountdownBadge label="พ.ร.บ." dateStr={v.prb_exp} />
+                            )}
+                            {activeTab === 'ins' && (
+                              <CountdownBadge label="ประกัน" dateStr={v.ins_exp} />
+                            )}
+                            {activeTab === 'k' && (
+                              <CountdownBadge label="ตรอ." dateStr={v.k_exp} />
+                            )}
+                            <span className="text-[11px] text-slate-400">
+                              ({formatDateThai(v[expiryFieldForTab(activeTab) ?? 'tax_exp'])})
+                            </span>
+                          </>
+                        ) : hasAnyExpiry ? (
+                          <>
+                            <CountdownBadge label="ภาษี" dateStr={v.tax_exp} compact />
+                            <CountdownBadge label="พ.ร.บ." dateStr={v.prb_exp} compact />
+                            <CountdownBadge label="ประกัน" dateStr={v.ins_exp} compact />
+                            <CountdownBadge label="ตรอ." dateStr={v.k_exp} compact />
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            ยังไม่มีวันหมดอายุ
                           </span>
-                        </>
-                      ) : hasAnyExpiry ? (
-                        <>
-                          <CountdownBadge label="ภาษี" dateStr={v.tax_exp} compact />
-                          <CountdownBadge label="พ.ร.บ." dateStr={v.prb_exp} compact />
-                          <CountdownBadge label="ประกัน" dateStr={v.ins_exp} compact />
-                          <CountdownBadge label="ตรอ." dateStr={v.k_exp} compact />
-                        </>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                          <CalendarClock className="h-3.5 w-3.5" />
-                          ยังไม่มีวันหมดอายุ (เช่น รถตรวจสภาพอย่างเดียว)
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                        )}
+                      </div>
+                    </td>
 
-                  {/* Action Buttons */}
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void openHistory(v)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <History className="h-3.5 w-3.5 text-slate-500" />
-                      ประวัติบิล
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onNewBillForVehicle(v, c)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-sky-700"
-                    >
-                      <PlusCircle className="h-3.5 w-3.5" />
-                      เปิดบิล
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                    <td className="text-right align-top">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void openHistory(v)}
+                          className="saas-btn-secondary min-h-[34px] px-3 text-xs"
+                        >
+                          <History className="h-3.5 w-3.5 text-slate-500" />
+                          ประวัติบิล
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onNewBillForVehicle(v, c)}
+                          className="saas-btn-primary min-h-[34px] px-3 text-xs"
+                        >
+                          <PlusCircle className="h-3.5 w-3.5" />
+                          เปิดบิล
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </div>
 
@@ -456,7 +450,7 @@ export function CustomersPage({
               <button
                 type="button"
                 onClick={() => setHistoryVehicle(null)}
-                className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="saas-btn-secondary"
               >
                 ปิด
               </button>
@@ -467,7 +461,7 @@ export function CustomersPage({
                   setHistoryVehicle(null);
                   onNewBillForVehicle(target, target.customers ?? undefined);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"
+                className="saas-btn-primary"
               >
                 <PlusCircle className="h-4 w-4" />
                 เปิดบิลใหม่ให้คันนี้
@@ -487,10 +481,7 @@ export function CustomersPage({
             {historyBills.map((b) => {
               const split = billSplit(b);
               return (
-                <div
-                  key={b.id}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 text-sm"
-                >
+                <div key={b.id} className="saas-card-muted p-4 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-slate-900">{receiptNumber(b)}</span>
@@ -503,28 +494,24 @@ export function CustomersPage({
                         {money(split.netTotal)} ฿
                       </span>
                       {b.status === 'void' ? (
-                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                          ยกเลิก
-                        </span>
+                        <span className="saas-badge saas-badge-slate">ยกเลิก</span>
                       ) : split.debt > 0.004 ? (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                        <span className="saas-badge saas-badge-rose">
                           ค้าง {money(split.debt)}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                          ชำระแล้ว
-                        </span>
+                        <span className="saas-badge saas-badge-emerald">ชำระแล้ว</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {(b.items || []).map(([lbl, amt], i) => (
                       <span
                         key={`${lbl}-${i}`}
-                        className="rounded-lg bg-white px-2 py-0.5 text-xs text-slate-600 ring-1 ring-slate-200/70"
+                        className="rounded-lg bg-white px-2.5 py-0.5 text-xs text-slate-600 ring-1 ring-slate-200/80"
                       >
-                        {lbl}: <b className="tabular-nums">{money(amt)}</b>
+                        {lbl}: <b className="tabular-nums text-slate-900">{money(amt)}</b>
                       </span>
                     ))}
                   </div>

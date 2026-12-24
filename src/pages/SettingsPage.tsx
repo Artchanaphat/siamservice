@@ -495,15 +495,15 @@ export function SettingsPage({
   return (
     <div className="space-y-5">
       {/* Header & Tabs */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="saas-page-header">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">ตั้งค่าระบบและร้านค้า</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="saas-page-title">ตั้งค่าระบบและร้านค้า</h1>
+          <p className="saas-page-subtitle">
             จัดการข้อมูลสาขา พนักงาน อัตราค่าบริการ LINE และการสำรองข้อมูล
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+        <div className="saas-tabs flex-wrap">
           {visibleTabs.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.key;
@@ -512,13 +512,9 @@ export function SettingsPage({
                 key={t.key}
                 type="button"
                 onClick={() => onTabChange(t.key)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-                  active
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                className={`saas-tab px-3 py-2 sm:text-sm ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -529,21 +525,21 @@ export function SettingsPage({
       {/* TAB 1: BRANCHES */}
       {activeTab === 'branch' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
+          <div className="saas-card overflow-hidden">
+            <div className="saas-section-header">
               <h2 className="text-sm font-bold text-slate-900">รายชื่อสาขา ({branches.length})</h2>
               {isOwner && (
                 <button
                   type="button"
                   onClick={() => setAddBranchOpen(true)}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-sky-600 px-2.5 text-xs font-semibold text-white hover:bg-sky-700"
+                  className="saas-btn-primary min-h-[32px] px-2.5 py-1 text-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   เพิ่มสาขา
                 </button>
               )}
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 p-3">
               {branches.map((b) => (
                 <button
                   key={b.id}
@@ -551,7 +547,7 @@ export function SettingsPage({
                   onClick={() => setSelectedBranchId(b.id)}
                   className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition-colors ${
                     b.id === selectedBranchId
-                      ? 'border-sky-300 bg-sky-50 text-sky-900'
+                      ? 'border-sky-300 bg-sky-50/80 text-sky-900'
                       : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -560,9 +556,9 @@ export function SettingsPage({
                     <div className="text-xs text-slate-500">รหัส {b.code}</div>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      b.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                    }`}
+                    className={
+                      b.active ? 'saas-badge saas-badge-emerald' : 'saas-badge saas-badge-slate'
+                    }
                   >
                     {b.active ? 'เปิดใช้งาน' : 'ปิด'}
                   </span>
@@ -571,110 +567,103 @@ export function SettingsPage({
             </div>
           </div>
 
-          <form
-            onSubmit={handleSaveBranch}
-            className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-2"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <form onSubmit={handleSaveBranch} className="saas-card overflow-hidden lg:col-span-2">
+            <div className="saas-section-header">
               <h2 className="text-base font-bold text-slate-900">รายละเอียดสาขา & พร้อมเพย์</h2>
               {!isOwner && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-500">
+                <span className="saas-badge saas-badge-slate">
                   <Lock className="h-3 w-3" /> ดูอย่างเดียว
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่อสาขา</label>
-                <input
-                  type="text"
-                  disabled={!isOwner}
-                  value={branchForm.name}
-                  onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm disabled:bg-slate-50"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">รหัสสาขา (ใช้ขึ้นต้นเลขบิล)</label>
-                <input
-                  type="text"
-                  disabled={!isOwner}
-                  value={branchForm.code}
-                  onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm disabled:bg-slate-50"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">ที่อยู่ใบเสร็จ</label>
-                <textarea
-                  rows={2}
-                  disabled={!isOwner}
-                  value={branchForm.address}
-                  onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-50"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">เบอร์โทรร้าน</label>
-                <input
-                  type="text"
-                  disabled={!isOwner}
-                  value={branchForm.phone}
-                  onChange={(e) => setBranchForm({ ...branchForm, phone: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm disabled:bg-slate-50"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  เบอร์ / เลขพร้อมเพย์ (สำหรับ QR รับเงิน)
-                </label>
-                <input
-                  type="text"
-                  disabled={!isOwner}
-                  value={branchForm.promptpay}
-                  onChange={(e) => setBranchForm({ ...branchForm, promptpay: e.target.value })}
-                  placeholder="เบอร์มือถือ 10 หลัก หรือ เลขผู้เสียภาษี 13 หลัก"
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums disabled:bg-slate-50"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">LINE ID สาขา</label>
-                <input
-                  type="text"
-                  disabled={!isOwner}
-                  value={branchForm.line_id}
-                  onChange={(e) => setBranchForm({ ...branchForm, line_id: e.target.value })}
-                  placeholder="@siamservice"
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm disabled:bg-slate-50"
-                />
-              </div>
-              <div className="flex items-center pt-5">
-                <label className="flex items-center gap-2 text-sm text-slate-700">
+            <div className="space-y-4 p-5">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="saas-label">ชื่อสาขา</label>
                   <input
-                    type="checkbox"
+                    type="text"
                     disabled={!isOwner}
-                    checked={branchForm.active}
-                    onChange={(e) => setBranchForm({ ...branchForm, active: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                    value={branchForm.name}
+                    onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })}
+                    className="saas-input"
                   />
-                  เปิดใช้งานสาขานี้
-                </label>
+                </div>
+                <div>
+                  <label className="saas-label">รหัสสาขา (ใช้ขึ้นต้นเลขบิล)</label>
+                  <input
+                    type="text"
+                    disabled={!isOwner}
+                    value={branchForm.code}
+                    onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value })}
+                    className="saas-input"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="saas-label">ที่อยู่ใบเสร็จ</label>
+                  <textarea
+                    rows={2}
+                    disabled={!isOwner}
+                    value={branchForm.address}
+                    onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })}
+                    className="saas-textarea"
+                  />
+                </div>
+                <div>
+                  <label className="saas-label">เบอร์โทรร้าน</label>
+                  <input
+                    type="text"
+                    disabled={!isOwner}
+                    value={branchForm.phone}
+                    onChange={(e) => setBranchForm({ ...branchForm, phone: e.target.value })}
+                    className="saas-input"
+                  />
+                </div>
+                <div>
+                  <label className="saas-label">เบอร์ / เลขพร้อมเพย์ (สำหรับ QR รับเงิน)</label>
+                  <input
+                    type="text"
+                    disabled={!isOwner}
+                    value={branchForm.promptpay}
+                    onChange={(e) => setBranchForm({ ...branchForm, promptpay: e.target.value })}
+                    placeholder="เบอร์มือถือ 10 หลัก หรือ เลขผู้เสียภาษี 13 หลัก"
+                    className="saas-input tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="saas-label">LINE ID สาขา</label>
+                  <input
+                    type="text"
+                    disabled={!isOwner}
+                    value={branchForm.line_id}
+                    onChange={(e) => setBranchForm({ ...branchForm, line_id: e.target.value })}
+                    placeholder="@siamservice"
+                    className="saas-input"
+                  />
+                </div>
+                <div className="flex items-center pt-5">
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      disabled={!isOwner}
+                      checked={branchForm.active}
+                      onChange={(e) => setBranchForm({ ...branchForm, active: e.target.checked })}
+                      className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                    />
+                    เปิดใช้งานสาขานี้
+                  </label>
+                </div>
               </div>
-            </div>
 
-            {isOwner && (
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={savingBranch}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
-                >
-                  <Save className="h-4 w-4" />
-                  {savingBranch ? 'กำลังบันทึก...' : 'บันทึกข้อมูลสาขา'}
-                </button>
-              </div>
-            )}
+              {isOwner && (
+                <div className="flex justify-end pt-2">
+                  <button type="submit" disabled={savingBranch} className="saas-btn-primary">
+                    <Save className="h-4 w-4" />
+                    {savingBranch ? 'กำลังบันทึก...' : 'บันทึกข้อมูลสาขา'}
+                  </button>
+                </div>
+              )}
+            </div>
           </form>
         </div>
       )}
@@ -682,15 +671,15 @@ export function SettingsPage({
       {/* TAB 2: STAFF (OWNER ONLY) */}
       {activeTab === 'staff' && isOwner && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="saas-card flex items-center justify-between p-4">
             <div className="text-sm font-semibold text-slate-700">
-              พนักงานทั้งหมด {staffList.length} บัญชี
+              พนักงานทั้งหมด <span className="tabular-nums">{staffList.length}</span> บัญชี
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => void loadStaff()}
-                className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${staffLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -698,7 +687,7 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={() => setAddStaffOpen(true)}
-                className="flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-700"
+                className="saas-btn-primary min-h-[36px] text-xs"
               >
                 <UserPlus className="h-4 w-4" />
                 เพิ่มพนักงาน
@@ -706,35 +695,33 @@ export function SettingsPage({
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-            <table className="w-full min-w-[700px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-500">
+          <div className="saas-table-wrap">
+            <table className="saas-table min-w-[700px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">ชื่อ-นามสกุล / ชื่อผู้ใช้</th>
-                  <th className="px-4 py-3">ตำแหน่ง</th>
-                  <th className="px-4 py-3">สาขา</th>
-                  <th className="px-4 py-3">สถานะ</th>
-                  <th className="px-4 py-3 text-right">จัดการ</th>
+                  <th>ชื่อ-นามสกุล / ชื่อผู้ใช้</th>
+                  <th>ตำแหน่ง</th>
+                  <th>สาขา</th>
+                  <th>สถานะ</th>
+                  <th className="text-right">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {staffList.map((s) => {
                   const isSelf = s.user_id === user.uid;
                   const active = Boolean(s.active);
                   return (
-                    <tr key={s.user_id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">
-                          {s.full_name}
+                    <tr key={s.user_id}>
+                      <td>
+                        <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                          <span>{s.full_name}</span>
                           {isSelf && (
-                            <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
-                              คุณ
-                            </span>
+                            <span className="saas-badge saas-badge-sky text-[10px]">คุณ</span>
                           )}
                         </div>
                         <div className="text-xs text-slate-500">@{s.username}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <select
                           disabled={isSelf}
                           value={s.role}
@@ -745,14 +732,14 @@ export function SettingsPage({
                               branch_id: role === 'owner' ? null : s.branch_id || branches[0]?.id || 1,
                             });
                           }}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold disabled:bg-slate-50"
+                          className="saas-select h-8 w-auto py-0 text-xs font-semibold"
                         >
                           <option value="owner">{ROLE_LABELS.owner}</option>
                           <option value="head">{ROLE_LABELS.head}</option>
                           <option value="staff">{ROLE_LABELS.staff}</option>
                         </select>
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         {s.role === 'owner' ? (
                           <span className="text-xs text-slate-400">ทุกสาขา</span>
                         ) : (
@@ -763,7 +750,7 @@ export function SettingsPage({
                                 branch_id: Number(e.target.value) || null,
                               })
                             }
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
+                            className="saas-select h-8 w-auto py-0 text-xs"
                           >
                             {branches.map((b) => (
                               <option key={b.id} value={b.id}>
@@ -773,30 +760,30 @@ export function SettingsPage({
                           </select>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <button
                           type="button"
                           disabled={isSelf}
                           onClick={() =>
                             void handleUpdateStaffField(s, { active: active ? 0 : 1 })
                           }
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                          className={`transition-colors disabled:opacity-50 ${
                             active
-                              ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                              : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
+                              ? 'saas-badge saas-badge-emerald hover:bg-emerald-100'
+                              : 'saas-badge saas-badge-rose hover:bg-rose-100'
                           }`}
                         >
                           {active ? 'ใช้งานอยู่' : 'ระงับแล้ว'}
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="text-right">
                         <button
                           type="button"
                           onClick={() => {
                             setResetTarget(s);
                             setResetPw('');
                           }}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs"
                         >
                           <KeyRound className="h-3.5 w-3.5 text-slate-400" />
                           รีเซ็ตรหัส
@@ -816,9 +803,11 @@ export function SettingsPage({
         <form onSubmit={handleSaveRates} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Service & Inspection Fees */}
-            <div className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900">ค่าบริการและค่าตรวจสภาพ (บาท)</h2>
-              <div className="grid grid-cols-2 gap-3">
+            <div className="saas-card overflow-hidden">
+              <div className="saas-section-header">
+                <h2 className="text-base font-bold text-slate-900">ค่าบริการและค่าตรวจสภาพ (บาท)</h2>
+              </div>
+              <div className="grid grid-cols-2 gap-3 p-5">
                 {(
                   [
                     ['fee_tax', 'ค่าฝากต่อภาษี'],
@@ -832,14 +821,14 @@ export function SettingsPage({
                   ] as const
                 ).map(([key, label]) => (
                   <div key={key}>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">{label}</label>
+                    <label className="saas-label">{label}</label>
                     <input
                       type="number"
                       value={draftSettings[key]}
                       onChange={(e) =>
                         setDraftSettings({ ...draftSettings, [key]: Number(e.target.value) || 0 })
                       }
-                      className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
+                      className="saas-input h-9 tabular-nums"
                     />
                   </div>
                 ))}
@@ -847,130 +836,124 @@ export function SettingsPage({
             </div>
 
             {/* Thresholds & Queue Toggle */}
-            <div className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900">เกณฑ์อายุรถและงานขนส่งล่าช้า</h2>
-              <div className="grid grid-cols-2 gap-3">
-                {(
-                  [
-                    ['insp_age_car', 'อายุรถยนต์ต้องตรวจ (ปี)'],
-                    ['insp_age_moto', 'อายุ จยย. ต้องตรวจ (ปี)'],
-                    ['dlt_late_received', 'ขนส่งล่าช้า: รับเรื่อง (วัน)'],
-                    ['dlt_late_submitted', 'ขนส่งล่าช้า: ยื่นแล้ว (วัน)'],
-                    ['dlt_late_plate', 'ขนส่งล่าช้า: รอป้าย (วัน)'],
-                    ['pick_days', 'วันนัดรับเล่มมาตรฐาน (วัน)'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key}>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">{label}</label>
-                    <input
-                      type="number"
-                      value={draftSettings[key]}
-                      onChange={(e) =>
-                        setDraftSettings({ ...draftSettings, [key]: Number(e.target.value) || 0 })
-                      }
-                      className="h-9 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
-                    />
-                  </div>
-                ))}
+            <div className="saas-card overflow-hidden">
+              <div className="saas-section-header">
+                <h2 className="text-base font-bold text-slate-900">เกณฑ์อายุรถและงานขนส่งล่าช้า</h2>
               </div>
-
-              <div className="border-t border-slate-100 pt-3">
-                <div className="mb-2 text-xs font-semibold text-slate-700">
-                  เปิดใช้งานเมนูคิวตรวจสภาพรายสาขา
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      ['insp_age_car', 'อายุรถยนต์ต้องตรวจ (ปี)'],
+                      ['insp_age_moto', 'อายุ จยย. ต้องตรวจ (ปี)'],
+                      ['dlt_late_received', 'ขนส่งล่าช้า: รับเรื่อง (วัน)'],
+                      ['dlt_late_submitted', 'ขนส่งล่าช้า: ยื่นแล้ว (วัน)'],
+                      ['dlt_late_plate', 'ขนส่งล่าช้า: รอป้าย (วัน)'],
+                      ['pick_days', 'วันนัดรับเล่มมาตรฐาน (วัน)'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <div key={key}>
+                      <label className="saas-label">{label}</label>
+                      <input
+                        type="number"
+                        value={draftSettings[key]}
+                        onChange={(e) =>
+                          setDraftSettings({ ...draftSettings, [key]: Number(e.target.value) || 0 })
+                        }
+                        className="saas-input h-9 tabular-nums"
+                      />
+                    </div>
+                  ))}
                 </div>
-                <div className="flex flex-wrap gap-3">
-                  {branches.map((b) => {
-                    const enabled = !(draftSettings.queue_off || []).includes(b.id);
-                    return (
-                      <label
-                        key={b.id}
-                        className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={() => toggleQueueOffBranch(b.id)}
-                          className="h-4 w-4 rounded border-slate-300 text-sky-600"
-                        />
-                        {b.name}
-                      </label>
-                    );
-                  })}
+
+                <div className="border-t border-slate-100 pt-3">
+                  <div className="saas-label">เปิดใช้งานเมนูคิวตรวจสภาพรายสาขา</div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {branches.map((b) => {
+                      const enabled = !(draftSettings.queue_off || []).includes(b.id);
+                      return (
+                        <label
+                          key={b.id}
+                          className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={() => toggleQueueOffBranch(b.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                          />
+                          {b.name}
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Categories & Receipt */}
-            <div className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-2">
-              <h2 className="text-base font-bold text-slate-900">รายการหมวดหมู่ & ใบเสร็จ</h2>
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    หมวดรายจ่ายร้าน (คั่นด้วยจุลภาค ,)
-                  </label>
-                  <input
-                    type="text"
-                    value={expCatsText}
-                    onChange={(e) => setExpCatsText(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    รายการเงินผ่านมือ (คั่นด้วยจุลภาค ,)
-                  </label>
-                  <input
-                    type="text"
-                    value={passthruText}
-                    onChange={(e) => setPassthruText(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    รูปแบบใบเสร็จ A4
-                  </label>
-                  <select
-                    value={draftSettings.rc.a4}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        rc: { ...draftSettings.rc, a4: e.target.value as 'half' | 'full' },
-                      })
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  >
-                    <option value="half">ครึ่ง A4 แบ่งฉีก (ต้นฉบับ + สำเนา)</option>
-                    <option value="full">เต็มหน้า A4</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    ข้อความท้ายใบเสร็จ
-                  </label>
-                  <input
-                    type="text"
-                    value={draftSettings.rc.foot || ''}
-                    onChange={(e) =>
-                      setDraftSettings({
-                        ...draftSettings,
-                        rc: { ...draftSettings.rc, foot: e.target.value },
-                      })
-                    }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
+            <div className="saas-card overflow-hidden lg:col-span-2">
+              <div className="saas-section-header">
+                <h2 className="text-base font-bold text-slate-900">รายการหมวดหมู่ & ใบเสร็จ</h2>
               </div>
+              <div className="space-y-4 p-5">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="saas-label">หมวดรายจ่ายร้าน (คั่นด้วยจุลภาค ,)</label>
+                    <input
+                      type="text"
+                      value={expCatsText}
+                      onChange={(e) => setExpCatsText(e.target.value)}
+                      className="saas-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="saas-label">รายการเงินผ่านมือ (คั่นด้วยจุลภาค ,)</label>
+                    <input
+                      type="text"
+                      value={passthruText}
+                      onChange={(e) => setPassthruText(e.target.value)}
+                      className="saas-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="saas-label">รูปแบบใบเสร็จ A4</label>
+                    <select
+                      value={draftSettings.rc.a4}
+                      onChange={(e) =>
+                        setDraftSettings({
+                          ...draftSettings,
+                          rc: { ...draftSettings.rc, a4: e.target.value as 'half' | 'full' },
+                        })
+                      }
+                      className="saas-select"
+                    >
+                      <option value="half">ครึ่ง A4 แบ่งฉีก (ต้นฉบับ + สำเนา)</option>
+                      <option value="full">เต็มหน้า A4</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="saas-label">ข้อความท้ายใบเสร็จ</label>
+                    <input
+                      type="text"
+                      value={draftSettings.rc.foot || ''}
+                      onChange={(e) =>
+                        setDraftSettings({
+                          ...draftSettings,
+                          rc: { ...draftSettings.rc, foot: e.target.value },
+                        })
+                      }
+                      className="saas-input"
+                    />
+                  </div>
+                </div>
 
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={savingRates}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
-                >
-                  <Save className="h-4 w-4" />
-                  {savingRates ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าทั้งหมด'}
-                </button>
+                <div className="flex justify-end pt-2">
+                  <button type="submit" disabled={savingRates} className="saas-btn-primary">
+                    <Save className="h-4 w-4" />
+                    {savingRates ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าทั้งหมด'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -981,10 +964,10 @@ export function SettingsPage({
       {activeTab === 'system' && (
         <div className="space-y-4">
           {/* Health Card (/api/ping) */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="saas-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/80">
                   <Activity className="h-5 w-5" />
                 </div>
                 <div>
@@ -996,7 +979,7 @@ export function SettingsPage({
                 type="button"
                 disabled={pingLoading}
                 onClick={() => void runPing()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${pingLoading ? 'animate-spin' : ''}`} />
                 ทดสอบการเชื่อมต่อ
@@ -1005,25 +988,25 @@ export function SettingsPage({
 
             {pingResult && (
               <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="text-slate-500">สถานะ</div>
-                  <div className="mt-0.5 font-bold text-emerald-700">เชื่อมต่อปกติ ({pingResult.via})</div>
+                <div className="saas-card-muted p-3">
+                  <div className="saas-kpi-label">สถานะ</div>
+                  <div className="mt-1 font-bold text-emerald-700">เชื่อมต่อปกติ ({pingResult.via})</div>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="text-slate-500">Edge / Region</div>
-                  <div className="mt-0.5 font-bold text-slate-900">
+                <div className="saas-card-muted p-3">
+                  <div className="saas-kpi-label">Edge / Region</div>
+                  <div className="mt-1 font-bold text-slate-900">
                     {pingResult.edge || '–'} / {pingResult.db_region || 'D1'}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="text-slate-500">DB Latency เฉลี่ย</div>
-                  <div className="mt-0.5 font-bold text-sky-700 tabular-nums">
+                <div className="saas-card-muted p-3">
+                  <div className="saas-kpi-label">DB Latency เฉลี่ย</div>
+                  <div className="mt-1 font-bold text-sky-700 tabular-nums">
                     {pingResult.avg} ms
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <div className="text-slate-500">ค่า Ping ล่าสุด</div>
-                  <div className="mt-0.5 font-semibold text-slate-700 tabular-nums">
+                <div className="saas-card-muted p-3">
+                  <div className="saas-kpi-label">ค่า Ping ล่าสุด</div>
+                  <div className="mt-1 font-semibold text-slate-700 tabular-nums">
                     {(pingResult.db_ms || []).map((n) => `${n}ms`).join(' / ') || '–'}
                   </div>
                 </div>
@@ -1034,111 +1017,102 @@ export function SettingsPage({
           {isOwner ? (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {/* LINE Settings & Schedule */}
-              <form
-                onSubmit={handleSaveLine}
-                className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-5 w-5 text-emerald-600" />
-                  <h2 className="text-base font-bold text-slate-900">ตั้งค่า LINE & เวลาส่งอัตโนมัติ</h2>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    LINE OA ID (แสดงบนใบเสร็จ)
-                  </label>
-                  <input
-                    type="text"
-                    value={lineOa}
-                    onChange={(e) => setLineOa(e.target.value)}
-                    placeholder="@siamservice"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Channel Access Token {lineStatus?.token ? `(ตั้งค่าแล้ว: ${lineStatus.token})` : ''}
-                  </label>
-                  <input
-                    type="password"
-                    value={lineToken}
-                    onChange={(e) => setLineToken(e.target.value)}
-                    placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    LINE User ID เจ้าของร้าน (หลายคนคั่นด้วย ,)
-                  </label>
-                  <input
-                    type="text"
-                    value={lineTo}
-                    onChange={(e) => setLineTo(e.target.value)}
-                    placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Channel Secret {lineStatus?.secret ? `(ตั้งค่าแล้ว: ${lineStatus.secret})` : ''}
-                  </label>
-                  <input
-                    type="password"
-                    value={lineSecret}
-                    onChange={(e) => setLineSecret(e.target.value)}
-                    placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      เวลาส่งสรุปยอดประจำวัน
-                    </label>
-                    <input
-                      type="time"
-                      value={lineSchedule.daily}
-                      onChange={(e) =>
-                        setLineSchedule({ ...lineSchedule, daily: e.target.value })
-                      }
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      เวลาส่งเตือนลูกค้าหมดอายุ
-                    </label>
-                    <input
-                      type="time"
-                      value={lineSchedule.remind}
-                      onChange={(e) =>
-                        setLineSchedule({ ...lineSchedule, remind: e.target.value })
-                      }
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
-                    />
+              <form onSubmit={handleSaveLine} className="saas-card overflow-hidden">
+                <div className="saas-section-header">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 text-emerald-600" />
+                    <h2 className="text-base font-bold text-slate-900">ตั้งค่า LINE & เวลาส่งอัตโนมัติ</h2>
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="submit"
-                    disabled={savingLine}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    <Save className="h-4 w-4" />
-                    {savingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า LINE'}
-                  </button>
+                <div className="space-y-3.5 p-5">
+                  <div>
+                    <label className="saas-label">LINE OA ID (แสดงบนใบเสร็จ)</label>
+                    <input
+                      type="text"
+                      value={lineOa}
+                      onChange={(e) => setLineOa(e.target.value)}
+                      placeholder="@siamservice"
+                      className="saas-input"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="saas-label">
+                      Channel Access Token {lineStatus?.token ? `(ตั้งค่าแล้ว: ${lineStatus.token})` : ''}
+                    </label>
+                    <input
+                      type="password"
+                      value={lineToken}
+                      onChange={(e) => setLineToken(e.target.value)}
+                      placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
+                      className="saas-input"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="saas-label">
+                      LINE User ID เจ้าของร้าน (หลายคนคั่นด้วย ,)
+                    </label>
+                    <input
+                      type="text"
+                      value={lineTo}
+                      onChange={(e) => setLineTo(e.target.value)}
+                      placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                      className="saas-input"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="saas-label">
+                      Channel Secret {lineStatus?.secret ? `(ตั้งค่าแล้ว: ${lineStatus.secret})` : ''}
+                    </label>
+                    <input
+                      type="password"
+                      value={lineSecret}
+                      onChange={(e) => setLineSecret(e.target.value)}
+                      placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
+                      className="saas-input"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="saas-label">เวลาส่งสรุปยอดประจำวัน</label>
+                      <input
+                        type="time"
+                        value={lineSchedule.daily}
+                        onChange={(e) =>
+                          setLineSchedule({ ...lineSchedule, daily: e.target.value })
+                        }
+                        className="saas-input tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">เวลาส่งเตือนลูกค้าหมดอายุ</label>
+                      <input
+                        type="time"
+                        value={lineSchedule.remind}
+                        onChange={(e) =>
+                          setLineSchedule({ ...lineSchedule, remind: e.target.value })
+                        }
+                        className="saas-input tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <button type="submit" disabled={savingLine} className="saas-btn-success">
+                      <Save className="h-4 w-4" />
+                      {savingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า LINE'}
+                    </button>
+                  </div>
                 </div>
               </form>
 
               {/* Backups */}
-              <div className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-                <div className="flex items-center justify-between gap-2">
+              <div className="saas-card overflow-hidden">
+                <div className="saas-section-header">
                   <div className="flex items-center gap-2">
                     <Database className="h-5 w-5 text-sky-600" />
                     <h2 className="text-base font-bold text-slate-900">สำรองข้อมูล (เก็บ 7 ชุดล่าสุด)</h2>
@@ -1147,7 +1121,7 @@ export function SettingsPage({
                     type="button"
                     disabled={runningBackup}
                     onClick={() => void handleBackupNow()}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+                    className="saas-btn-primary min-h-[34px] px-3 text-xs"
                   >
                     <Database className="h-3.5 w-3.5" />
                     {runningBackup ? 'กำลังสำรอง...' : 'สำรองข้อมูลทันที'}
@@ -1155,9 +1129,9 @@ export function SettingsPage({
                 </div>
 
                 {backupLoading && backups.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">กำลังโหลดรายการสำรอง...</div>
+                  <div className="saas-empty text-xs">กำลังโหลดรายการสำรอง...</div>
                 ) : backups.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">
+                  <div className="saas-empty text-xs">
                     ยังไม่มีชุดสำรองข้อมูล กด "สำรองข้อมูลทันที" เพื่อสร้างชุดแรก
                   </div>
                 ) : (
@@ -1165,7 +1139,7 @@ export function SettingsPage({
                     {backups.map((snap) => (
                       <div
                         key={snap.id}
-                        className="flex items-center justify-between gap-3 py-2.5"
+                        className="flex items-center justify-between gap-3 px-5 py-3"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -1173,16 +1147,16 @@ export function SettingsPage({
                               {formatDateTimeThai(snap.created_at)}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              className={
                                 snap.kind === 'manual'
-                                  ? 'bg-sky-100 text-sky-700'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
+                                  ? 'saas-badge saas-badge-sky'
+                                  : 'saas-badge saas-badge-slate'
+                              }
                             >
                               {snap.kind === 'manual' ? 'กดเอง' : 'อัตโนมัติ'}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-500">
+                          <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
                             ขนาด {formatBytes(snap.size_bytes)} · บิล {snap.counts?.bills ?? 0} · รถ{' '}
                             {snap.counts?.vehicles ?? 0} · ลูกค้า {snap.counts?.customers ?? 0}
                           </div>
@@ -1191,7 +1165,7 @@ export function SettingsPage({
                           type="button"
                           disabled={downloadingId === snap.id}
                           onClick={() => void handleDownloadBackup(snap)}
-                          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          className="saas-btn-secondary min-h-[32px] shrink-0 px-2.5 py-1 text-xs"
                         >
                           <Download className="h-3.5 w-3.5" />
                           {downloadingId === snap.id ? 'กำลังโหลด...' : 'ดาวน์โหลด'}
@@ -1203,7 +1177,7 @@ export function SettingsPage({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center text-sm text-slate-500">
+            <div className="saas-card p-6 text-center text-sm text-slate-500">
               การตั้งค่า LINE และการสำรองข้อมูลสงวนสิทธิ์เฉพาะเจ้าของร้าน
             </div>
           )}
@@ -1221,7 +1195,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => setAddBranchOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1229,7 +1203,7 @@ export function SettingsPage({
               type="submit"
               form="add-branch-form"
               disabled={savingBranch}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700"
+              className="saas-btn-primary"
             >
               {savingBranch ? 'กำลังบันทึก...' : 'เพิ่มสาขา'}
             </button>
@@ -1239,54 +1213,54 @@ export function SettingsPage({
         <form id="add-branch-form" onSubmit={handleCreateBranch} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">รหัสสาขา *</label>
+              <label className="saas-label">รหัสสาขา *</label>
               <input
                 type="text"
                 required
                 value={newBranch.code}
                 onChange={(e) => setNewBranch({ ...newBranch, code: e.target.value })}
                 placeholder="เช่น B"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่อสาขา *</label>
+              <label className="saas-label">ชื่อสาขา *</label>
               <input
                 type="text"
                 required
                 value={newBranch.name}
                 onChange={(e) => setNewBranch({ ...newBranch, name: e.target.value })}
                 placeholder="เช่น สาขา 2"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">ที่อยู่</label>
+            <label className="saas-label">ที่อยู่</label>
             <input
               type="text"
               value={newBranch.address}
               onChange={(e) => setNewBranch({ ...newBranch, address: e.target.value })}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">เบอร์โทร</label>
+              <label className="saas-label">เบอร์โทร</label>
               <input
                 type="text"
                 value={newBranch.phone}
                 onChange={(e) => setNewBranch({ ...newBranch, phone: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">พร้อมเพย์</label>
+              <label className="saas-label">พร้อมเพย์</label>
               <input
                 type="text"
                 value={newBranch.promptpay}
                 onChange={(e) => setNewBranch({ ...newBranch, promptpay: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input tabular-nums"
               />
             </div>
           </div>
@@ -1304,7 +1278,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => setAddStaffOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1312,7 +1286,7 @@ export function SettingsPage({
               type="submit"
               form="add-staff-form"
               disabled={savingStaff}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700"
+              className="saas-btn-primary"
             >
               {savingStaff ? 'กำลังสร้าง...' : 'สร้างบัญชี'}
             </button>
@@ -1321,47 +1295,47 @@ export function SettingsPage({
       >
         <form id="add-staff-form" onSubmit={handleCreateStaff} className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่อ-นามสกุล *</label>
+            <label className="saas-label">ชื่อ-นามสกุล *</label>
             <input
               type="text"
               required
               value={newStaff.full_name}
               onChange={(e) => setNewStaff({ ...newStaff, full_name: e.target.value })}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ชื่อผู้ใช้ (a-z, 0-9) *</label>
+              <label className="saas-label">ชื่อผู้ใช้ (a-z, 0-9) *</label>
               <input
                 type="text"
                 required
                 value={newStaff.username}
                 onChange={(e) => setNewStaff({ ...newStaff, username: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">รหัสผ่าน (6+ ตัว) *</label>
+              <label className="saas-label">รหัสผ่าน (6+ ตัว) *</label>
               <input
                 type="password"
                 required
                 minLength={6}
                 value={newStaff.password}
                 onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ตำแหน่ง</label>
+              <label className="saas-label">ตำแหน่ง</label>
               <select
                 value={newStaff.role}
                 onChange={(e) =>
                   setNewStaff({ ...newStaff, role: e.target.value as UserRole })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-select"
               >
                 <option value="staff">พนักงาน</option>
                 <option value="head">หัวหน้าสาขา</option>
@@ -1370,12 +1344,12 @@ export function SettingsPage({
             </div>
             {newStaff.role !== 'owner' && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">สาขา *</label>
+                <label className="saas-label">สาขา *</label>
                 <select
                   required
                   value={newStaff.branch_id}
                   onChange={(e) => setNewStaff({ ...newStaff, branch_id: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                  className="saas-select"
                 >
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -1401,7 +1375,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => setResetTarget(null)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1409,7 +1383,7 @@ export function SettingsPage({
               type="submit"
               form="reset-pw-form"
               disabled={savingStaff}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700"
+              className="saas-btn-primary"
             >
               {savingStaff ? 'กำลังบันทึก...' : 'ตั้งรหัสผ่านใหม่'}
             </button>
@@ -1418,9 +1392,7 @@ export function SettingsPage({
       >
         <form id="reset-pw-form" onSubmit={handleResetPassword} className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)
-            </label>
+            <label className="saas-label">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
             <input
               type="password"
               required
@@ -1428,7 +1400,7 @@ export function SettingsPage({
               autoFocus
               value={resetPw}
               onChange={(e) => setResetPw(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
         </form>

@@ -183,7 +183,7 @@ export function Layout({
     return (
       <div className="space-y-0.5">
         {title && (
-          <div className="px-3 pb-1 pt-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+          <div className="px-3 pb-1.5 pt-4 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
             {title}
           </div>
         )}
@@ -197,20 +197,34 @@ export function Layout({
               type="button"
               onClick={() => go(item.page)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors ${
+              className={`group relative flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
                 isActive
-                  ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/70'
-                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                  ? 'bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/25 shadow-[0_0_20px_-8px_rgba(14,165,233,0.65)]'
+                  : 'text-slate-300/90 hover:bg-white/[0.05] hover:text-white'
               }`}
             >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]"
+                />
+              )}
               <Icon
-                className={`h-[18px] w-[18px] shrink-0 ${
-                  isActive ? 'text-sky-600' : 'text-slate-400'
+                className={`h-[17px] w-[17px] shrink-0 transition-colors ${
+                  isActive
+                    ? 'text-sky-400'
+                    : 'text-slate-400 group-hover:text-slate-200'
                 }`}
               />
               <span className="flex-1 truncate">{item.label}</span>
               {badge > 0 && (
-                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                    isActive
+                      ? 'bg-sky-400/20 text-sky-200 ring-1 ring-sky-400/30'
+                      : 'bg-rose-500/90 text-white'
+                  }`}
+                >
                   {badge}
                 </span>
               )}
@@ -222,93 +236,113 @@ export function Layout({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white">
-      <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 text-sm font-bold text-white shadow-sm">
+    <div className="flex h-full flex-col bg-[#0B1220] text-slate-200">
+      {/* Brand Header */}
+      <div className="flex items-center gap-3 border-b border-slate-800/80 px-4 py-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 via-[#00ADEF] to-sky-600 text-sm font-bold tracking-tight text-white shadow-[0_0_20px_-4px_rgba(14,165,233,0.55)] ring-1 ring-white/20">
           ตรอ.
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-base font-bold text-slate-900">สยามเซอร์วิส</div>
-          <div className="truncate text-xs text-slate-500">ศูนย์ตรวจสภาพรถเอกชน</div>
+          <div className="truncate text-[15px] font-bold tracking-tight text-white">
+            สยามเซอร์วิส
+          </div>
+          <div className="truncate text-[11px] font-medium text-slate-400">
+            ศูนย์ตรวจสภาพรถเอกชน
+          </div>
         </div>
         <button
           type="button"
           onClick={() => setDrawerOpen(false)}
           aria-label="ปิดเมนู"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 lg:hidden"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
+      {/* Branch Pill Switcher */}
       {branches.length > 0 && (
-        <div className="border-b border-slate-100 px-3 py-2.5">
+        <div className="border-b border-slate-800/80 px-3 py-3">
           {isOwner && branches.length > 1 && onSelectBranch ? (
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              <Building2 className="h-4 w-4 shrink-0 text-sky-600" />
+            <label className="group relative flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2 transition-colors hover:border-slate-700 focus-within:border-sky-500/70 focus-within:ring-2 focus-within:ring-sky-500/20">
+              <Building2 className="h-4 w-4 shrink-0 text-sky-400" />
               <select
                 value={currentBranch?.id ?? ''}
                 onChange={(e) => onSelectBranch(Number(e.target.value))}
-                className="w-full bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
+                className="w-full cursor-pointer appearance-none bg-transparent pr-5 text-xs font-semibold text-slate-100 focus:outline-none"
                 aria-label="เลือกสาขา"
               >
                 {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
+                  <option key={b.id} value={b.id} className="bg-[#0B1220] text-slate-100">
                     {b.name}
                   </option>
                 ))}
               </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             </label>
           ) : (
-            <div className="flex items-center gap-2 rounded-xl bg-sky-50/70 px-3 py-2 text-xs font-semibold text-sky-800">
-              <Building2 className="h-4 w-4 shrink-0 text-sky-600" />
+            <div className="flex items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200">
+              <Building2 className="h-4 w-4 shrink-0 text-sky-400" />
               <span className="truncate">{currentBranch?.name || 'สยามเซอร์วิส'}</span>
             </div>
           )}
         </div>
       )}
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="เมนูหลัก">
+      {/* Navigation */}
+      <nav
+        className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3 py-3"
+        aria-label="เมนูหลัก"
+      >
         {renderGroup(null, 'main')}
         {renderGroup('การเงิน', 'finance')}
         {renderGroup('เครื่องมือ', 'tools')}
         {renderGroup('จัดการระบบ', 'admin')}
       </nav>
 
+      {/* Today's Mini-Summary */}
       {todaySummary && (
-        <div className="border-t border-slate-100 p-3">
-          <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/70">
-            <div className="mb-2 text-xs font-semibold text-slate-500">สรุปงานวันนี้</div>
-            <div className="space-y-1.5 text-xs">
+        <div className="border-t border-slate-800/80 p-3">
+          <div className="rounded-xl border border-slate-800/90 bg-slate-900/85 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold tracking-wide text-slate-400">
+                สรุปงานวันนี้
+              </span>
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                สด
+              </span>
+            </div>
+            <div className="space-y-1 text-xs">
               <button
                 type="button"
                 onClick={() => go('income')}
-                className="flex w-full items-center justify-between text-slate-600 hover:text-sky-700"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-lg px-1.5 py-1 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
               >
                 <span>บิลวันนี้</span>
-                <span className="font-semibold text-slate-900 tabular-nums">
+                <span className="font-semibold text-white tabular-nums">
                   {todaySummary.billCount} บิล
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => go('income')}
-                className="flex w-full items-center justify-between text-slate-600 hover:text-sky-700"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-lg px-1.5 py-1 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
               >
                 <span>รับชำระวันนี้</span>
-                <span className="font-semibold text-emerald-700 tabular-nums">
+                <span className="font-semibold text-emerald-400 tabular-nums">
                   {money(todaySummary.paidToday).replace(/\.00$/, '')} ฿
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => go('income')}
-                className="flex w-full items-center justify-between text-slate-600 hover:text-sky-700"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-lg px-1.5 py-1 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
               >
                 <span>ค้างชำระวันนี้</span>
                 <span
                   className={`font-semibold tabular-nums ${
-                    todaySummary.debtCount > 0 ? 'text-rose-600' : 'text-slate-900'
+                    todaySummary.debtCount > 0 ? 'text-rose-400' : 'text-slate-300'
                   }`}
                 >
                   {todaySummary.debtCount} บิล
@@ -317,10 +351,10 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => go('dlt')}
-                className="flex w-full items-center justify-between text-slate-600 hover:text-sky-700"
+                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-lg px-1.5 py-1 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
               >
                 <span>ขนส่งรอยื่น</span>
-                <span className="font-semibold text-slate-900 tabular-nums">
+                <span className="font-semibold text-sky-300 tabular-nums">
                   {todaySummary.dltWaiting} คัน
                 </span>
               </button>
@@ -328,9 +362,9 @@ export function Layout({
                 <button
                   type="button"
                   onClick={() => go('close')}
-                  className="flex w-full items-center justify-between text-amber-700 hover:text-amber-800"
+                  className="-mx-1.5 mt-1 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-lg bg-amber-500/10 px-1.5 py-1.5 text-amber-300 ring-1 ring-inset ring-amber-400/20 transition-colors hover:bg-amber-500/15"
                 >
-                  <span>โอนรอตรวจ</span>
+                  <span className="font-medium">โอนรอตรวจ</span>
                   <span className="font-bold tabular-nums">
                     {todaySummary.pendingTransfers} รายการ
                   </span>
@@ -344,9 +378,9 @@ export function Layout({
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      {/* Desktop Sidebar */}
-      <aside className="no-print hidden w-64 shrink-0 border-r border-slate-200/80 lg:fixed lg:inset-y-0 lg:left-0 lg:block">
+    <div className="flex min-h-screen bg-[#F8FAFC] text-slate-900">
+      {/* Desktop Deep Navy Sidebar */}
+      <aside className="no-print hidden w-64 shrink-0 border-r border-slate-800/80 lg:fixed lg:inset-y-0 lg:left-0 lg:block">
         {sidebarContent}
       </aside>
 
@@ -358,22 +392,24 @@ export function Layout({
           aria-modal="true"
         >
           <div
-            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] animate-[saas-fade-in_150ms_ease-out]"
             onClick={() => setDrawerOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw] shadow-2xl">{sidebarContent}</div>
+          <div className="relative z-10 w-72 max-w-[85vw] shadow-2xl animate-[saas-drawer-in_200ms_cubic-bezier(0.16,1,0.3,1)]">
+            {sidebarContent}
+          </div>
         </div>
       )}
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        {/* Topbar */}
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6">
+        {/* Sticky Glass Topbar */}
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-md sm:px-6">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="เปิดเมนู"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-2xs transition-colors hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -386,7 +422,7 @@ export function Layout({
               onSearch?.(localSearch);
             }}
           >
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={localSearch}
@@ -395,16 +431,39 @@ export function Layout({
                 onSearch?.(e.target.value);
               }}
               placeholder="ค้นหาทะเบียนรถ / ชื่อลูกค้า / เบอร์โทร"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+              className="h-10 w-full rounded-xl border border-slate-200/80 bg-slate-100/70 pl-10 pr-8 text-sm text-slate-800 placeholder:text-slate-400 transition-all hover:bg-slate-100 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalSearch('');
+                  onSearch?.('');
+                }}
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/80 hover:text-slate-600"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </form>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
+            {/* Compact Branch Pill on Tablet */}
+            {currentBranch && (
+              <span className="hidden items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 md:inline-flex lg:hidden">
+                <Building2 className="h-3.5 w-3.5 text-sky-600" />
+                <span className="max-w-[120px] truncate">{currentBranch.name}</span>
+              </span>
+            )}
+
             {/* Live Thai Date & Time */}
             <div className="hidden text-right text-xs leading-tight xl:block">
               <div className="font-medium text-slate-700">{thaiDateStr}</div>
               <div className="text-slate-400 tabular-nums">{thaiTimeStr}</div>
             </div>
+
+            <div className="hidden h-6 w-px bg-slate-200/80 xl:block" aria-hidden="true" />
 
             {/* Alert Bell */}
             <div className="relative" ref={bellRef}>
@@ -413,20 +472,27 @@ export function Layout({
                 onClick={() => setBellOpen((o) => !o)}
                 aria-label="รายการแจ้งเตือน"
                 aria-expanded={bellOpen}
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100"
+                className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition-all active:scale-[0.98] ${
+                  bellOpen
+                    ? 'border-sky-200 bg-sky-50 text-sky-700'
+                    : 'border-transparent text-slate-600 hover:border-slate-200/80 hover:bg-slate-100/80 hover:text-slate-900'
+                }`}
               >
-                <Bell className="h-5 w-5" />
+                <Bell className="h-[19px] w-[19px]" />
                 {totalAlertCount > 0 && (
-                  <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                  <span className="absolute right-1.5 top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
                     {totalAlertCount}
                   </span>
                 )}
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                  <div className="border-b border-slate-100 px-4 py-3 text-sm font-semibold text-slate-800">
-                    รายการแจ้งเตือน
+                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[var(--shadow-popover)] animate-[saas-modal-in_140ms_cubic-bezier(0.16,1,0.3,1)]">
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <span className="text-sm font-semibold text-slate-900">รายการแจ้งเตือน</span>
+                    {totalAlertCount > 0 && (
+                      <span className="saas-badge saas-badge-rose">{totalAlertCount} รายการ</span>
+                    )}
                   </div>
                   <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
                     {activeAlerts.length === 0 ? (
@@ -444,16 +510,16 @@ export function Layout({
                           }}
                           className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-slate-50"
                         >
-                          <span className="text-slate-700">{a.label}</span>
+                          <span className="font-medium text-slate-700">{a.label}</span>
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
+                            className={`saas-badge ${
                               a.tone === 'rose'
-                                ? 'bg-rose-100 text-rose-700'
+                                ? 'saas-badge-rose'
                                 : a.tone === 'amber'
-                                  ? 'bg-amber-100 text-amber-800'
+                                  ? 'saas-badge-amber'
                                   : a.tone === 'violet'
-                                    ? 'bg-violet-100 text-violet-700'
-                                    : 'bg-sky-100 text-sky-700'
+                                    ? 'saas-badge-violet'
+                                    : 'saas-badge-sky'
                             }`}
                           >
                             {a.count}
@@ -472,20 +538,30 @@ export function Layout({
                 type="button"
                 onClick={() => setProfileOpen((o) => !o)}
                 aria-expanded={profileOpen}
-                className="flex h-10 items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                className={`flex h-10 items-center gap-2 rounded-xl border px-2 text-sm font-medium transition-all active:scale-[0.99] sm:px-2.5 ${
+                  profileOpen
+                    ? 'border-sky-200 bg-sky-50/70 text-sky-900'
+                    : 'border-slate-200/80 bg-white text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50'
+                }`}
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-sky-600 text-xs font-bold text-white shadow-xs">
                   {user.name.slice(0, 1) || 'U'}
                 </span>
-                <span className="hidden max-w-[120px] truncate sm:inline">{user.name}</span>
-                <ChevronDown className="h-4 w-4 text-slate-400" />
+                <span className="hidden max-w-[120px] truncate text-slate-800 sm:inline">
+                  {user.name}
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-400 transition-transform duration-150 ${
+                    profileOpen ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                  <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[var(--shadow-popover)] animate-[saas-modal-in_140ms_cubic-bezier(0.16,1,0.3,1)]">
+                  <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3">
                     <div className="text-sm font-semibold text-slate-900">{user.name}</div>
-                    <div className="text-xs text-slate-500">
+                    <div className="mt-0.5 text-xs text-slate-500">
                       {ROLE_LABELS[user.role]} · {currentBranch?.name || 'ทุกสาขา'}
                     </div>
                   </div>
@@ -497,7 +573,7 @@ export function Layout({
                           setProfileOpen(false);
                           onChangePassword();
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
                       >
                         <KeyRound className="h-4 w-4 text-slate-400" />
                         เปลี่ยนรหัสผ่าน
@@ -511,7 +587,7 @@ export function Layout({
                             setProfileOpen(false);
                             go('settings');
                           }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
                         >
                           <Settings className="h-4 w-4 text-slate-400" />
                           ตั้งค่าระบบ
@@ -522,20 +598,21 @@ export function Layout({
                             setProfileOpen(false);
                             go('audit');
                           }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
                         >
                           <History className="h-4 w-4 text-slate-400" />
                           ประวัติการใช้งาน
                         </button>
                       </>
                     )}
+                    <div className="my-1 border-t border-slate-100" />
                     <button
                       type="button"
                       onClick={() => {
                         setProfileOpen(false);
                         onLogout();
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
                     >
                       <LogOut className="h-4 w-4" />
                       ออกจากระบบ
@@ -548,7 +625,7 @@ export function Layout({
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-24 sm:px-6 lg:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 overflow-x-clip px-4 py-5 pb-24 sm:px-6 sm:py-6 lg:pb-10">
           {children}
         </main>
       </div>
@@ -556,7 +633,7 @@ export function Layout({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="เมนูหลักมือถือ"
-        className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200/80 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.04)] backdrop-blur-md lg:hidden"
       >
         {MOBILE_BOTTOM_PAGES.map((page) => {
           const item = NAV_ITEMS.find((n) => n.page === page);
@@ -569,20 +646,21 @@ export function Layout({
               key={page}
               type="button"
               onClick={() => go(page)}
-              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex min-h-[58px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all active:scale-95 ${
                 isPrimary
                   ? 'text-sky-600'
                   : isActive
-                    ? 'text-sky-700'
+                    ? 'font-semibold text-sky-700'
                     : 'text-slate-500'
               }`}
             >
               <span
-                className={`flex h-7 w-11 items-center justify-center rounded-full ${
+                className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
                   isPrimary
-                    ? 'bg-sky-600 text-white shadow-sm'
+                    ? 'bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-sm shadow-sky-500/30'
                     : isActive
-                      ? 'bg-sky-50 text-sky-600'
+                      ? 'bg-sky-50 text-sky-600 ring-1 ring-sky-200/70'
                       : ''
                 }`}
               >

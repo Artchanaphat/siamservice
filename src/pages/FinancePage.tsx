@@ -820,15 +820,15 @@ export function FinancePage({
   return (
     <div className="space-y-5">
       {/* Header & Tabs */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="saas-page-header">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">การเงินและบัญชีร้าน</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="saas-page-title">การเงินและบัญชีร้าน</h1>
+          <p className="saas-page-subtitle">
             ปิดยอดเงินสดแยกรายพนักงาน รายจ่าย เงินนำส่ง และภาพรวมทุกสาขา
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+        <div className="saas-tabs flex-wrap">
           {visibleTabs.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.key;
@@ -837,13 +837,9 @@ export function FinancePage({
                 key={t.key}
                 type="button"
                 onClick={() => onTabChange(t.key)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-                  active
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                className={`saas-tab px-3 py-2 sm:text-sm ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -854,19 +850,19 @@ export function FinancePage({
       {/* TAB 1: DAILY CASH CLOSE */}
       {activeTab === 'close' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <label className="text-xs font-semibold text-slate-500">วันที่ปิดยอด</label>
               <input
                 type="date"
                 value={closeDate}
                 onChange={(e) => setCloseDate(e.target.value)}
-                className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium focus:border-sky-500 focus:bg-white focus:outline-none"
+                className="saas-input w-auto font-medium"
               />
               <button
                 type="button"
                 onClick={() => void loadCloseData()}
-                className="flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary"
               >
                 <RefreshCw className={`h-4 w-4 ${closeLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -878,7 +874,7 @@ export function FinancePage({
                 value={extraStaffName}
                 onChange={(e) => setExtraStaffName(e.target.value)}
                 aria-label="เพิ่มลิ้นชักพนักงาน"
-                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700"
+                className="saas-select h-9 w-auto text-xs font-medium"
               >
                 <option value="">+ เพิ่มลิ้นชักพนักงาน...</option>
                 {staffNameOptions.map((name) => (
@@ -891,7 +887,7 @@ export function FinancePage({
                 <button
                   type="button"
                   onClick={handleAddStaffDrawer}
-                  className="h-9 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="saas-btn-primary min-h-[36px] px-3 text-xs"
                 >
                   เพิ่ม
                 </button>
@@ -901,10 +897,10 @@ export function FinancePage({
 
           {/* Pending transfer warning */}
           {pendingTransfers.length > 0 && (
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-amber-900">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div className="text-sm">
-                <div className="font-bold">
+                <div className="font-bold tabular-nums">
                   ยังมีเงินโอนรอตรวจสอบ {pendingTransfers.length} รายการ (รวม{' '}
                   {money(pendingTransfers.reduce((s, p) => s + Number(p.amount || 0), 0))} ฿)
                 </div>
@@ -934,12 +930,12 @@ export function FinancePage({
               return (
                 <div
                   key={d.staffName}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
+                  className="saas-card flex flex-col justify-between p-5"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <div>
-                        <div className="text-base font-bold text-slate-900">
+                        <div className="text-base font-bold tracking-tight text-slate-900">
                           ลิ้นชัก: {d.staffName}
                         </div>
                         <div className="text-xs text-slate-500">
@@ -949,11 +945,11 @@ export function FinancePage({
                         </div>
                       </div>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        className={
                           d.closedRow
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
+                            ? 'saas-badge saas-badge-emerald'
+                            : 'saas-badge saas-badge-amber'
+                        }
                       >
                         {d.closedRow ? 'ปิดยอดแล้ว' : 'รอปิดยอด'}
                       </span>
@@ -961,26 +957,26 @@ export function FinancePage({
 
                     {/* Channel breakdown */}
                     <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-slate-500">เงินสดรับ</div>
+                      <div className="saas-card-muted p-2.5">
+                        <div className="saas-kpi-label">เงินสดรับ</div>
                         <div className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
                           {money(d.cash)}
                         </div>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-slate-500">เงินโอน (ยืนยัน)</div>
+                      <div className="saas-card-muted p-2.5">
+                        <div className="saas-kpi-label">เงินโอน (ยืนยัน)</div>
                         <div className="mt-0.5 text-sm font-bold text-sky-700 tabular-nums">
                           {money(d.transfer)}
                         </div>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-slate-500">บัตรเครดิต</div>
+                      <div className="saas-card-muted p-2.5">
+                        <div className="saas-kpi-label">บัตรเครดิต</div>
                         <div className="mt-0.5 text-sm font-bold text-violet-700 tabular-nums">
                           {money(d.card)}
                         </div>
                       </div>
-                      <div className="rounded-xl bg-slate-50 p-2.5">
-                        <div className="text-slate-500">จ่ายออกจากลิ้นชัก</div>
+                      <div className="saas-card-muted p-2.5">
+                        <div className="saas-kpi-label">จ่ายออกจากลิ้นชัก</div>
                         <div className="mt-0.5 text-sm font-bold text-rose-600 tabular-nums">
                           -{money(d.cashOut)}
                         </div>
@@ -990,22 +986,18 @@ export function FinancePage({
                     {/* Inputs */}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-600">
-                          เงินทอนตั้งต้น (บาท)
-                        </label>
+                        <label className="saas-label">เงินทอนตั้งต้น (บาท)</label>
                         <input
                           type="number"
                           step="0.01"
                           disabled={isLocked}
                           value={d.floatCash}
                           onChange={(e) => updateDraft({ floatCash: e.target.value })}
-                          className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums focus:border-sky-500 focus:outline-none disabled:bg-slate-50"
+                          className="saas-input tabular-nums"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-600">
-                          นับเงินสดได้จริง (บาท)
-                        </label>
+                        <label className="saas-label">นับเงินสดได้จริง (บาท)</label>
                         <input
                           type="number"
                           step="0.01"
@@ -1013,13 +1005,13 @@ export function FinancePage({
                           value={d.countedCash}
                           onChange={(e) => updateDraft({ countedCash: e.target.value })}
                           placeholder={money(expectedCash)}
-                          className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none disabled:bg-slate-50"
+                          className="saas-input font-semibold tabular-nums"
                         />
                       </div>
                     </div>
 
                     {/* Expected vs Diff */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50/70 px-3.5 py-2.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/70 bg-sky-50/70 px-3.5 py-2.5 text-sm">
                       <div>
                         <span className="text-xs text-slate-600">เงินสดที่ควรมีในลิ้นชัก: </span>
                         <span className="font-bold text-slate-900 tabular-nums">
@@ -1052,7 +1044,7 @@ export function FinancePage({
                         value={d.note}
                         onChange={(e) => updateDraft({ note: e.target.value })}
                         placeholder="หมายเหตุปิดยอด (ถ้ามี)"
-                        className="h-9 w-full rounded-xl border border-slate-200 px-3 text-xs focus:border-sky-500 focus:outline-none disabled:bg-slate-50"
+                        className="saas-input h-9 text-xs"
                       />
                     </div>
                   </div>
@@ -1062,7 +1054,7 @@ export function FinancePage({
                       type="button"
                       disabled={isLocked || savingStaff === d.staffName}
                       onClick={() => void handleSaveClose(d)}
-                      className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-700 disabled:opacity-50"
+                      className="saas-btn-primary"
                     >
                       {savingStaff === d.staffName
                         ? 'กำลังบันทึก...'
@@ -1077,7 +1069,7 @@ export function FinancePage({
           </div>
 
           {/* Owner Ack Panel */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="saas-card p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">การรับทราบปิดยอด (เจ้าของร้าน)</h2>
@@ -1101,13 +1093,13 @@ export function FinancePage({
                     value={ackNote}
                     onChange={(e) => setAckNote(e.target.value)}
                     placeholder="บันทึกเพิ่มเติมของเจ้าของ..."
-                    className="h-9 w-56 rounded-xl border border-slate-200 px-3 text-xs focus:border-sky-500 focus:outline-none"
+                    className="saas-input h-9 w-56 text-xs"
                   />
                   <button
                     type="button"
                     disabled={acking}
                     onClick={() => void handleAckClose()}
-                    className="h-9 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="saas-btn-success min-h-[36px] px-4 text-xs"
                   >
                     {acking ? 'กำลังบันทึก...' : closeAck ? 'อัปเดตรับทราบ' : 'รับทราบปิดยอด'}
                   </button>
@@ -1121,25 +1113,25 @@ export function FinancePage({
       {/* TAB 2: EXPENSES & REQUESTS */}
       {activeTab === 'expense' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="date"
                 value={expFrom}
                 onChange={(e) => setExpFrom(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium"
+                className="saas-input h-9 w-auto text-xs font-medium"
               />
               <span className="text-xs text-slate-400">ถึง</span>
               <input
                 type="date"
                 value={expTo}
                 onChange={(e) => setExpTo(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium"
+                className="saas-input h-9 w-auto text-xs font-medium"
               />
               <button
                 type="button"
                 onClick={() => void loadExpenses()}
-                className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${expLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1149,7 +1141,7 @@ export function FinancePage({
             <button
               type="button"
               onClick={() => setExpModalOpen(true)}
-              className="flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-700"
+              className="saas-btn-primary min-h-[36px] text-xs"
             >
               <Plus className="h-4 w-4" />
               {isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิกรายจ่าย'}
@@ -1158,7 +1150,7 @@ export function FinancePage({
 
           {/* Pending Requests Queue */}
           {pendingExpReqs.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
               <h2 className="mb-3 text-sm font-bold text-amber-900">
                 คำขอเบิกรายจ่ายรออนุมัติ ({pendingExpReqs.length})
               </h2>
@@ -1166,7 +1158,7 @@ export function FinancePage({
                 {pendingExpReqs.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-col gap-2 rounded-xl border border-amber-200/80 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="saas-card flex flex-col gap-2 border-amber-200/80 p-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -1193,7 +1185,7 @@ export function FinancePage({
                               note: '',
                             })
                           }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                          className="saas-btn-success min-h-[34px] px-3 py-1.5 text-xs"
                         >
                           <Check className="h-3.5 w-3.5" />
                           อนุมัติ
@@ -1209,16 +1201,14 @@ export function FinancePage({
                               note: '',
                             })
                           }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                          className="saas-btn-secondary min-h-[34px] border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                         >
                           <X className="h-3.5 w-3.5" />
                           ไม่อนุมัติ
                         </button>
                       </div>
                     ) : (
-                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                        รออนุมัติ
-                      </span>
+                      <span className="saas-badge saas-badge-amber">รออนุมัติ</span>
                     )}
                   </div>
                 ))}
@@ -1227,8 +1217,8 @@ export function FinancePage({
           )}
 
           {/* Recorded Expenses Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+          <div className="saas-table-wrap">
+            <div className="saas-section-header">
               <div className="text-sm font-bold text-slate-900">
                 รายการรายจ่าย ({expenses.length} รายการ)
               </div>
@@ -1236,51 +1226,51 @@ export function FinancePage({
                 รวม {money(expenses.reduce((s, e) => s + Number(e.amount || 0), 0))} ฿
               </div>
             </div>
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-500">
+            <table className="saas-table min-w-[640px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5">วันที่</th>
-                  <th className="px-4 py-2.5">หมวดหมู่</th>
-                  <th className="px-4 py-2.5">แหล่งเงิน</th>
-                  <th className="px-4 py-2.5">หมายเหตุ</th>
-                  <th className="px-4 py-2.5 text-right">จำนวนเงิน</th>
-                  {isMgr && <th className="px-4 py-2.5 text-right">ลบ</th>}
+                  <th>วันที่</th>
+                  <th>หมวดหมู่</th>
+                  <th>แหล่งเงิน</th>
+                  <th>หมายเหตุ</th>
+                  <th className="text-right">จำนวนเงิน</th>
+                  {isMgr && <th className="text-right">ลบ</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {expenses.length === 0 ? (
                   <tr>
-                    <td colSpan={isMgr ? 6 : 5} className="px-4 py-10 text-center text-sm text-slate-400">
+                    <td colSpan={isMgr ? 6 : 5} className="py-10 text-center text-sm text-slate-400">
                       ยังไม่มีรายจ่ายในช่วงวันที่ที่เลือก
                     </td>
                   </tr>
                 ) : (
                   expenses.map((e) => (
-                    <tr key={e.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2.5 text-xs text-slate-600">
+                    <tr key={e.id}>
+                      <td className="text-xs text-slate-600">
                         {formatDateThai(e.exp_date)}
                       </td>
-                      <td className="px-4 py-2.5 font-semibold text-slate-900">{e.category}</td>
-                      <td className="px-4 py-2.5 text-xs text-slate-600">
+                      <td className="font-semibold text-slate-900">{e.category}</td>
+                      <td className="text-xs text-slate-600">
                         {PAID_FROM_LABELS[e.paid_from] || e.paid_from || '–'}
                         {e.paid_from === 'drawer' && e.drawer_staff
                           ? ` (${e.drawer_staff})`
                           : ''}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-slate-500">
+                      <td className="text-xs text-slate-500">
                         {e.note || '–'}
                         {e.by_name ? ` · โดย ${e.by_name}` : ''}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-bold text-rose-600 tabular-nums">
+                      <td className="text-right font-bold text-rose-600 tabular-nums">
                         {money(e.amount)}
                       </td>
                       {isMgr && (
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="text-right">
                           <button
                             type="button"
                             onClick={() => void handleDeleteExpense(e.id)}
                             aria-label="ลบรายจ่าย"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1298,25 +1288,25 @@ export function FinancePage({
       {/* TAB 3: REMITS & CASH OUTS */}
       {activeTab === 'remit' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="date"
                 value={remitFrom}
                 onChange={(e) => setRemitFrom(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium"
+                className="saas-input h-9 w-auto text-xs font-medium"
               />
               <span className="text-xs text-slate-400">ถึง</span>
               <input
                 type="date"
                 value={remitTo}
                 onChange={(e) => setRemitTo(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium"
+                className="saas-input h-9 w-auto text-xs font-medium"
               />
               <button
                 type="button"
                 onClick={() => void loadRemits()}
-                className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${remitLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1327,7 +1317,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setRemitFormOpen(true)}
-                className="flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-700"
+                className="saas-btn-primary min-h-[36px] text-xs"
               >
                 <Plus className="h-4 w-4" />
                 บันทึกเงินนำส่ง
@@ -1335,7 +1325,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setCashOutFormOpen(true)}
-                className="flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+                className="saas-btn-secondary min-h-[36px] border-slate-900 bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 hover:text-white"
               >
                 <Plus className="h-4 w-4" />
                 เบิก/นำเงินสดออก
@@ -1345,8 +1335,8 @@ export function FinancePage({
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Remits */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div className="saas-card overflow-hidden">
+              <div className="saas-section-header">
                 <div className="text-sm font-bold text-slate-900">
                   เงินนำส่ง (ภาษี/พ.ร.บ./ประกัน)
                 </div>
@@ -1356,15 +1346,13 @@ export function FinancePage({
               </div>
               <div className="divide-y divide-slate-100">
                 {remits.length === 0 ? (
-                  <div className="px-4 py-10 text-center text-xs text-slate-400">
-                    ยังไม่มีรายการเงินนำส่ง
-                  </div>
+                  <div className="saas-empty text-xs">ยังไม่มีรายการเงินนำส่ง</div>
                 ) : (
                   remits.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div key={r.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                          <span className="saas-badge saas-badge-sky">
                             {REMIT_KIND_LABELS[r.kind]}
                           </span>
                           <span className="truncate text-sm font-semibold text-slate-900">
@@ -1379,14 +1367,14 @@ export function FinancePage({
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-slate-900 tabular-nums">
-                          {money(r.amount)}
+                          {money(r.amount)} ฿
                         </span>
                         {isMgr && (
                           <button
                             type="button"
                             onClick={() => void handleDeleteRemit(r.id)}
                             aria-label="ลบเงินนำส่ง"
-                            className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1399,8 +1387,8 @@ export function FinancePage({
             </div>
 
             {/* Cash Outs */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div className="saas-card overflow-hidden">
+              <div className="saas-section-header">
                 <div className="text-sm font-bold text-slate-900">
                   นำเงินสดออก / เบิกล่วงหน้า
                 </div>
@@ -1410,15 +1398,13 @@ export function FinancePage({
               </div>
               <div className="divide-y divide-slate-100">
                 {cashOuts.length === 0 ? (
-                  <div className="px-4 py-10 text-center text-xs text-slate-400">
-                    ยังไม่มีรายการนำเงินสดออก
-                  </div>
+                  <div className="saas-empty text-xs">ยังไม่มีรายการนำเงินสดออก</div>
                 ) : (
                   cashOuts.map((o) => (
-                    <div key={o.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div key={o.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                          <span className="saas-badge saas-badge-amber">
                             {CASHOUT_KIND_LABELS[o.kind]}
                           </span>
                           <span className="truncate text-sm font-semibold text-slate-900">
@@ -1433,14 +1419,14 @@ export function FinancePage({
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-slate-900 tabular-nums">
-                          {money(o.amount)}
+                          {money(o.amount)} ฿
                         </span>
                         {isMgr && (
                           <button
                             type="button"
                             onClick={() => void handleDeleteCashOut(o.id)}
                             aria-label="ลบรายการนำเงินสดออก"
-                            className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1458,19 +1444,19 @@ export function FinancePage({
       {/* TAB 4: OWNER OVERVIEW */}
       {activeTab === 'owner' && isOwner && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-2.5">
               <label className="text-xs font-semibold text-slate-500">ข้อมูล ณ วันที่</label>
               <input
                 type="date"
                 value={ownerDate}
                 onChange={(e) => setOwnerDate(e.target.value)}
-                className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium"
+                className="saas-input w-auto font-medium"
               />
               <button
                 type="button"
                 onClick={() => void loadOwnerOverview()}
-                className="flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary"
               >
                 <RefreshCw className={`h-4 w-4 ${ownerLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -1485,54 +1471,52 @@ export function FinancePage({
           </div>
 
           {ownerLoading && !ownerData ? (
-            <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center text-sm text-slate-400">
-              กำลังประมวลผลภาพรวมทุกสาขา...
-            </div>
+            <div className="saas-card saas-empty">กำลังประมวลผลภาพรวมทุกสาขา...</div>
           ) : ownerTotals && ownerData ? (
             <>
               {/* Aggregate KPIs */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-                  <div className="text-xs font-medium text-slate-500">รับชำระยืนยันแล้ววันนี้</div>
-                  <div className="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">
+                <div className="saas-card p-5">
+                  <div className="saas-kpi-label">รับชำระยืนยันแล้ววันนี้</div>
+                  <div className="saas-kpi-value mt-1 text-emerald-700">
                     {money(ownerTotals.confirmed)} ฿
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 tabular-nums">
+                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
                     สด {money(ownerTotals.cash)} · โอน {money(ownerTotals.tr)} · บัตร{' '}
                     {money(ownerTotals.card)}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-                  <div className="text-xs font-medium text-slate-500">เงินโอนรอตรวจสอบ</div>
+                <div className="saas-card p-5">
+                  <div className="saas-kpi-label">เงินโอนรอตรวจสอบ</div>
                   <div
-                    className={`mt-1 text-2xl font-bold tabular-nums ${
+                    className={`saas-kpi-value mt-1 ${
                       ownerTotals.pendN > 0 ? 'text-amber-600' : 'text-slate-900'
                     }`}
                   >
                     {money(ownerTotals.pendSum)} ฿
                   </div>
-                  <div className="mt-1 text-xs text-slate-500">
+                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
                     {ownerTotals.pendN} รายการรอตรวจสลิป
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-                  <div className="text-xs font-medium text-slate-500">รายจ่าย / นำออกจากลิ้นชัก</div>
-                  <div className="mt-1 text-2xl font-bold text-rose-600 tabular-nums">
+                <div className="saas-card p-5">
+                  <div className="saas-kpi-label">รายจ่าย / นำออกจากลิ้นชัก</div>
+                  <div className="saas-kpi-value mt-1 text-rose-600">
                     {money(ownerTotals.exp)} ฿
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 tabular-nums">
+                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
                     เงินสดออกจากลิ้นชักรวม {money(ownerTotals.drawerOut)} ฿
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-                  <div className="text-xs font-medium text-slate-500">รับชำระสะสมเดือนนี้ (MTD)</div>
-                  <div className="mt-1 text-2xl font-bold text-sky-700 tabular-nums">
+                <div className="saas-card p-5">
+                  <div className="saas-kpi-label">รับชำระสะสมเดือนนี้ (MTD)</div>
+                  <div className="saas-kpi-value mt-1 text-sky-700">
                     {money(ownerTotals.mtdRecv)} ฿
                   </div>
-                  <div className="mt-1 text-xs text-slate-500 tabular-nums">
+                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
                     เดือนก่อนช่วงเดียวกัน {money(ownerTotals.prevRecv)} ฿ · สุทธิหลังรายจ่าย{' '}
                     {money(ownerTotals.mtdRecv - ownerTotals.mtdExp)} ฿
                   </div>
@@ -1545,28 +1529,25 @@ export function FinancePage({
                   const confirmed = b.today.cash + b.today.tr + b.today.card + b.today.other;
                   const cashInDrawer = round2(b.today.cash + b.close.float - b.out.drawer);
                   return (
-                    <div
-                      key={b.id}
-                      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
-                    >
+                    <div key={b.id} className="saas-card p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                         <div>
-                          <h3 className="text-base font-bold text-slate-900">
+                          <h3 className="text-base font-bold tracking-tight text-slate-900">
                             สาขา {b.name} ({b.code})
                           </h3>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-slate-500 tabular-nums">
                             บิลวันนี้ {b.today.bills} บิล · รถยนต์ {b.today.car} · จยย. {b.today.moto} · ตรวจสภาพ {b.today.insp}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                            className={
                               b.close.ack
-                                ? 'bg-emerald-100 text-emerald-700'
+                                ? 'saas-badge saas-badge-emerald'
                                 : b.close.close_n > 0
-                                  ? 'bg-sky-100 text-sky-700'
-                                  : 'bg-slate-100 text-slate-600'
-                            }`}
+                                  ? 'saas-badge saas-badge-sky'
+                                  : 'saas-badge saas-badge-slate'
+                            }
                           >
                             {b.close.ack
                               ? `รับทราบปิดยอดแล้ว (${b.close.ack.by})`
@@ -1575,63 +1556,63 @@ export function FinancePage({
                         </div>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
-                        <div className="rounded-xl bg-slate-50 p-3">
-                          <div className="text-slate-500">รับยืนยันวันนี้</div>
-                          <div className="mt-0.5 text-sm font-bold text-emerald-700 tabular-nums">
+                      <div className="mt-3.5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+                        <div className="saas-card-muted p-3">
+                          <div className="saas-kpi-label">รับยืนยันวันนี้</div>
+                          <div className="mt-1 text-sm font-bold text-emerald-700 tabular-nums">
                             {money(confirmed)} ฿
                           </div>
                         </div>
-                        <div className="rounded-xl bg-slate-50 p-3">
-                          <div className="text-slate-500">โอนรอตรวจ</div>
-                          <div className="mt-0.5 text-sm font-bold text-amber-700 tabular-nums">
+                        <div className="saas-card-muted p-3">
+                          <div className="saas-kpi-label">โอนรอตรวจ</div>
+                          <div className="mt-1 text-sm font-bold text-amber-700 tabular-nums">
                             {money(b.today.pend_sum)} ฿ ({b.today.pend_n})
                           </div>
                         </div>
-                        <div className="rounded-xl bg-slate-50 p-3">
-                          <div className="text-slate-500">เงินสดคงเหลือลิ้นชัก</div>
-                          <div className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
+                        <div className="saas-card-muted p-3">
+                          <div className="saas-kpi-label">เงินสดคงเหลือลิ้นชัก</div>
+                          <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
                             {money(cashInDrawer)} ฿
                           </div>
                         </div>
-                        <div className="rounded-xl bg-slate-50 p-3">
-                          <div className="text-slate-500">รายจ่ายวันนี้</div>
-                          <div className="mt-0.5 text-sm font-bold text-rose-600 tabular-nums">
+                        <div className="saas-card-muted p-3">
+                          <div className="saas-kpi-label">รายจ่ายวันนี้</div>
+                          <div className="mt-1 text-sm font-bold text-rose-600 tabular-nums">
                             {money(b.out.exp)} ฿ ({b.out.exp_n})
                           </div>
                         </div>
-                        <div className="rounded-xl bg-slate-50 p-3">
-                          <div className="text-slate-500">สุทธิเดือนนี้ (MTD)</div>
-                          <div className="mt-0.5 text-sm font-bold text-sky-700 tabular-nums">
+                        <div className="saas-card-muted p-3">
+                          <div className="saas-kpi-label">สุทธิเดือนนี้ (MTD)</div>
+                          <div className="mt-1 text-sm font-bold text-sky-700 tabular-nums">
                             {money(b.mtd.recv - b.mtd.expense)} ฿
                           </div>
                         </div>
                       </div>
 
                       {/* Follow-ups / Alerts */}
-                      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {b.todo.transfers.length > 0 && (
-                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-medium text-amber-800">
+                          <span className="saas-badge saas-badge-amber">
                             โอนรอตรวจ {b.todo.transfers.length} รายการ
                           </span>
                         )}
                         {b.todo.exp_reqs.length > 0 && (
-                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-medium text-amber-800">
+                          <span className="saas-badge saas-badge-amber">
                             คำขอเบิกรายจ่าย {b.todo.exp_reqs.length} รายการ
                           </span>
                         )}
                         {b.todo.bill_reqs.length > 0 && (
-                          <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-medium text-rose-700">
+                          <span className="saas-badge saas-badge-rose">
                             คำขอยกเลิก/คืนเงิน {b.todo.bill_reqs.length} รายการ
                           </span>
                         )}
                         {b.follow.dlt_late > 0 && (
-                          <span className="rounded-lg bg-rose-50 px-2.5 py-1 font-medium text-rose-700">
+                          <span className="saas-badge saas-badge-rose">
                             งานขนส่งล่าช้า {b.follow.dlt_late} คัน
                           </span>
                         )}
                         {b.follow.debt_n > 0 && (
-                          <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-700 tabular-nums">
+                          <span className="saas-badge saas-badge-slate">
                             ลูกหนี้ค้างชำระ {b.follow.debt_n} บิล ({money(b.follow.debt)} ฿)
                           </span>
                         )}
@@ -1657,7 +1638,7 @@ export function FinancePage({
               type="button"
               disabled={savingExp}
               onClick={() => setExpModalOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1665,7 +1646,7 @@ export function FinancePage({
               type="submit"
               form="exp-form"
               disabled={savingExp}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {savingExp ? 'กำลังบันทึก...' : isMgr ? 'บันทึกรายจ่าย' : 'ส่งคำขอเบิก'}
             </button>
@@ -1675,33 +1656,33 @@ export function FinancePage({
         <form id="exp-form" onSubmit={handleSubmitExpense} className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">วันที่</label>
+              <label className="saas-label">วันที่</label>
               <input
                 type="date"
                 value={expForm.date}
                 onChange={(e) => setExpForm({ ...expForm, date: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">จำนวนเงิน (฿) *</label>
+              <label className="saas-label">จำนวนเงิน (฿) *</label>
               <input
                 type="number"
                 step="0.01"
                 required
                 value={expForm.amount}
                 onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
+                className="saas-input tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">หมวดหมู่</label>
+            <label className="saas-label">หมวดหมู่</label>
             <select
               value={expForm.category}
               onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-select"
             >
               {(settings.exp_cats.length ? settings.exp_cats : ['ค่าน้ำมัน', 'ค่าอุปกรณ์', 'ค่าอาหาร', 'อื่นๆ']).map(
                 (c) => (
@@ -1716,11 +1697,11 @@ export function FinancePage({
           {isMgr && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">จ่ายจาก</label>
+                <label className="saas-label">จ่ายจาก</label>
                 <select
                   value={expForm.paid_from}
                   onChange={(e) => setExpForm({ ...expForm, paid_from: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                  className="saas-select"
                 >
                   <option value="drawer">เงินสดในลิ้นชัก</option>
                   <option value="bank">โอนจากบัญชีร้าน</option>
@@ -1729,14 +1710,12 @@ export function FinancePage({
               </div>
               {expForm.paid_from === 'drawer' && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    ลิ้นชักพนักงาน *
-                  </label>
+                  <label className="saas-label">ลิ้นชักพนักงาน *</label>
                   <select
                     required
                     value={expForm.drawer_staff}
                     onChange={(e) => setExpForm({ ...expForm, drawer_staff: e.target.value })}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                    className="saas-select"
                   >
                     {staffNameOptions.map((n) => (
                       <option key={n} value={n}>
@@ -1750,13 +1729,13 @@ export function FinancePage({
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">หมายเหตุ</label>
+            <label className="saas-label">หมายเหตุ</label>
             <input
               type="text"
               value={expForm.note}
               onChange={(e) => setExpForm({ ...expForm, note: e.target.value })}
               placeholder="รายละเอียดค่าใช้จ่าย"
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
         </form>
@@ -1779,7 +1758,7 @@ export function FinancePage({
               type="button"
               disabled={decidingExp}
               onClick={() => setDecideModal(null)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1787,11 +1766,7 @@ export function FinancePage({
               type="submit"
               form="decide-exp-form"
               disabled={decidingExp}
-              className={`rounded-xl px-5 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-                decideModal?.approve
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : 'bg-rose-600 hover:bg-rose-700'
-              }`}
+              className={decideModal?.approve ? 'saas-btn-success' : 'saas-btn-danger'}
             >
               {decidingExp ? 'กำลังดำเนินการ...' : decideModal?.approve ? 'ยืนยันอนุมัติ' : 'ยืนยันไม่อนุมัติ'}
             </button>
@@ -1803,7 +1778,7 @@ export function FinancePage({
             {decideModal.approve && (
               <>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">จ่ายด้วย</label>
+                  <label className="saas-label">จ่ายด้วย</label>
                   <select
                     value={decideModal.paidFrom}
                     onChange={(e) =>
@@ -1812,7 +1787,7 @@ export function FinancePage({
                         paidFrom: e.target.value as 'drawer' | 'bank' | 'owner',
                       })
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                    className="saas-select"
                   >
                     <option value="drawer">เงินสดในลิ้นชัก</option>
                     <option value="bank">โอนจากบัญชีร้าน</option>
@@ -1821,16 +1796,14 @@ export function FinancePage({
                 </div>
                 {decideModal.paidFrom === 'drawer' && (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
-                      ลิ้นชักพนักงาน *
-                    </label>
+                    <label className="saas-label">ลิ้นชักพนักงาน *</label>
                     <select
                       required
                       value={decideModal.drawerStaff}
                       onChange={(e) =>
                         setDecideModal({ ...decideModal, drawerStaff: e.target.value })
                       }
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                      className="saas-select"
                     >
                       {staffNameOptions.map((n) => (
                         <option key={n} value={n}>
@@ -1843,12 +1816,12 @@ export function FinancePage({
               </>
             )}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">หมายเหตุ</label>
+              <label className="saas-label">หมายเหตุ</label>
               <input
                 type="text"
                 value={decideModal.note}
                 onChange={(e) => setDecideModal({ ...decideModal, note: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
           </form>
@@ -1867,7 +1840,7 @@ export function FinancePage({
               type="button"
               disabled={savingRemit}
               onClick={() => setRemitFormOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1875,7 +1848,7 @@ export function FinancePage({
               type="submit"
               form="remit-form"
               disabled={savingRemit}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {savingRemit ? 'กำลังบันทึก...' : 'บันทึกเงินนำส่ง'}
             </button>
@@ -1885,22 +1858,22 @@ export function FinancePage({
         <form id="remit-form" onSubmit={handleSaveRemit} className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">วันที่</label>
+              <label className="saas-label">วันที่</label>
               <input
                 type="date"
                 value={remitForm.date}
                 onChange={(e) => setRemitForm({ ...remitForm, date: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ประเภท</label>
+              <label className="saas-label">ประเภท</label>
               <select
                 value={remitForm.kind}
                 onChange={(e) =>
                   setRemitForm({ ...remitForm, kind: e.target.value as Remit['kind'] })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-select"
               >
                 <option value="tax">ภาษีขนส่ง</option>
                 <option value="prb">พ.ร.บ.</option>
@@ -1912,35 +1885,35 @@ export function FinancePage({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ผู้รับเงิน / หน่วยงาน</label>
+              <label className="saas-label">ผู้รับเงิน / หน่วยงาน</label>
               <input
                 type="text"
                 value={remitForm.payee}
                 onChange={(e) => setRemitForm({ ...remitForm, payee: e.target.value })}
                 placeholder="เช่น ขนส่งจังหวัด"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">จำนวนเงิน (฿) *</label>
+              <label className="saas-label">จำนวนเงิน (฿) *</label>
               <input
                 type="number"
                 step="0.01"
                 required
                 value={remitForm.amount}
                 onChange={(e) => setRemitForm({ ...remitForm, amount: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
+                className="saas-input tabular-nums"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">จ่ายจาก</label>
+              <label className="saas-label">จ่ายจาก</label>
               <select
                 value={remitForm.method}
                 onChange={(e) => setRemitForm({ ...remitForm, method: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-select"
               >
                 <option value="drawer">เงินสดในลิ้นชัก</option>
                 <option value="bank">โอนจากบัญชีร้าน</option>
@@ -1949,14 +1922,12 @@ export function FinancePage({
             </div>
             {remitForm.method === 'drawer' && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  ลิ้นชักพนักงาน *
-                </label>
+                <label className="saas-label">ลิ้นชักพนักงาน *</label>
                 <select
                   required
                   value={remitForm.drawer_staff}
                   onChange={(e) => setRemitForm({ ...remitForm, drawer_staff: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                  className="saas-select"
                 >
                   {staffNameOptions.map((n) => (
                     <option key={n} value={n}>
@@ -1969,12 +1940,12 @@ export function FinancePage({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">หมายเหตุ</label>
+            <label className="saas-label">หมายเหตุ</label>
             <input
               type="text"
               value={remitForm.note}
               onChange={(e) => setRemitForm({ ...remitForm, note: e.target.value })}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
         </form>
@@ -1992,7 +1963,7 @@ export function FinancePage({
               type="button"
               disabled={savingRemit}
               onClick={() => setCashOutFormOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -2000,7 +1971,7 @@ export function FinancePage({
               type="submit"
               form="cashout-form"
               disabled={savingRemit}
-              className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {savingRemit ? 'กำลังบันทึก...' : 'บันทึกรายการ'}
             </button>
@@ -2010,22 +1981,22 @@ export function FinancePage({
         <form id="cashout-form" onSubmit={handleSaveCashOut} className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">วันที่</label>
+              <label className="saas-label">วันที่</label>
               <input
                 type="date"
                 value={cashOutForm.date}
                 onChange={(e) => setCashOutForm({ ...cashOutForm, date: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ประเภท</label>
+              <label className="saas-label">ประเภท</label>
               <select
                 value={cashOutForm.kind}
                 onChange={(e) =>
                   setCashOutForm({ ...cashOutForm, kind: e.target.value as CashOut['kind'] })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-select"
               >
                 <option value="owner">เจ้าของเก็บเงินสด</option>
                 <option value="bank">นำฝากธนาคาร</option>
@@ -2037,35 +2008,35 @@ export function FinancePage({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">ผู้รับ / พนักงาน</label>
+              <label className="saas-label">ผู้รับ / พนักงาน</label>
               <input
                 type="text"
                 value={cashOutForm.person}
                 onChange={(e) => setCashOutForm({ ...cashOutForm, person: e.target.value })}
                 placeholder="ชื่อผู้รับเงิน"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">จำนวนเงิน (฿) *</label>
+              <label className="saas-label">จำนวนเงิน (฿) *</label>
               <input
                 type="number"
                 step="0.01"
                 required
                 value={cashOutForm.amount}
                 onChange={(e) => setCashOutForm({ ...cashOutForm, amount: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums"
+                className="saas-input tabular-nums"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">จ่ายจาก</label>
+              <label className="saas-label">จ่ายจาก</label>
               <select
                 value={cashOutForm.paid_from}
                 onChange={(e) => setCashOutForm({ ...cashOutForm, paid_from: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                className="saas-select"
               >
                 <option value="drawer">เงินสดในลิ้นชัก</option>
                 <option value="bank">โอนจากบัญชีร้าน</option>
@@ -2074,16 +2045,14 @@ export function FinancePage({
             </div>
             {cashOutForm.paid_from === 'drawer' && (
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  ลิ้นชักพนักงาน *
-                </label>
+                <label className="saas-label">ลิ้นชักพนักงาน *</label>
                 <select
                   required
                   value={cashOutForm.drawer_staff}
                   onChange={(e) =>
                     setCashOutForm({ ...cashOutForm, drawer_staff: e.target.value })
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+                  className="saas-select"
                 >
                   {staffNameOptions.map((n) => (
                     <option key={n} value={n}>
@@ -2096,12 +2065,12 @@ export function FinancePage({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">หมายเหตุ</label>
+            <label className="saas-label">หมายเหตุ</label>
             <input
               type="text"
               value={cashOutForm.note}
               onChange={(e) => setCashOutForm({ ...cashOutForm, note: e.target.value })}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
         </form>

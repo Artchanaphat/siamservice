@@ -126,7 +126,9 @@ export function PaymentModal({
   const changeAmount = remainingAfter < -0.004 ? round2(-remainingAfter) : 0;
 
   const shop = formatShopInfo(branch);
-  const qrAmount = parseAmount('transfer') || Math.max(0, round2(split.debt - parseAmount('cash') - parseAmount('card')));
+  const qrAmount =
+    parseAmount('transfer') ||
+    Math.max(0, round2(split.debt - parseAmount('cash') - parseAmount('card')));
   const qrSvg = useMemo(() => {
     if (!showQr || !shop.promptpay || qrAmount <= 0) return '';
     return makeQrSvg(buildPromptPayPayload(shop.promptpay, qrAmount));
@@ -282,7 +284,7 @@ export function PaymentModal({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="saas-btn-secondary min-h-[44px]"
             >
               ยกเลิก
             </button>
@@ -290,7 +292,7 @@ export function PaymentModal({
               type="button"
               disabled={submitting || selected.size === 0}
               onClick={handleSubmit}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="saas-btn-primary min-h-[44px] flex-1"
             >
               <Check className="h-4 w-4" />
               {submitting ? 'กำลังบันทึก...' : 'ยืนยันรับชำระเงิน'}
@@ -300,7 +302,7 @@ export function PaymentModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="saas-btn-secondary min-h-[42px] px-5"
           >
             ปิด
           </button>
@@ -308,36 +310,55 @@ export function PaymentModal({
       }
     >
       <div className="space-y-4">
-        {/* Remaining Balance Summary */}
-        <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-medium text-slate-600">ยอดค้างชำระ</span>
-            <span className="text-xs text-slate-500">
-              ยอดบิล {money(split.netTotal)} · ชำระแล้ว {money(split.paid)}
+        {/* Remaining Balance Banner */}
+        <div className="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50/90 via-white to-slate-50/80 p-4 shadow-[var(--shadow-card)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-sky-800">
+              ยอดค้างชำระคงเหลือ
             </span>
+            <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+              <span>
+                ยอดบิล <b className="font-semibold text-slate-700">{money(split.netTotal)}</b>
+              </span>
+              <span className="text-slate-300">·</span>
+              <span>
+                ชำระแล้ว <b className="font-semibold text-emerald-700">{money(split.paid)}</b>
+              </span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="text-3xl font-bold tracking-tight text-sky-700 tabular-nums">
+
+          <div className="mt-1.5 flex items-baseline gap-1.5">
+            <span className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
               {money(split.debt)}
             </span>
             <span className="text-sm font-medium text-slate-500">บาท</span>
           </div>
+
           {bill.ins_premium > 0 && (
-            <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
-              งานทั่วไปคงเหลือ {money(Math.max(0, split.generalTotal - split.generalPaid))} บาท ·
-              ประกันคงเหลือ {money(Math.max(0, bill.ins_premium - split.insurancePaid))} บาท
+            <div className="mt-2.5 flex flex-wrap gap-2 border-t border-sky-100/80 pt-2.5 text-xs text-slate-600 tabular-nums">
+              <span className="saas-badge saas-badge-slate">
+                งานทั่วไปคงเหลือ {money(Math.max(0, split.generalTotal - split.generalPaid))} ฿
+              </span>
+              <span className="saas-badge saas-badge-sky">
+                ประกันคงเหลือ {money(Math.max(0, bill.ins_premium - split.insurancePaid))} ฿
+              </span>
             </div>
           )}
         </div>
 
         {/* Pending Transfers Verification */}
         {pendingTransfers.length > 0 && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-amber-900">
-              <Clock className="h-4 w-4 text-amber-600" />
-              เงินโอนรอตรวจสอบ ({money(split.pendingTransfer)} บาท)
+          <div className="rounded-2xl border border-amber-200/90 bg-amber-50/60 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>เงินโอนรอตรวจสอบ</span>
+              </div>
+              <span className="saas-badge saas-badge-amber">
+                {money(split.pendingTransfer)} ฿
+              </span>
             </div>
-            <p className="mt-0.5 text-xs text-amber-800/80">
+            <p className="mt-1 text-xs text-amber-800/80">
               ตรวจยอดเงินเข้าบัญชีในแอปธนาคารของร้านแล้วกดยืนยันหรือปฏิเสธ
             </p>
             <div className="mt-3 space-y-2.5">
@@ -347,14 +368,15 @@ export function PaymentModal({
                 return (
                   <div
                     key={p.id}
-                    className="rounded-xl border border-amber-200/80 bg-white p-3 text-sm"
+                    className="rounded-xl border border-amber-200/80 bg-white p-3 text-sm shadow-2xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <div>
-                        <div className="font-semibold text-slate-900 tabular-nums">
-                          {money(p.amount)} บาท
+                        <div className="text-base font-bold text-slate-900 tabular-nums">
+                          {money(p.amount)}{' '}
+                          <span className="text-xs font-medium text-slate-500">บาท</span>
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-slate-500 tabular-nums">
                           {formatDateThai(p.paid_at)} {formatTimeHM(p.paid_at)} · รับโดย{' '}
                           {p.by_name || '-'}
                         </div>
@@ -365,7 +387,7 @@ export function PaymentModal({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleVerifyTransfer(p)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            className="saas-btn-success min-h-[36px] rounded-xl px-3 py-1.5 text-xs"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             เงินเข้าแล้ว
@@ -374,7 +396,7 @@ export function PaymentModal({
                             type="button"
                             disabled={isBusy}
                             onClick={() => setRejectingId(p.id)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 active:scale-[0.99] disabled:opacity-50"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             ไม่พบยอด
@@ -384,20 +406,20 @@ export function PaymentModal({
                     </div>
 
                     {isRejecting && (
-                      <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5">
+                      <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
                         <input
                           type="text"
                           value={rejectReason}
                           onChange={(e) => setRejectReason(e.target.value)}
                           placeholder="ระบุเหตุผลที่ปฏิเสธ"
-                          className="h-9 w-full rounded-lg border border-slate-200 px-3 text-xs focus:border-rose-400 focus:outline-none"
+                          className="saas-input h-9 text-xs focus:border-rose-400 focus:ring-rose-500/20"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => setRejectingId(null)}
-                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            className="saas-btn-secondary min-h-[34px] px-3 py-1 text-xs"
                           >
                             ยกเลิก
                           </button>
@@ -405,7 +427,7 @@ export function PaymentModal({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleRejectTransfer(p)}
-                            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                            className="saas-btn-danger min-h-[34px] px-3 py-1 text-xs"
                           >
                             {isBusy ? 'กำลังบันทึก...' : 'ยืนยันปฏิเสธยอด'}
                           </button>
@@ -419,15 +441,15 @@ export function PaymentModal({
           </div>
         )}
 
-        {/* 1-Click Payment Method Chips */}
+        {/* 1-Click Payment Method Cards */}
         {split.debt > 0.004 && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-800">เลือกวิธีรับชำระ</span>
-              <span className="text-xs text-slate-400">กดเลือกได้หลายวิธี · เติมยอดอัตโนมัติ</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-900">เลือกวิธีรับชำระ</span>
+              <span className="text-xs text-slate-400">เลือกได้หลายวิธี · เติมยอดอัตโนมัติ</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2.5">
               {METHOD_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
                 const active = selected.has(opt.key);
@@ -437,13 +459,24 @@ export function PaymentModal({
                     type="button"
                     onClick={() => toggleMethod(opt.key)}
                     aria-pressed={active}
-                    className={`flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-xs font-semibold transition-all ${
+                    className={`relative flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-xs font-semibold transition-all duration-150 active:scale-[0.98] ${
                       active
-                        ? 'border-sky-600 bg-sky-50 text-sky-700 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                        ? 'border-sky-500 bg-sky-50/80 text-sky-800 shadow-xs ring-2 ring-sky-500/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50/80 hover:text-slate-900'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                    {active && (
+                      <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-sky-600 text-white">
+                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                      </span>
+                    )}
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                        active ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
                     <span>{opt.display}</span>
                   </button>
                 );
@@ -457,14 +490,14 @@ export function PaymentModal({
                 return (
                   <div
                     key={opt.key}
-                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                    className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex min-w-[110px] items-center gap-1.5 text-sm font-medium text-slate-700">
+                      <span className="inline-flex min-w-[112px] items-center gap-2 text-sm font-semibold text-slate-800">
                         <Icon className="h-4 w-4 text-sky-600" />
                         {opt.display}
                       </span>
-                      <div className="relative flex-1 min-w-[130px]">
+                      <div className="relative min-w-[130px] flex-1">
                         <input
                           type="text"
                           inputMode="decimal"
@@ -473,16 +506,16 @@ export function PaymentModal({
                             setAmounts((prev) => ({ ...prev, [opt.key]: e.target.value }))
                           }
                           placeholder="0.00"
-                          className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-3 pr-10 text-right text-sm font-semibold text-slate-900 tabular-nums focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                          className="saas-input pl-3 pr-11 text-right font-semibold tabular-nums"
                         />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                        <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
                           บาท
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => fillRemaining(opt.key)}
-                        className="h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-sky-700 hover:bg-sky-50"
+                        className="saas-btn-secondary h-10 min-h-0 px-3 text-xs font-semibold text-sky-700 hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800"
                       >
                         เต็มยอด
                       </button>
@@ -490,7 +523,11 @@ export function PaymentModal({
                         <button
                           type="button"
                           onClick={() => setShowQr((s) => !s)}
-                          className="inline-flex h-10 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-medium text-sky-700 hover:bg-sky-100"
+                          className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all active:scale-[0.98] ${
+                            showQr
+                              ? 'border-sky-600 bg-sky-600 text-white shadow-xs'
+                              : 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100'
+                          }`}
                         >
                           <QrCode className="h-3.5 w-3.5" />
                           QR
@@ -498,8 +535,11 @@ export function PaymentModal({
                       )}
                     </div>
                     {opt.key === 'transfer' && (
-                      <div className="mt-1.5 text-xs text-amber-700">
-                        ⏳ ยอดโอนจะเข้าสถานะรอตรวจสอบ สามารถยืนยันเงินเข้าบัญชีได้ทันทีหลังบันทึก
+                      <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-700">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          ยอดโอนจะเข้าสถานะรอตรวจสอบ สามารถยืนยันเงินเข้าบัญชีได้ทันทีหลังบันทึก
+                        </span>
                       </div>
                     )}
                   </div>
@@ -509,16 +549,16 @@ export function PaymentModal({
 
             {/* Inline PromptPay QR Preview */}
             {showQr && qrSvg && (
-              <div className="flex flex-col items-center rounded-2xl border border-sky-200 bg-white p-4 text-center">
-                <div className="text-xs font-semibold text-sky-700">พร้อมเพย์ PromptPay</div>
+              <div className="flex flex-col items-center rounded-2xl border border-sky-200/80 bg-white p-5 text-center shadow-[var(--shadow-card)]">
+                <span className="saas-badge saas-badge-sky">พร้อมเพย์ PromptPay</span>
                 <div
-                  className="my-2 h-44 w-44"
+                  className="my-3 h-44 w-44 rounded-xl border border-slate-100 bg-white p-2"
                   dangerouslySetInnerHTML={{ __html: qrSvg }}
                 />
-                <div className="text-lg font-bold text-slate-900 tabular-nums">
-                  {money(qrAmount)} บาท
+                <div className="text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+                  {money(qrAmount)} <span className="text-sm font-medium text-slate-500">บาท</span>
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
                   {shop.title} · {shop.promptpay}
                 </div>
               </div>
@@ -527,26 +567,32 @@ export function PaymentModal({
             {/* Live Status Bar */}
             {selected.size > 0 && (
               <div
-                className={`rounded-xl px-3.5 py-2.5 text-sm font-medium ${
+                className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium ${
                   remainingAfter > 0.004
-                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
-                    : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
+                    ? 'bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200/90'
+                    : 'bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200/90'
                 }`}
               >
                 {remainingAfter > 0.004 ? (
                   <>
-                    รับแล้ว <b className="tabular-nums">{money(totalEntered)}</b> บาท · ค้างชำระ{' '}
-                    <b className="tabular-nums">{money(remainingAfter)}</b> บาท
+                    <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      รับแล้ว <b className="tabular-nums">{money(totalEntered)}</b> บาท · ค้างชำระ{' '}
+                      <b className="tabular-nums">{money(remainingAfter)}</b> บาท
+                    </span>
                   </>
                 ) : (
                   <>
-                    ✓ รับชำระครบ <b className="tabular-nums">{money(totalEntered)}</b> บาท
-                    {changeAmount > 0 && (
-                      <>
-                        {' '}
-                        · เงินทอน <b className="tabular-nums">{money(changeAmount)}</b> บาท
-                      </>
-                    )}
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>
+                      รับชำระครบ <b className="tabular-nums">{money(totalEntered)}</b> บาท
+                      {changeAmount > 0 && (
+                        <>
+                          {' '}
+                          · เงินทอน <b className="tabular-nums">{money(changeAmount)}</b> บาท
+                        </>
+                      )}
+                    </span>
                   </>
                 )}
               </div>
@@ -557,7 +603,7 @@ export function PaymentModal({
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>

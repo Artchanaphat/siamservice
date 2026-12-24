@@ -68,23 +68,40 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-sky-50/40 to-slate-100 px-4 py-10">
-      <div className="w-full max-w-md">
-        {/* Branding Header */}
-        <div className="mb-6 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#00adef] to-[#14248f] text-xl font-bold tracking-tight text-white shadow-lg shadow-sky-900/15">
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#0b1220] px-4 py-10">
+      {/* Subtle Ambient Sky Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-36 left-1/2 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-sky-500/15 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-40 right-1/4 h-[340px] w-[480px] rounded-full bg-[#14248f]/25 blur-3xl"
+      />
+
+      <div className="relative z-10 w-full max-w-[420px]">
+        {/* Brand Emblem */}
+        <div className="mb-7 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#00adef] to-[#14248f] text-lg font-bold tracking-tight text-white shadow-lg shadow-sky-500/25 ring-1 ring-white/15">
             ตรอ.
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
             ตรอ.สยามเซอร์วิส
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-400">
             ระบบบริหารงานหน้าร้าน ต่อภาษี พ.ร.บ. ตรวจสภาพ และประกันภัย
           </p>
         </div>
 
-        {/* Login Card */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+        {/* White Elevated Card */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xl shadow-slate-950/40 sm:p-8">
+          <div className="mb-5">
+            <h2 className="text-base font-bold text-slate-900">เข้าสู่ระบบพนักงาน</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              กรอกชื่อผู้ใช้และรหัสผ่านเพื่อเข้าใช้งานระบบหน้าร้าน
+            </p>
+          </div>
+
           {initialMessage && !errorMsg && (
             <div
               role="status"
@@ -107,10 +124,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label
-                htmlFor="login-username"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
+              <label htmlFor="login-username" className="saas-label">
                 ชื่อผู้ใช้
               </label>
               <div className="relative">
@@ -127,16 +141,13 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
                     if (errorMsg) setErrorMsg(null);
                   }}
                   placeholder="กรอกชื่อผู้ใช้"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:opacity-60"
+                  className="saas-input h-11 pl-10"
                 />
               </div>
             </div>
 
             <div>
-              <label
-                htmlFor="login-password"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
-              >
+              <label htmlFor="login-password" className="saas-label">
                 รหัสผ่าน
               </label>
               <div className="relative">
@@ -152,14 +163,14 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
                     if (errorMsg) setErrorMsg(null);
                   }}
                   placeholder="กรอกรหัสผ่าน"
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:opacity-60"
+                  className="saas-input h-11 pl-10 pr-11"
                 />
                 <button
                   type="button"
                   tabIndex={-1}
                   onClick={() => setShowPassword((s) => !s)}
                   aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -167,7 +178,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
             </div>
 
             <div className="flex items-center justify-between pt-0.5">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600 select-none">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
                 <input
                   type="checkbox"
                   checked={remember}
@@ -182,7 +193,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-sky-600/20 transition-all hover:bg-sky-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="saas-btn-primary mt-2 min-h-[46px] w-full shadow-sky-600/20"
             >
               <LogIn className="h-4 w-4" />
               {loading ? 'กำลังตรวจสอบข้อมูล...' : 'เข้าสู่ระบบ'}
@@ -190,8 +201,8 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
           </form>
         </div>
 
-        <div className="mt-5 flex items-center justify-center gap-1.5 text-xs text-slate-400">
-          <ShieldCheck className="h-3.5 w-3.5" />
+        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
           <span>SiamService POS v2 · เชื่อมต่อปลอดภัย</span>
         </div>
       </div>

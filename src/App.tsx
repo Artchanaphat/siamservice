@@ -647,7 +647,7 @@ export function App() {
               type="button"
               disabled={pwSaving}
               onClick={() => setPwOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -655,7 +655,7 @@ export function App() {
               type="submit"
               form="change-pw-form"
               disabled={pwSaving}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {pwSaving ? 'กำลังบันทึก...' : 'เปลี่ยนรหัสผ่าน'}
             </button>
@@ -664,9 +664,7 @@ export function App() {
       >
         <form id="change-pw-form" onSubmit={handleChangePassword} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)
-            </label>
+            <label className="saas-label">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
             <input
               type="password"
               required
@@ -674,20 +672,18 @@ export function App() {
               autoFocus
               value={pwNew}
               onChange={(e) => setPwNew(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              ยืนยันรหัสผ่านใหม่
-            </label>
+            <label className="saas-label">ยืนยันรหัสผ่านใหม่</label>
             <input
               type="password"
               required
               minLength={6}
               value={pwConfirm}
               onChange={(e) => setPwConfirm(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm"
+              className="saas-input"
             />
           </div>
         </form>
@@ -702,12 +698,12 @@ export function App() {
           {toasts.map((t) => (
             <div
               key={t.id}
-              className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${
+              className={`saas-card flex items-center gap-2.5 px-4 py-3 text-sm font-medium shadow-[var(--shadow-popover)] animate-[saas-modal-in_160ms_ease-out] ${
                 t.tone === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  ? 'border-emerald-200/90 bg-emerald-50/95 text-emerald-900'
                   : t.tone === 'error'
-                    ? 'border-rose-200 bg-rose-50 text-rose-900'
-                    : 'border-sky-200 bg-white text-slate-800'
+                    ? 'border-rose-200/90 bg-rose-50/95 text-rose-900'
+                    : 'border-slate-200/90 bg-white/95 text-slate-800'
               }`}
             >
               {t.tone === 'success' ? (

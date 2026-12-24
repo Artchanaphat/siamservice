@@ -67,10 +67,10 @@ const QUEUE_STATUS_META: Record<
   QueueStatus,
   { label: string; badge: string }
 > = {
-  wait: { label: 'รอตรวจ', badge: 'bg-amber-100 text-amber-800' },
-  check: { label: 'กำลังตรวจ', badge: 'bg-sky-100 text-sky-800' },
-  pass: { label: 'ผ่าน', badge: 'bg-emerald-100 text-emerald-800' },
-  fail: { label: 'ไม่ผ่าน', badge: 'bg-rose-100 text-rose-700' },
+  wait: { label: 'รอตรวจ', badge: 'saas-badge saas-badge-amber' },
+  check: { label: 'กำลังตรวจ', badge: 'saas-badge saas-badge-sky' },
+  pass: { label: 'ผ่าน', badge: 'saas-badge saas-badge-emerald' },
+  fail: { label: 'ไม่ผ่าน', badge: 'saas-badge saas-badge-rose' },
 };
 
 const DLT_STAGE_META: Record<
@@ -81,23 +81,23 @@ const DLT_STAGE_META: Record<
     label: 'รับเรื่อง',
     next: 'submitted',
     nextLabel: 'ยื่นขนส่งแล้ว',
-    badge: 'bg-slate-100 text-slate-700',
+    badge: 'saas-badge saas-badge-slate',
   },
   submitted: {
     label: 'ยื่นขนส่ง',
     next: 'plate',
     nextLabel: 'ได้ป้าย/เล่มแล้ว',
-    badge: 'bg-sky-100 text-sky-800',
+    badge: 'saas-badge saas-badge-sky',
   },
   plate: {
     label: 'รอป้าย-เล่ม',
     next: 'done',
     nextLabel: 'เสร็จสิ้น',
-    badge: 'bg-violet-100 text-violet-800',
+    badge: 'saas-badge saas-badge-violet',
   },
   done: {
     label: 'เสร็จสิ้น',
-    badge: 'bg-emerald-100 text-emerald-800',
+    badge: 'saas-badge saas-badge-emerald',
   },
 };
 
@@ -602,15 +602,15 @@ export function OperationsPage({
   return (
     <div className="space-y-5">
       {/* Header & Tabs */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="saas-page-header">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">ศูนย์ปฏิบัติการหน้าร้าน</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="saas-page-title">ศูนย์ปฏิบัติการหน้าร้าน</h1>
+          <p className="saas-page-subtitle">
             จัดการคิวตรวจสภาพ ติดตามสถานะงาน 5 ขั้นตอน และงานยื่นขนส่ง
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+        <div className="saas-tabs">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.key;
@@ -619,13 +619,9 @@ export function OperationsPage({
                 key={t.key}
                 type="button"
                 onClick={() => onTabChange(t.key)}
-                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-                  active
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                className={`saas-tab px-3.5 py-2 text-sm ${active ? 'saas-tab-active' : ''}`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
                 <span>{t.label}</span>
               </button>
             );
@@ -637,13 +633,13 @@ export function OperationsPage({
       {activeTab === 'queue' && (
         <div className="space-y-4">
           {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <input
                 type="date"
                 value={queueDate}
                 onChange={(e) => setQueueDate(e.target.value)}
-                className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-800 focus:border-sky-500 focus:bg-white focus:outline-none"
+                className="saas-input w-auto font-medium"
               />
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -652,13 +648,13 @@ export function OperationsPage({
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
                   placeholder="กรองทะเบียน / ชื่อ..."
-                  className="h-10 w-48 rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm focus:border-sky-500 focus:bg-white focus:outline-none sm:w-56"
+                  className="saas-input w-48 pl-9 sm:w-56"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void loadQueue()}
-                className="flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary"
               >
                 <RefreshCw className={`h-4 w-4 ${queueLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -668,7 +664,7 @@ export function OperationsPage({
             <button
               type="button"
               onClick={() => setAddQueueOpen(true)}
-              className="flex h-10 items-center gap-1.5 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-sky-700"
+              className="saas-btn-primary"
             >
               <Plus className="h-4 w-4" />
               เพิ่มรถเข้าคิว
@@ -684,22 +680,19 @@ export function OperationsPage({
               { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700' },
               { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-600' },
             ].map((s) => (
-              <div
-                key={s.label}
-                className="rounded-xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs"
-              >
-                <div className="text-xs font-medium text-slate-500">{s.label}</div>
-                <div className={`mt-1 text-2xl font-bold tabular-nums ${s.cls}`}>{s.val}</div>
+              <div key={s.label} className="saas-card px-4 py-3.5">
+                <div className="saas-kpi-label">{s.label}</div>
+                <div className={`saas-kpi-value mt-1 ${s.cls}`}>{s.val}</div>
               </div>
             ))}
           </div>
 
           {/* Queue List */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          <div className="saas-card overflow-hidden">
             {queueLoading && queueItems.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm text-slate-400">กำลังโหลดคิวตรวจสภาพ...</div>
+              <div className="saas-empty">กำลังโหลดคิวตรวจสภาพ...</div>
             ) : filteredQueue.length === 0 ? (
-              <div className="px-6 py-12 text-center text-sm text-slate-400">
+              <div className="saas-empty">
                 ยังไม่มีรถในคิวตรวจสภาพสำหรับวันที่ {formatDateThai(queueDate)}
               </div>
             ) : (
@@ -710,28 +703,24 @@ export function OperationsPage({
                   return (
                     <div
                       key={item.id}
-                      className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-bold text-slate-900">{item.plate}</span>
+                          <span className="text-base font-bold tracking-tight text-slate-900">{item.plate}</span>
                           {item.province && (
                             <span className="text-xs font-medium text-slate-500">{item.province}</span>
                           )}
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badge}`}>
-                            {meta.label}
-                          </span>
+                          <span className={meta.badge}>{meta.label}</span>
                           {Boolean(item.billed) && (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-                              เปิดบิลแล้ว
-                            </span>
+                            <span className="saas-badge saas-badge-emerald">เปิดบิลแล้ว</span>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
                           <span>{carTypeLabel(item.car_type)}</span>
                           {item.cust_name && <span>ลูกค้า: {item.cust_name}</span>}
                           {item.tel && <span>โทร: {item.tel}</span>}
-                          <span>เข้าคิว {formatTimeHM(item.created_at)} น.</span>
+                          <span className="tabular-nums">เข้าคิว {formatTimeHM(item.created_at)} น.</span>
                         </div>
                         {(item.note || item.retest_date) && (
                           <div className="text-xs text-slate-600">
@@ -751,7 +740,7 @@ export function OperationsPage({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'check')}
-                            className="inline-flex h-9 items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50"
+                            className="saas-btn-secondary min-h-[34px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                           >
                             <Play className="h-3.5 w-3.5" />
                             เริ่มตรวจ
@@ -762,7 +751,7 @@ export function OperationsPage({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'pass')}
-                            className="inline-flex h-9 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                            className="saas-btn-secondary min-h-[34px] border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             ผ่าน
@@ -782,7 +771,7 @@ export function OperationsPage({
                                 note: item.note || '',
                               })
                             }
-                            className="inline-flex h-9 items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                            className="saas-btn-secondary min-h-[34px] border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             ไม่ผ่าน
@@ -792,7 +781,7 @@ export function OperationsPage({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleOpenBillFromQueueClick(item)}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-sky-700 disabled:opacity-50"
+                          className="saas-btn-primary min-h-[34px] px-3.5 py-1.5 text-xs"
                         >
                           <Receipt className="h-3.5 w-3.5" />
                           {item.billed && item.bill_id ? 'ดูบิล' : 'เปิดบิล'}
@@ -810,8 +799,8 @@ export function OperationsPage({
       {/* TAB 2: TRACK (5-Step Pipeline) */}
       {activeTab === 'track' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="saas-tabs flex-wrap">
               {(
                 [
                   ['undelivered', 'ยังไม่ส่งมอบ'],
@@ -825,11 +814,7 @@ export function OperationsPage({
                   key={key}
                   type="button"
                   onClick={() => setTrackFilter(key)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    trackFilter === key
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+                  className={`saas-tab ${trackFilter === key ? 'saas-tab-active' : ''}`}
                 >
                   {label}
                 </button>
@@ -843,13 +828,13 @@ export function OperationsPage({
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
                   placeholder="ค้นหาเลขบิล / ทะเบียน..."
-                  className="h-9 w-48 rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs focus:border-sky-500 focus:bg-white focus:outline-none"
+                  className="saas-input h-9 w-48 pl-9 text-xs"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void loadBills()}
-                className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="saas-btn-secondary min-h-[36px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
                 รีเฟรช
@@ -858,13 +843,9 @@ export function OperationsPage({
           </div>
 
           {billsLoading && bills.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center text-sm text-slate-400">
-              กำลังโหลดรายการติดตามงาน...
-            </div>
+            <div className="saas-card saas-empty">กำลังโหลดรายการติดตามงาน...</div>
           ) : filteredTrackBills.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-12 text-center text-sm text-slate-400">
-              ไม่พบรายการงานตามเงื่อนไขที่เลือก
-            </div>
+            <div className="saas-card saas-empty">ไม่พบรายการงานตามเงื่อนไขที่เลือก</div>
           ) : (
             <div className="space-y-3">
               {filteredTrackBills.map((bill) => {
@@ -931,36 +912,41 @@ export function OperationsPage({
                 ];
 
                 const toneClass = {
-                  done: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-                  warn: 'border-amber-200 bg-amber-50 text-amber-800',
-                  fail: 'border-rose-200 bg-rose-50 text-rose-700',
-                  idle: 'border-slate-200 bg-slate-50 text-slate-600',
+                  done: 'border-emerald-200/80 bg-emerald-50/80 text-emerald-800',
+                  warn: 'border-amber-200/80 bg-amber-50/80 text-amber-800',
+                  fail: 'border-rose-200/80 bg-rose-50/80 text-rose-700',
+                  idle: 'border-slate-200/80 bg-slate-50 text-slate-600',
                   skip: 'border-slate-100 bg-slate-50/50 text-slate-400',
                 };
 
+                const dotClass = {
+                  done: 'bg-emerald-500',
+                  warn: 'bg-amber-500',
+                  fail: 'bg-rose-500',
+                  idle: 'bg-slate-300',
+                  skip: 'bg-slate-200',
+                };
+
                 return (
-                  <div
-                    key={bill.id}
-                    className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs"
-                  >
+                  <div key={bill.id} className="saas-card p-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-bold text-slate-900">
+                          <span className="text-base font-bold tracking-tight text-slate-900">
                             {bill.snapshot?.plate || 'ไม่ระบุทะเบียน'}
                           </span>
                           {bill.snapshot?.prov && (
                             <span className="text-xs text-slate-500">{bill.snapshot.prov}</span>
                           )}
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 tabular-nums">
+                          <span className="saas-badge saas-badge-slate">
                             {bill.bill_no || `#${bill.id}`}
                           </span>
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs font-medium text-slate-600">
                             {bill.snapshot?.name || 'ลูกค้าทั่วไป'}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-xs text-slate-400">
-                          ยอดสุทธิ {money(bill.total - bill.refund_total)} ฿ ·{' '}
+                        <div className="mt-1 text-xs text-slate-500 tabular-nums">
+                          ยอดสุทธิ <span className="font-semibold text-slate-700">{money(bill.total - bill.refund_total)} ฿</span> ·{' '}
                           {bill.items.map(([lbl]) => lbl).join(', ')}
                         </div>
                       </div>
@@ -979,7 +965,7 @@ export function OperationsPage({
                                 note: bill.insp_note || '',
                               })
                             }
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            className="saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs"
                           >
                             <ClipboardCheck className="h-3.5 w-3.5 text-sky-600" />
                             ผลตรวจ
@@ -989,11 +975,11 @@ export function OperationsPage({
                           type="button"
                           disabled={busyId === `del-${bill.id}`}
                           onClick={() => void handleToggleDelivered(bill)}
-                          className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                          className={
                             delivered
-                              ? 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                              : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                          }`}
+                              ? 'saas-btn-secondary min-h-[34px] px-3 py-1.5 text-xs'
+                              : 'saas-btn-success min-h-[34px] px-3 py-1.5 text-xs'
+                          }
                         >
                           <PackageCheck className="h-3.5 w-3.5" />
                           {delivered ? 'ยกเลิกส่งมอบ' : 'ส่งมอบแล้ว'}
@@ -1001,7 +987,7 @@ export function OperationsPage({
                         <button
                           type="button"
                           onClick={() => onOpenBill(bill.id)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                          className="saas-btn-secondary min-h-[34px] border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           เปิดบิล
@@ -1010,14 +996,17 @@ export function OperationsPage({
                     </div>
 
                     {/* 5-step pipeline */}
-                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
                       {steps.map((st) => (
                         <div
                           key={st.label}
-                          className={`rounded-xl border px-3 py-2 ${toneClass[st.tone]}`}
+                          className={`rounded-xl border px-3 py-2.5 transition-colors ${toneClass[st.tone]}`}
                         >
-                          <div className="text-[11px] font-semibold opacity-80">{st.label}</div>
-                          <div className="mt-0.5 truncate text-xs font-bold">{st.sub}</div>
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold opacity-85">
+                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass[st.tone]}`} />
+                            <span className="truncate">{st.label}</span>
+                          </div>
+                          <div className="mt-1 truncate text-xs font-bold tabular-nums">{st.sub}</div>
                         </div>
                       ))}
                     </div>
@@ -1032,38 +1021,36 @@ export function OperationsPage({
       {/* TAB 3: DLT JOBS */}
       {activeTab === 'dlt' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  ['all', `ทั้งหมด (${dltCounts.all})`],
-                  ['received', `รับเรื่อง (${dltCounts.received})`],
-                  ['submitted', `ยื่นขนส่ง (${dltCounts.submitted})`],
-                  ['plate', `รอป้าย-เล่ม (${dltCounts.plate})`],
-                  ['done', `เสร็จสิ้น (${dltCounts.done})`],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setDltStage(key)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    dltStage === key
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="saas-tabs flex-wrap">
+                {(
+                  [
+                    ['all', `ทั้งหมด (${dltCounts.all})`],
+                    ['received', `รับเรื่อง (${dltCounts.received})`],
+                    ['submitted', `ยื่นขนส่ง (${dltCounts.submitted})`],
+                    ['plate', `รอป้าย-เล่ม (${dltCounts.plate})`],
+                    ['done', `เสร็จสิ้น (${dltCounts.done})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDltStage(key)}
+                    className={`saas-tab tabular-nums ${dltStage === key ? 'saas-tab-active' : ''}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => setDltLateOnly((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold tabular-nums transition-colors ${
                   dltLateOnly
-                    ? 'bg-rose-600 text-white'
+                    ? 'bg-rose-600 text-white shadow-xs'
                     : dltCounts.late > 0
-                      ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100'
+                      ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100'
                       : 'bg-slate-100 text-slate-500'
                 }`}
               >
@@ -1075,29 +1062,29 @@ export function OperationsPage({
             <button
               type="button"
               onClick={() => void loadBills()}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="saas-btn-secondary min-h-[36px] px-3 text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
               รีเฟรช
             </button>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-            <table className="w-full min-w-[780px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold text-slate-500">
+          <div className="saas-table-wrap">
+            <table className="saas-table min-w-[780px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">บิล / วันที่</th>
-                  <th className="px-4 py-3">ทะเบียน / ลูกค้า</th>
-                  <th className="px-4 py-3">รายการขนส่ง</th>
-                  <th className="px-4 py-3">สถานะ</th>
-                  <th className="px-4 py-3">หมายเหตุ / เลขที่เอกสาร</th>
-                  <th className="px-4 py-3 text-right">จัดการ</th>
+                  <th>บิล / วันที่</th>
+                  <th>ทะเบียน / ลูกค้า</th>
+                  <th>รายการขนส่ง</th>
+                  <th>สถานะ</th>
+                  <th>หมายเหตุ / เลขที่เอกสาร</th>
+                  <th className="text-right">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {filteredDltRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-400">
+                    <td colSpan={6} className="py-12 text-center text-sm text-slate-400">
                       ไม่พบงานขนส่งตามเงื่อนไขที่เลือก
                     </td>
                   </tr>
@@ -1106,8 +1093,8 @@ export function OperationsPage({
                     const meta = DLT_STAGE_META[status];
                     const isBusy = busyId === `dlt-${bill.id}`;
                     return (
-                      <tr key={bill.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 align-top">
+                      <tr key={bill.id}>
+                        <td className="align-top">
                           <div className="font-semibold text-slate-900 tabular-nums">
                             {bill.bill_no || `#${bill.id}`}
                           </div>
@@ -1115,13 +1102,13 @@ export function OperationsPage({
                             {formatDateThai(bill.bill_at)}
                           </div>
                           {late.isLate && (
-                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                            <span className="saas-badge saas-badge-rose mt-1.5">
                               <Clock className="h-3 w-3" />
                               ล่าช้า {late.days} วัน
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 align-top">
+                        <td className="align-top">
                           <div className="font-bold text-slate-900">
                             {bill.snapshot?.plate || '–'}
                           </div>
@@ -1130,10 +1117,10 @@ export function OperationsPage({
                             {bill.snapshot?.tel ? ` · ${bill.snapshot.tel}` : ''}
                           </div>
                         </td>
-                        <td className="px-4 py-3 align-top text-xs text-slate-600">
+                        <td className="align-top text-xs text-slate-600">
                           {bill.items.map(([lbl]) => lbl).join(', ')}
                         </td>
-                        <td className="px-4 py-3 align-top">
+                        <td className="align-top">
                           <select
                             disabled={isBusy}
                             value={status}
@@ -1141,7 +1128,7 @@ export function OperationsPage({
                               void updateDltJob(bill, e.target.value as DltStatus)
                             }
                             aria-label={`เปลี่ยนสถานะงานขนส่ง ${bill.bill_no || bill.id}`}
-                            className={`rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold focus:border-sky-500 focus:outline-none ${meta.badge}`}
+                            className="saas-select h-8 w-auto min-w-[116px] py-0 text-xs font-semibold"
                           >
                             <option value="received">รับเรื่อง</option>
                             <option value="submitted">ยื่นขนส่ง</option>
@@ -1154,7 +1141,7 @@ export function OperationsPage({
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 align-top text-xs text-slate-600">
+                        <td className="align-top text-xs text-slate-600">
                           {job?.cert_no && <div>เลขใบรับรอง: {job.cert_no}</div>}
                           {job?.receipt_no && <div>เลขใบเสร็จขนส่ง: {job.receipt_no}</div>}
                           {job?.note && <div className="text-slate-500">{job.note}</div>}
@@ -1162,14 +1149,14 @@ export function OperationsPage({
                             <span className="text-slate-300">–</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 align-top text-right">
+                        <td className="align-top text-right">
                           <div className="flex flex-wrap justify-end gap-1.5">
                             {meta.next && (
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => void updateDltJob(bill, meta.next!)}
-                                className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+                                className="saas-btn-primary min-h-[32px] px-2.5 py-1 text-xs"
                               >
                                 {meta.nextLabel}
                               </button>
@@ -1185,14 +1172,14 @@ export function OperationsPage({
                                   note: job?.note || '',
                                 })
                               }
-                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs"
                             >
                               รายละเอียด
                             </button>
                             <button
                               type="button"
                               onClick={() => onOpenBill(bill.id)}
-                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-50"
+                              className="saas-btn-ghost min-h-[32px] px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
                             >
                               บิล
                             </button>
@@ -1220,7 +1207,7 @@ export function OperationsPage({
               type="button"
               disabled={savingQueue}
               onClick={() => setAddQueueOpen(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1228,7 +1215,7 @@ export function OperationsPage({
               type="submit"
               form="add-queue-form"
               disabled={savingQueue}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {savingQueue ? 'กำลังบันทึก...' : 'บันทึกเข้าคิว'}
             </button>
@@ -1238,9 +1225,7 @@ export function OperationsPage({
         <form id="add-queue-form" onSubmit={handleAddQueue} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                ทะเบียนรถ *
-              </label>
+              <label className="saas-label">ทะเบียนรถ *</label>
               <input
                 type="text"
                 required
@@ -1248,31 +1233,27 @@ export function OperationsPage({
                 value={qPlate}
                 onChange={(e) => setQPlate(e.target.value)}
                 placeholder="เช่น กข 1234"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                จังหวัด
-              </label>
+              <label className="saas-label">จังหวัด</label>
               <input
                 type="text"
                 value={qProv}
                 onChange={(e) => setQProv(e.target.value)}
                 placeholder="เช่น นราธิวาส"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-input"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              ประเภทรถ
-            </label>
+            <label className="saas-label">ประเภทรถ</label>
             <select
               value={qCarType}
               onChange={(e) => setQCarType(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+              className="saas-select"
             >
               {CAR_TYPES.map(([code, label]) => (
                 <option key={code} value={code}>
@@ -1284,41 +1265,35 @@ export function OperationsPage({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                ชื่อลูกค้า
-              </label>
+              <label className="saas-label">ชื่อลูกค้า</label>
               <input
                 type="text"
                 value={qCustName}
                 onChange={(e) => setQCustName(e.target.value)}
                 placeholder="ชื่อ-นามสกุล (ไม่บังคับ)"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                เบอร์โทร
-              </label>
+              <label className="saas-label">เบอร์โทร</label>
               <input
                 type="tel"
                 value={qTel}
                 onChange={(e) => setQTel(e.target.value)}
                 placeholder="08x-xxx-xxxx"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-input"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              หมายเหตุ
-            </label>
+            <label className="saas-label">หมายเหตุ</label>
             <input
               type="text"
               value={qNote}
               onChange={(e) => setQNote(e.target.value)}
               placeholder="รายละเอียดเพิ่มเติม..."
-              className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+              className="saas-input"
             />
           </div>
         </form>
@@ -1343,7 +1318,7 @@ export function OperationsPage({
               type="button"
               disabled={savingInsp}
               onClick={() => setInspModal(null)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1351,7 +1326,7 @@ export function OperationsPage({
               type="submit"
               form="insp-result-form"
               disabled={savingInsp}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {savingInsp ? 'กำลังบันทึก...' : 'บันทึกผลตรวจ'}
             </button>
@@ -1364,10 +1339,10 @@ export function OperationsPage({
               <button
                 type="button"
                 onClick={() => setInspModal({ ...inspModal, result: 'pass' })}
-                className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${
+                className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${
                   inspModal.result === 'pass'
                     ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                    : 'border-slate-200 text-slate-600'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 ผ่านการตรวจ
@@ -1375,10 +1350,10 @@ export function OperationsPage({
               <button
                 type="button"
                 onClick={() => setInspModal({ ...inspModal, result: 'fail' })}
-                className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${
+                className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${
                   inspModal.result === 'fail'
                     ? 'border-rose-500 bg-rose-50 text-rose-700'
-                    : 'border-slate-200 text-slate-600'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 ไม่ผ่านการตรวจ
@@ -1388,9 +1363,7 @@ export function OperationsPage({
             {inspModal.result === 'fail' && (
               <>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    สาเหตุที่ไม่ผ่าน
-                  </label>
+                  <label className="saas-label">สาเหตุที่ไม่ผ่าน</label>
                   <input
                     type="text"
                     value={inspModal.reason}
@@ -1398,34 +1371,30 @@ export function OperationsPage({
                       setInspModal({ ...inspModal, reason: e.target.value })
                     }
                     placeholder="เช่น ไฟหน้าไม่ติด, ควันดำเกินค่ามาตรฐาน"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                    className="saas-input"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    วันนัดตรวจซ้ำ
-                  </label>
+                  <label className="saas-label">วันนัดตรวจซ้ำ</label>
                   <input
                     type="date"
                     value={inspModal.retest}
                     onChange={(e) =>
                       setInspModal({ ...inspModal, retest: e.target.value })
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                    className="saas-input"
                   />
                 </div>
               </>
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                หมายเหตุเพิ่มเติม
-              </label>
+              <label className="saas-label">หมายเหตุเพิ่มเติม</label>
               <textarea
                 rows={2}
                 value={inspModal.note}
                 onChange={(e) => setInspModal({ ...inspModal, note: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-textarea"
               />
             </div>
           </form>
@@ -1449,7 +1418,7 @@ export function OperationsPage({
               type="button"
               disabled={savingDlt}
               onClick={() => setDltModal(null)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="saas-btn-secondary"
             >
               ยกเลิก
             </button>
@@ -1457,7 +1426,7 @@ export function OperationsPage({
               type="submit"
               form="dlt-detail-form"
               disabled={savingDlt}
-              className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+              className="saas-btn-primary"
             >
               {savingDlt ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
             </button>
@@ -1467,15 +1436,13 @@ export function OperationsPage({
         {dltModal && (
           <form id="dlt-detail-form" onSubmit={handleSaveDltModal} className="space-y-3.5">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                สถานะงานขนส่ง
-              </label>
+              <label className="saas-label">สถานะงานขนส่ง</label>
               <select
                 value={dltModal.status}
                 onChange={(e) =>
                   setDltModal({ ...dltModal, status: e.target.value as DltStatus })
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-select"
               >
                 <option value="received">รับเรื่อง</option>
                 <option value="submitted">ยื่นขนส่ง</option>
@@ -1484,36 +1451,30 @@ export function OperationsPage({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                เลขใบรับรอง / หนังสือรับรอง
-              </label>
+              <label className="saas-label">เลขใบรับรอง / หนังสือรับรอง</label>
               <input
                 type="text"
                 value={dltModal.certNo}
                 onChange={(e) => setDltModal({ ...dltModal, certNo: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                เลขใบเสร็จขนส่ง
-              </label>
+              <label className="saas-label">เลขใบเสร็จขนส่ง</label>
               <input
                 type="text"
                 value={dltModal.receiptNo}
                 onChange={(e) => setDltModal({ ...dltModal, receiptNo: e.target.value })}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                หมายเหตุ
-              </label>
+              <label className="saas-label">หมายเหตุ</label>
               <textarea
                 rows={2}
                 value={dltModal.note}
                 onChange={(e) => setDltModal({ ...dltModal, note: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                className="saas-textarea"
               />
             </div>
           </form>

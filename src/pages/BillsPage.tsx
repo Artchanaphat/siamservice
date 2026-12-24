@@ -247,7 +247,6 @@ export function BillsPage({
           : 0;
 
     return bills.filter((b) => {
-      // Status filter
       if (statusFilter === 'open' && b.status !== 'open') return false;
       if (statusFilter === 'paid' && b.status !== 'paid') return false;
       if (statusFilter === 'void' && b.status !== 'void') return false;
@@ -255,7 +254,6 @@ export function BillsPage({
         return false;
       }
 
-      // Date filter (bypass when actively searching)
       if (!q && dateRange !== 'all') {
         if (dateRange === 'today') {
           if (toIsoDate(b.bill_at) !== todayIso) return false;
@@ -265,7 +263,6 @@ export function BillsPage({
         }
       }
 
-      // Text search
       if (q) {
         const snap = b.snapshot || {};
         const hay = [
@@ -462,11 +459,11 @@ export function BillsPage({
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Page Header */}
+      <div className="saas-page-header mb-0">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">รายการบิลทั้งหมด</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="saas-page-title">รายการบิลทั้งหมด</h1>
+          <p className="saas-page-subtitle">
             ตรวจสอบสถานะการชำระเงิน ยืนยันเงินโอน พิมพ์ใบเสร็จ และจัดการเอกสาร
           </p>
         </div>
@@ -474,7 +471,7 @@ export function BillsPage({
           type="button"
           onClick={() => void loadBills()}
           disabled={loading}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          className="saas-btn-secondary"
         >
           <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
           รีเฟรช
@@ -482,54 +479,30 @@ export function BillsPage({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              ['all', `ทั้งหมด (${counts.all})`],
-              ['open', `ค้างชำระ (${counts.open})`],
-              ['pending_transfer', `โอนรอตรวจ (${counts.pendingTr})`],
-              ['paid', `ชำระแล้ว (${counts.paid})`],
-              ['void', `ยกเลิก (${counts.voided})`],
-            ] as Array<[StatusFilter, string]>
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setStatusFilter(key)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                statusFilter === key
-                  ? 'bg-sky-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="ค้นหาเลขบิล, ทะเบียนรถ, ชื่อลูกค้า, เบอร์โทร..."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-9 text-sm focus:border-sky-500 focus:bg-white focus:outline-none"
-            />
-            {localSearch && (
+      <div className="saas-card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="saas-tabs flex-wrap">
+            {(
+              [
+                ['all', `ทั้งหมด (${counts.all})`],
+                ['open', `ค้างชำระ (${counts.open})`],
+                ['pending_transfer', `โอนรอตรวจ (${counts.pendingTr})`],
+                ['paid', `ชำระแล้ว (${counts.paid})`],
+                ['void', `ยกเลิก (${counts.voided})`],
+              ] as Array<[StatusFilter, string]>
+            ).map(([key, label]) => (
               <button
+                key={key}
                 type="button"
-                onClick={() => setLocalSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                onClick={() => setStatusFilter(key)}
+                className={`saas-tab ${statusFilter === key ? 'saas-tab-active text-sky-700' : ''}`}
               >
-                <X className="h-4 w-4" />
+                {label}
               </button>
-            )}
+            ))}
           </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs">
+          <div className="saas-tabs">
             {(
               [
                 ['today', 'วันนี้'],
@@ -542,14 +515,33 @@ export function BillsPage({
                 key={k}
                 type="button"
                 onClick={() => setDateRange(k)}
-                className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
-                  dateRange === k ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
+                className={`saas-tab ${dateRange === k ? 'saas-tab-active' : ''}`}
               >
                 {lbl}
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={localSearch}
+            onChange={(e) => setLocalSearch(e.target.value)}
+            placeholder="ค้นหาเลขบิล, ทะเบียนรถ, ชื่อลูกค้า, เบอร์โทร..."
+            className="saas-input pl-10 pr-9"
+          />
+          {localSearch && (
+            <button
+              type="button"
+              onClick={() => setLocalSearch('')}
+              aria-label="ล้างคำค้นหา"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -564,7 +556,7 @@ export function BillsPage({
       )}
 
       {/* Bill Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="saas-table-wrap">
         {loading && bills.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-400">กำลังโหลดรายการบิล...</div>
         ) : filteredBills.length === 0 ? (
@@ -572,129 +564,121 @@ export function BillsPage({
             ไม่พบบิลที่ตรงกับเงื่อนไขการค้นหา
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">เลขบิล / วันที่</th>
-                  <th className="px-4 py-3">ทะเบียน / ลูกค้า</th>
-                  <th className="px-4 py-3">รายการ</th>
-                  <th className="px-4 py-3 text-right">ยอดสุทธิ</th>
-                  <th className="px-4 py-3 text-center">สถานะ</th>
-                  <th className="px-4 py-3 text-right">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredBills.map((b) => {
-                  const split = billSplit(b);
-                  const snap = b.snapshot || {};
-                  const itemsSummary = (b.items || [])
-                    .map(([lbl]) => lbl)
-                    .slice(0, 2)
-                    .join(', ');
-                  const moreCount = Math.max(0, (b.items || []).length - 2);
-                  return (
-                    <tr
-                      key={b.id}
-                      onClick={() => setSelectedBill(b)}
-                      className="cursor-pointer transition-colors hover:bg-sky-50/40"
+          <table className="saas-table min-w-[760px]">
+            <thead>
+              <tr>
+                <th>เลขบิล / วันที่</th>
+                <th>ทะเบียน / ลูกค้า</th>
+                <th>รายการ</th>
+                <th className="text-right">ยอดสุทธิ</th>
+                <th className="text-center">สถานะ</th>
+                <th className="text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredBills.map((b) => {
+                const split = billSplit(b);
+                const snap = b.snapshot || {};
+                const itemsSummary = (b.items || [])
+                  .map(([lbl]) => lbl)
+                  .slice(0, 2)
+                  .join(', ');
+                const moreCount = Math.max(0, (b.items || []).length - 2);
+                return (
+                  <tr
+                    key={b.id}
+                    onClick={() => setSelectedBill(b)}
+                    className="cursor-pointer"
+                  >
+                    <td className="align-top">
+                      <div className="font-semibold text-slate-900">{receiptNumber(b)}</div>
+                      <div className="text-xs text-slate-500 tabular-nums">
+                        {formatDateThai(b.bill_at)} {formatTimeHM(b.bill_at)}
+                      </div>
+                    </td>
+                    <td className="align-top">
+                      <div className="font-semibold text-slate-900">
+                        {snap.plate || '–'} {snap.prov || ''}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {(snap.prefix || 'คุณ') + (snap.name || '-')}
+                        {snap.tel ? ` · ${snap.tel}` : ''}
+                      </div>
+                    </td>
+                    <td className="max-w-[220px] align-top text-xs text-slate-600">
+                      <div className="truncate">
+                        {itemsSummary || '–'}
+                        {moreCount > 0 ? ` +${moreCount}` : ''}
+                      </div>
+                      {b.delivered_at && (
+                        <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                          <FileCheck2 className="h-3 w-3" />
+                          ส่งมอบแล้ว
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-right align-top">
+                      <div className="font-bold tabular-nums text-slate-900">
+                        {money(split.netTotal)}
+                      </div>
+                      {b.status !== 'void' && split.debt > 0.004 && (
+                        <div className="text-xs font-medium tabular-nums text-rose-600">
+                          ค้าง {money(split.debt)}
+                        </div>
+                      )}
+                    </td>
+                    <td className="text-center align-top">
+                      {b.status === 'void' ? (
+                        <span className="saas-badge saas-badge-slate">ยกเลิก</span>
+                      ) : split.pendingTransfer > 0.004 ? (
+                        <span className="saas-badge saas-badge-amber">
+                          <Clock className="h-3 w-3" />
+                          รอตรวจโอน
+                        </span>
+                      ) : split.debt > 0.004 ? (
+                        <span className="saas-badge saas-badge-rose">ค้างชำระ</span>
+                      ) : (
+                        <span className="saas-badge saas-badge-emerald">ชำระแล้ว</span>
+                      )}
+                    </td>
+                    <td
+                      className="text-right align-top"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-semibold text-slate-900">{receiptNumber(b)}</div>
-                        <div className="text-xs text-slate-500">
-                          {formatDateThai(b.bill_at)} {formatTimeHM(b.bill_at)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-semibold text-slate-900">
-                          {snap.plate || '–'} {snap.prov || ''}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {(snap.prefix || 'คุณ') + (snap.name || '-')}
-                          {snap.tel ? ` · ${snap.tel}` : ''}
-                        </div>
-                      </td>
-                      <td className="max-w-[220px] px-4 py-3 align-top text-xs text-slate-600">
-                        <div className="truncate">
-                          {itemsSummary || '–'}
-                          {moreCount > 0 ? ` +${moreCount}` : ''}
-                        </div>
-                        {b.delivered_at && (
-                          <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                            <FileCheck2 className="h-3 w-3" />
-                            ส่งมอบแล้ว
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right align-top">
-                        <div className="font-bold tabular-nums text-slate-900">
-                          {money(split.netTotal)}
-                        </div>
+                      <div className="inline-flex items-center gap-1">
                         {b.status !== 'void' && split.debt > 0.004 && (
-                          <div className="text-xs font-medium tabular-nums text-rose-600">
-                            ค้าง {money(split.debt)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center align-top">
-                        {b.status === 'void' ? (
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                            ยกเลิก
-                          </span>
-                        ) : split.pendingTransfer > 0.004 ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                            <Clock className="h-3 w-3" />
-                            รอตรวจโอน
-                          </span>
-                        ) : split.debt > 0.004 ? (
-                          <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
-                            ค้างชำระ
-                          </span>
-                        ) : (
-                          <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                            ชำระแล้ว
-                          </span>
-                        )}
-                      </td>
-                      <td
-                        className="px-4 py-3 text-right align-top"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center gap-1">
-                          {b.status !== 'void' && split.debt > 0.004 && (
-                            <button
-                              type="button"
-                              onClick={() => setPayBill(b)}
-                              title="รับชำระเพิ่ม"
-                              className="rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                            >
-                              รับเงิน
-                            </button>
-                          )}
                           <button
                             type="button"
-                            onClick={() => setPrintBill(b)}
-                            title="พิมพ์ใบเสร็จ A4"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            onClick={() => setPayBill(b)}
+                            title="รับชำระเพิ่ม"
+                            className="saas-btn-ghost min-h-[32px] bg-sky-50 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                           >
-                            <Printer className="h-4 w-4" />
+                            รับเงิน
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBill(b)}
-                            title="ดูรายละเอียด"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setPrintBill(b)}
+                          title="พิมพ์ใบเสร็จ A4"
+                          className="saas-btn-secondary min-h-[32px] w-8 px-0"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBill(b)}
+                          title="ดูรายละเอียด"
+                          className="saas-btn-secondary min-h-[32px] w-8 px-0"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </div>
 
@@ -708,22 +692,16 @@ export function BillsPage({
             <div className="flex flex-wrap items-center gap-2">
               <span>บิลเลขที่ {receiptNumber(selectedBill)}</span>
               {selectedBill.status === 'void' ? (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-500">
-                  ยกเลิกแล้ว
-                </span>
+                <span className="saas-badge saas-badge-slate">ยกเลิกแล้ว</span>
               ) : selectedSplit && selectedSplit.debt > 0.004 ? (
-                <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                <span className="saas-badge saas-badge-rose">
                   ค้างชำระ {money(selectedSplit.debt)} ฿
                 </span>
               ) : (
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                  ชำระครบแล้ว
-                </span>
+                <span className="saas-badge saas-badge-emerald">ชำระครบแล้ว</span>
               )}
               {selectedBill.delivered_at && (
-                <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
-                  ส่งมอบเอกสารแล้ว
-                </span>
+                <span className="saas-badge saas-badge-sky">ส่งมอบเอกสารแล้ว</span>
               )}
             </div>
           ) : undefined
@@ -754,7 +732,7 @@ export function BillsPage({
                 <button
                   type="button"
                   onClick={() => setPayBill(selectedBill)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-sky-700"
+                  className="saas-btn-primary text-xs"
                 >
                   <Banknote className="h-4 w-4" />
                   รับชำระเพิ่ม
@@ -764,7 +742,7 @@ export function BillsPage({
               <button
                 type="button"
                 onClick={() => setPrintBill(selectedBill)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="saas-btn-secondary text-xs"
               >
                 <Printer className="h-4 w-4 text-sky-600" />
                 พิมพ์ใบเสร็จ A4
@@ -777,9 +755,9 @@ export function BillsPage({
                   setSelectedBill(null);
                   onCopyToNewBill(target);
                 }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="saas-btn-secondary text-xs"
               >
-                <Copy className="h-4 w-4 text-indigo-600" />
+                <Copy className="h-4 w-4 text-violet-600" />
                 เปิดบิลใหม่ (Copy ข้อมูล)
               </button>
 
@@ -788,10 +766,10 @@ export function BillsPage({
                   type="button"
                   disabled={busyAction === 'deliver'}
                   onClick={handleToggleDelivered}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold disabled:opacity-50 ${
+                  className={`saas-btn-secondary text-xs ${
                     selectedBill.delivered_at
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      : ''
                   }`}
                 >
                   <FileCheck2 className="h-4 w-4" />
@@ -802,7 +780,7 @@ export function BillsPage({
 
             {/* Customer & Vehicle Snapshot */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-sm">
+              <div className="saas-card-muted p-4 text-sm">
                 <div className="text-xs font-semibold text-slate-400">ข้อมูลลูกค้า</div>
                 <div className="mt-1 font-semibold text-slate-900">
                   {(selectedBill.snapshot?.prefix || 'คุณ') + (selectedBill.snapshot?.name || '–')}
@@ -815,7 +793,7 @@ export function BillsPage({
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-sm">
+              <div className="saas-card-muted p-4 text-sm">
                 <div className="text-xs font-semibold text-slate-400">ข้อมูลรถ</div>
                 <div className="mt-1 font-semibold text-slate-900">
                   {selectedBill.snapshot?.plate || '–'} {selectedBill.snapshot?.prov || ''}
@@ -832,44 +810,44 @@ export function BillsPage({
             </div>
 
             {/* Line Items Table */}
-            <div className="overflow-hidden rounded-xl border border-slate-200/80">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold text-slate-500">
+            <div className="saas-table-wrap shadow-none">
+              <table className="saas-table">
+                <thead>
                   <tr>
-                    <th className="px-3.5 py-2.5 text-left">รายการ</th>
-                    <th className="px-3.5 py-2.5 text-right">จำนวนเงิน (บาท)</th>
+                    <th>รายการ</th>
+                    <th className="text-right">จำนวนเงิน (บาท)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {(selectedBill.items || []).map(([lbl, amt], i) => (
                     <tr key={`${lbl}-${i}`}>
-                      <td className="px-3.5 py-2 text-slate-700">{lbl}</td>
-                      <td className="px-3.5 py-2 text-right font-medium tabular-nums text-slate-900">
+                      <td>{lbl}</td>
+                      <td className="text-right font-medium tabular-nums text-slate-900">
                         {money(amt)}
                       </td>
                     </tr>
                   ))}
                   {selectedBill.discount > 0 && (
                     <tr>
-                      <td className="px-3.5 py-2 text-rose-600">ส่วนลด</td>
-                      <td className="px-3.5 py-2 text-right font-medium tabular-nums text-rose-600">
+                      <td className="text-rose-600">ส่วนลด</td>
+                      <td className="text-right font-medium tabular-nums text-rose-600">
                         -{money(selectedBill.discount)}
                       </td>
                     </tr>
                   )}
                   {selectedBill.refund_total > 0 && (
                     <tr>
-                      <td className="px-3.5 py-2 text-amber-700">คืนเงิน / ปรับลดยอด</td>
-                      <td className="px-3.5 py-2 text-right font-medium tabular-nums text-amber-700">
+                      <td className="text-amber-700">คืนเงิน / ปรับลดยอด</td>
+                      <td className="text-right font-medium tabular-nums text-amber-700">
                         -{money(selectedBill.refund_total)}
                       </td>
                     </tr>
                   )}
                 </tbody>
-                <tfoot className="border-t border-slate-200 bg-slate-50/70 font-semibold">
+                <tfoot className="border-t border-slate-200 bg-slate-50/80 font-semibold">
                   <tr>
-                    <td className="px-3.5 py-2.5 text-slate-700">รวมสุทธิ</td>
-                    <td className="px-3.5 py-2.5 text-right text-base tabular-nums text-sky-700">
+                    <td className="px-4 py-3 text-slate-700">รวมสุทธิ</td>
+                    <td className="px-4 py-3 text-right text-base tabular-nums text-sky-700">
                       {money(selectedSplit.netTotal)} ฿
                     </td>
                   </tr>
@@ -902,7 +880,7 @@ export function BillsPage({
                     return (
                       <div
                         key={p.id}
-                        className={`rounded-xl border p-3 text-sm ${
+                        className={`rounded-xl border p-3.5 text-sm ${
                           isRejected
                             ? 'border-slate-200 bg-slate-50/60 opacity-70'
                             : pending
@@ -917,24 +895,20 @@ export function BillsPage({
                                 {p.kind === 'refund' ? '-' : ''}
                                 {money(p.amount)} บาท
                               </span>
-                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                              <span className="saas-badge saas-badge-slate">
                                 {p.kind === 'refund' ? `คืนเงิน (${p.method})` : p.method}
                               </span>
                               {isRejected ? (
-                                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                                <span className="saas-badge saas-badge-rose">
                                   ปฏิเสธแล้ว ({p.reject_reason || '-'})
                                 </span>
                               ) : pending ? (
-                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                                  รอตรวจเงินโอน
-                                </span>
+                                <span className="saas-badge saas-badge-amber">รอตรวจเงินโอน</span>
                               ) : (
-                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                  ยืนยันแล้ว
-                                </span>
+                                <span className="saas-badge saas-badge-emerald">ยืนยันแล้ว</span>
                               )}
                             </div>
-                            <div className="mt-0.5 text-xs text-slate-500">
+                            <div className="mt-1 text-xs text-slate-500">
                               {formatDateTimeThai(p.paid_at)} · รับโดย {p.by_name || '-'}
                               {p.verified_by ? ` · ตรวจโดย ${p.verified_by}` : ''}
                             </div>
@@ -946,7 +920,7 @@ export function BillsPage({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleVerifyPayment(p)}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                className="saas-btn-success min-h-[34px] px-3 text-xs"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 ยืนยันเงินเข้า
@@ -958,7 +932,7 @@ export function BillsPage({
                                   setRejectingPayId(p.id);
                                   setRejectReason('ไม่พบยอดเงินเข้าบัญชี');
                                 }}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                                className="saas-btn-secondary min-h-[34px] border-rose-200 px-3 text-xs text-rose-600 hover:bg-rose-50"
                               >
                                 <XCircle className="h-3.5 w-3.5" />
                                 ไม่พบยอด
@@ -974,13 +948,13 @@ export function BillsPage({
                               value={rejectReason}
                               onChange={(e) => setRejectReason(e.target.value)}
                               placeholder="ระบุเหตุผลที่ปฏิเสธ"
-                              className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs"
+                              className="saas-input h-9 flex-1 text-xs"
                             />
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => setRejectingPayId(null)}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"
+                              className="saas-btn-secondary min-h-[34px] px-3 text-xs"
                             >
                               ยกเลิก
                             </button>
@@ -988,7 +962,7 @@ export function BillsPage({
                               type="button"
                               disabled={busy}
                               onClick={() => handleRejectPayment(p)}
-                              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                              className="saas-btn-danger min-h-[34px] px-3 text-xs"
                             >
                               ยืนยันปฏิเสธ
                             </button>
@@ -1023,7 +997,7 @@ export function BillsPage({
                     type="button"
                     disabled={uploadingFile}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="saas-btn-secondary min-h-[34px] px-3 text-xs"
                   >
                     <Upload className="h-3.5 w-3.5 text-sky-600" />
                     {uploadingFile ? 'กำลังอัปโหลด...' : 'แนบไฟล์'}
@@ -1080,7 +1054,7 @@ export function BillsPage({
                         setReqAmount('');
                         setReqReason('');
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                      className="saas-btn-secondary min-h-[34px] border-amber-200 bg-amber-50 px-3 text-xs text-amber-800 hover:bg-amber-100"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       ขอคืนเงิน
@@ -1091,7 +1065,7 @@ export function BillsPage({
                         setReqFormKind('void');
                         setReqReason('');
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                      className="saas-btn-secondary min-h-[34px] border-rose-200 bg-rose-50 px-3 text-xs text-rose-700 hover:bg-rose-100"
                     >
                       <Ban className="h-3.5 w-3.5" />
                       ขอยกเลิกบิล
@@ -1101,29 +1075,29 @@ export function BillsPage({
               </div>
 
               {reqFormKind && (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="saas-card-muted space-y-3 p-4">
                   <div className="text-xs font-semibold text-slate-800">
                     {reqFormKind === 'void' ? 'ส่งคำขอยกเลิกบิล' : 'ส่งคำขอคืนเงินลูกค้า'}
                   </div>
                   {reqFormKind === 'refund' && (
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="mb-1 block text-xs text-slate-600">จำนวนเงินคืน (บาท)</label>
+                        <label className="saas-label">จำนวนเงินคืน (บาท)</label>
                         <input
                           type="text"
                           inputMode="decimal"
                           value={reqAmount}
                           onChange={(e) => setReqAmount(e.target.value)}
                           placeholder="0.00"
-                          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-right text-sm tabular-nums"
+                          className="saas-input h-9 text-right tabular-nums"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs text-slate-600">ช่องทางคืนเงิน</label>
+                        <label className="saas-label">ช่องทางคืนเงิน</label>
                         <select
                           value={reqMethod}
                           onChange={(e) => setReqMethod(e.target.value)}
-                          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                          className="saas-select h-9"
                         >
                           <option value="เงินสด">เงินสด</option>
                           <option value="โอน">โอน</option>
@@ -1132,20 +1106,20 @@ export function BillsPage({
                     </div>
                   )}
                   <div>
-                    <label className="mb-1 block text-xs text-slate-600">เหตุผล</label>
+                    <label className="saas-label">เหตุผล</label>
                     <input
                       type="text"
                       value={reqReason}
                       onChange={(e) => setReqReason(e.target.value)}
                       placeholder="ระบุเหตุผลที่ชัดเจน"
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className="saas-input h-9"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setReqFormKind(null)}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"
+                      className="saas-btn-secondary min-h-[34px] px-3 text-xs"
                     >
                       ยกเลิก
                     </button>
@@ -1153,7 +1127,7 @@ export function BillsPage({
                       type="button"
                       disabled={busyAction === 'req-submit'}
                       onClick={handleSubmitRequest}
-                      className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                      className="saas-btn-danger min-h-[34px] px-3.5 text-xs"
                     >
                       {busyAction === 'req-submit' ? 'กำลังส่ง...' : 'ส่งคำขอ'}
                     </button>
@@ -1178,12 +1152,12 @@ export function BillsPage({
                                 : `ขอคืนเงิน ${money(req.amount)} บาท (${req.method})`}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] ${
+                              className={`saas-badge ${
                                 req.status === 'approved'
-                                  ? 'bg-emerald-100 text-emerald-700'
+                                  ? 'saas-badge-emerald'
                                   : req.status === 'rejected'
-                                    ? 'bg-rose-100 text-rose-700'
-                                    : 'bg-amber-100 text-amber-800'
+                                    ? 'saas-badge-rose'
+                                    : 'saas-badge-amber'
                               }`}
                             >
                               {req.status === 'approved'
@@ -1205,7 +1179,7 @@ export function BillsPage({
                               type="button"
                               disabled={busy}
                               onClick={() => handleDecideRequest(req, true)}
-                              className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              className="saas-btn-success min-h-[32px] px-3 text-xs"
                             >
                               อนุมัติ
                             </button>
@@ -1213,7 +1187,7 @@ export function BillsPage({
                               type="button"
                               disabled={busy}
                               onClick={() => handleDecideRequest(req, false)}
-                              className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                              className="saas-btn-secondary min-h-[32px] border-rose-200 px-3 text-xs text-rose-600 hover:bg-rose-50"
                             >
                               ไม่อนุมัติ
                             </button>

@@ -758,27 +758,23 @@ export function NewBillPage({
 
   return (
     <div className="pb-28 lg:pb-8">
-      {/* Top Mode Toggle & Page Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      {/* Page Header & Segmented Mode Switch */}
+      <div className="saas-page-header">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">เปิดบิลใหม่</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="saas-page-title">เปิดบิลใหม่</h1>
+          <p className="saas-page-subtitle">
             สาขา {branch?.name || 'ยังไม่เลือกสาขา'} · พนักงาน {user.name}
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+        <div className="saas-tabs flex-wrap">
           <button
             type="button"
             onClick={() => {
               setMode('full');
               setOverrides(new Set());
             }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-              mode === 'full'
-                ? 'bg-white text-sky-700 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className={`saas-tab py-2 ${mode === 'full' ? 'saas-tab-active text-sky-700' : ''}`}
           >
             <Sparkles className="h-4 w-4" />
             บริการครบวงจร (ภาษี / พ.ร.บ. / ตรอ. / ประกัน)
@@ -789,10 +785,10 @@ export function NewBillPage({
               setMode('insp');
               setOverrides(new Set());
             }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+            className={`saas-tab py-2 ${
               mode === 'insp'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-emerald-600 text-white shadow-xs hover:text-white'
+                : ''
             }`}
           >
             <ClipboardCheck className="h-4 w-4" />
@@ -803,7 +799,7 @@ export function NewBillPage({
 
       {/* Prefill Notice */}
       {prefill && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/80 px-4 py-3 text-sm text-sky-900">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-sky-600" />
             <span>
@@ -818,7 +814,7 @@ export function NewBillPage({
               onClearPrefill();
               resetForm();
             }}
-            className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100"
+            className="saas-btn-secondary min-h-[32px] px-2.5 py-1 text-xs text-sky-700"
           >
             <X className="h-3.5 w-3.5" />
             ล้างข้อมูล
@@ -840,7 +836,7 @@ export function NewBillPage({
               setSearchOpen(true);
             }}
             placeholder="ค้นหารถหรือลูกค้าเดิม (พิมพ์ทะเบียน, ชื่อ, หรือเบอร์โทร) เพื่อเติมข้อมูลอัตโนมัติ..."
-            className="h-11 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+            className="saas-input h-11 rounded-2xl pl-10 pr-10 shadow-[var(--shadow-card)]"
           />
           {searchText && (
             <button
@@ -858,7 +854,7 @@ export function NewBillPage({
         </div>
 
         {searchOpen && searchText.trim().length >= 2 && (
-          <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+          <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
             {searching ? (
               <div className="px-4 py-3 text-xs text-slate-400">กำลังค้นหา...</div>
             ) : searchResults.length === 0 ? (
@@ -875,7 +871,7 @@ export function NewBillPage({
                       e.preventDefault();
                       applySearchPick(item);
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50/70"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold text-slate-900">
@@ -883,9 +879,7 @@ export function NewBillPage({
                       </div>
                       <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
                     </div>
-                    <span className="shrink-0 rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700">
-                      เลือกใช้
-                    </span>
+                    <span className="saas-badge saas-badge-sky shrink-0">เลือกใช้</span>
                   </button>
                 ))}
               </div>
@@ -896,274 +890,270 @@ export function NewBillPage({
 
       {/* Main 2-Column POS Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        {/* Left: Form Inputs */}
+        {/* Left: Form Sections */}
         <div className="space-y-5 lg:col-span-8">
           {/* Card 1: Vehicle & Customer */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between">
+          <section className="saas-card overflow-hidden">
+            <div className="saas-section-header">
               <div className="flex items-center gap-2">
-                <Car className="h-4 w-4 text-sky-600" />
-                <h2 className="text-sm font-semibold text-slate-900">
-                  ข้อมูลรถและลูกค้า
-                </h2>
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                  <Car className="h-4 w-4" />
+                </span>
+                <h2 className="text-sm font-semibold text-slate-900">ข้อมูลรถและลูกค้า</h2>
               </div>
               {customerId && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                <span className="saas-badge saas-badge-emerald">
                   <User className="h-3 w-3" />
                   ลูกค้าเดิม #{customerId}
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  ทะเบียนรถ <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={plate}
-                  onChange={(e) => setPlate(e.target.value)}
-                  placeholder="เช่น กข 1234"
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                />
-              </div>
+            <div className="p-5">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className="saas-label">
+                    ทะเบียนรถ <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={plate}
+                    onChange={(e) => setPlate(e.target.value)}
+                    placeholder="เช่น กข 1234"
+                    className="saas-input font-semibold"
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  จังหวัด <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  list="siam-province-list"
-                  value={province}
-                  onChange={(e) => setProvince(e.target.value)}
-                  placeholder="นราธิวาส"
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                />
-                <datalist id="siam-province-list">
-                  {COMMON_PROVINCES.map((p) => (
-                    <option key={p} value={p} />
-                  ))}
-                </datalist>
-              </div>
+                <div>
+                  <label className="saas-label">
+                    จังหวัด <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    list="siam-province-list"
+                    value={province}
+                    onChange={(e) => setProvince(e.target.value)}
+                    placeholder="นราธิวาส"
+                    className="saas-input"
+                  />
+                  <datalist id="siam-province-list">
+                    {COMMON_PROVINCES.map((p) => (
+                      <option key={p} value={p} />
+                    ))}
+                  </datalist>
+                </div>
 
-              <div className="sm:col-span-2 lg:col-span-1">
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  ประเภทรถ <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={carType}
-                  onChange={(e) => {
-                    setCarType(e.target.value as CarTypeCode);
-                    setOverrides(new Set());
-                  }}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                >
-                  {CAR_TYPES.map(([code, label]) => (
-                    <option key={code} value={code}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Customer Name + Phone */}
-              <div className="sm:col-span-2 lg:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  ชื่อลูกค้า <span className="text-rose-500">*</span>
-                </label>
-                <div className="flex gap-2">
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <label className="saas-label">
+                    ประเภทรถ <span className="text-rose-500">*</span>
+                  </label>
                   <select
-                    value={prefix}
-                    onChange={(e) => setPrefix(e.target.value)}
-                    className="h-10 w-24 shrink-0 rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                    value={carType}
+                    onChange={(e) => {
+                      setCarType(e.target.value as CarTypeCode);
+                      setOverrides(new Set());
+                    }}
+                    className="saas-select"
                   >
-                    <option value="คุณ">คุณ</option>
-                    <option value="นาย">นาย</option>
-                    <option value="นาง">นาง</option>
-                    <option value="น.ส.">น.ส.</option>
-                    <option value="หจก.">หจก.</option>
-                    <option value="บจก.">บจก.</option>
+                    {CAR_TYPES.map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
-                  <input
-                    type="text"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="ชื่อ"
-                    className="h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  />
-                  <input
-                    type="text"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    placeholder="นามสกุล (ไม่บังคับ)"
-                    className="hidden h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 sm:block"
-                  />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">เบอร์โทร</label>
-                <input
-                  type="tel"
-                  value={tel}
-                  onChange={(e) => setTel(e.target.value)}
-                  placeholder="08x-xxx-xxxx"
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                />
-              </div>
-            </div>
-
-            {/* Full mode: CC/Weight + Reg Date + Tax Exp inline */}
-            {mode === 'full' && (
-              <div className="mt-3.5 grid grid-cols-1 gap-3.5 border-t border-slate-100 pt-3.5 sm:grid-cols-3">
-                {(sizeKind === 'cc' || sizeKind === 'moto' || sizeKind === 'evmoto') && (
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      ขนาดเครื่องยนต์ (CC)
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={cc}
-                      onChange={(e) => setCc(e.target.value)}
-                      placeholder={sizeKind === 'moto' ? 'เช่น 125' : 'เช่น 1500'}
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                    />
-                  </div>
-                )}
-
-                {(sizeKind === 'kg' || sizeKind === 'ev') && (
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      น้ำหนักรถ (กก.)
-                    </label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      value={weightKg}
-                      onChange={(e) => setWeightKg(e.target.value)}
-                      placeholder="เช่น 1650"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    วันจดทะเบียน
+                {/* Customer Name + Phone */}
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <label className="saas-label">
+                    ชื่อลูกค้า <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
-                    value={regDate}
-                    onChange={(e) => setRegDate(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
-                  />
+                  <div className="flex gap-2">
+                    <select
+                      value={prefix}
+                      onChange={(e) => setPrefix(e.target.value)}
+                      className="saas-select w-24 shrink-0 px-2"
+                    >
+                      <option value="คุณ">คุณ</option>
+                      <option value="นาย">นาย</option>
+                      <option value="นาง">นาง</option>
+                      <option value="น.ส.">น.ส.</option>
+                      <option value="หจก.">หจก.</option>
+                      <option value="บจก.">บจก.</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      placeholder="ชื่อ"
+                      className="saas-input flex-1"
+                    />
+                    <input
+                      type="text"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      placeholder="นามสกุล (ไม่บังคับ)"
+                      className="saas-input hidden flex-1 sm:block"
+                    />
+                  </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    วันสิ้นอายุภาษีเดิม
-                  </label>
+                  <label className="saas-label">เบอร์โทร</label>
                   <input
-                    type="date"
-                    value={taxExp}
-                    onChange={(e) => setTaxExp(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                    type="tel"
+                    value={tel}
+                    onChange={(e) => setTel(e.target.value)}
+                    placeholder="08x-xxx-xxxx"
+                    className="saas-input"
                   />
                 </div>
               </div>
-            )}
 
-            {/* Collapsible Optional Details Drawer */}
-            <div className="mt-3.5 border-t border-slate-100 pt-3">
-              <button
-                type="button"
-                onClick={() => setShowOptionalDetails((s) => !s)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-sky-700"
-              >
-                {showOptionalDetails ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-                ข้อมูลเพิ่มเติม (ยี่ห้อ/รุ่น, ที่อยู่, เลขบัตร{mode === 'insp' ? ', วันจดทะเบียน' : ''})
-              </button>
-
-              {showOptionalDetails && (
-                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-xs text-slate-600">ยี่ห้อรถ</label>
-                    <input
-                      type="text"
-                      value={brand}
-                      onChange={(e) => setBrand(e.target.value)}
-                      placeholder="เช่น Toyota, Honda"
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-slate-600">รุ่นรถ</label>
-                    <input
-                      type="text"
-                      value={model}
-                      onChange={(e) => setModel(e.target.value)}
-                      placeholder="เช่น Revo, Click"
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-slate-600">สีรถ</label>
-                    <input
-                      type="text"
-                      value={color}
-                      onChange={(e) => setColor(e.target.value)}
-                      placeholder="เช่น ขาว, เทา"
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                    />
-                  </div>
-                  {mode === 'insp' && (
+              {/* Full mode: CC/Weight + Reg Date + Tax Exp inline */}
+              {mode === 'full' && (
+                <div className="mt-4 grid grid-cols-1 gap-3.5 border-t border-slate-100 pt-4 sm:grid-cols-3">
+                  {(sizeKind === 'cc' || sizeKind === 'moto' || sizeKind === 'evmoto') && (
                     <div>
-                      <label className="mb-1 block text-xs text-slate-600">วันจดทะเบียน</label>
+                      <label className="saas-label">ขนาดเครื่องยนต์ (CC)</label>
                       <input
-                        type="date"
-                        value={regDate}
-                        onChange={(e) => setRegDate(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                        type="number"
+                        inputMode="numeric"
+                        value={cc}
+                        onChange={(e) => setCc(e.target.value)}
+                        placeholder={sizeKind === 'moto' ? 'เช่น 125' : 'เช่น 1500'}
+                        className="saas-input tabular-nums"
                       />
                     </div>
                   )}
+
+                  {(sizeKind === 'kg' || sizeKind === 'ev') && (
+                    <div>
+                      <label className="saas-label">น้ำหนักรถ (กก.)</label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        value={weightKg}
+                        onChange={(e) => setWeightKg(e.target.value)}
+                        placeholder="เช่น 1650"
+                        className="saas-input tabular-nums"
+                      />
+                    </div>
+                  )}
+
                   <div>
-                    <label className="mb-1 block text-xs text-slate-600">เลขบัตรประชาชน</label>
+                    <label className="saas-label">วันจดทะเบียน</label>
                     <input
-                      type="text"
-                      value={idCard}
-                      onChange={(e) => setIdCard(e.target.value)}
-                      placeholder="13 หลัก"
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                      type="date"
+                      value={regDate}
+                      onChange={(e) => setRegDate(e.target.value)}
+                      className="saas-input"
                     />
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs text-slate-600">ที่อยู่ลูกค้า</label>
+
+                  <div>
+                    <label className="saas-label">วันสิ้นอายุภาษีเดิม</label>
                     <input
-                      type="text"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด"
-                      className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                      type="date"
+                      value={taxExp}
+                      onChange={(e) => setTaxExp(e.target.value)}
+                      className="saas-input"
                     />
                   </div>
                 </div>
               )}
+
+              {/* Collapsible Optional Details Drawer */}
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalDetails((s) => !s)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-sky-700"
+                >
+                  {showOptionalDetails ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                  ข้อมูลเพิ่มเติม (ยี่ห้อ/รุ่น, ที่อยู่, เลขบัตร{mode === 'insp' ? ', วันจดทะเบียน' : ''})
+                </button>
+
+                {showOptionalDetails && (
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="saas-label">ยี่ห้อรถ</label>
+                      <input
+                        type="text"
+                        value={brand}
+                        onChange={(e) => setBrand(e.target.value)}
+                        placeholder="เช่น Toyota, Honda"
+                        className="saas-input h-9"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">รุ่นรถ</label>
+                      <input
+                        type="text"
+                        value={model}
+                        onChange={(e) => setModel(e.target.value)}
+                        placeholder="เช่น Revo, Click"
+                        className="saas-input h-9"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">สีรถ</label>
+                      <input
+                        type="text"
+                        value={color}
+                        onChange={(e) => setColor(e.target.value)}
+                        placeholder="เช่น ขาว, เทา"
+                        className="saas-input h-9"
+                      />
+                    </div>
+                    {mode === 'insp' && (
+                      <div>
+                        <label className="saas-label">วันจดทะเบียน</label>
+                        <input
+                          type="date"
+                          value={regDate}
+                          onChange={(e) => setRegDate(e.target.value)}
+                          className="saas-input h-9"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <label className="saas-label">เลขบัตรประชาชน</label>
+                      <input
+                        type="text"
+                        value={idCard}
+                        onChange={(e) => setIdCard(e.target.value)}
+                        placeholder="13 หลัก"
+                        className="saas-input h-9"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="saas-label">ที่อยู่ลูกค้า</label>
+                      <input
+                        type="text"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด"
+                        className="saas-input h-9"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
 
           {/* Card 2: Service Calculation */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <section className="saas-card overflow-hidden">
+            <div className="saas-section-header">
               <div className="flex items-center gap-2">
-                <Calculator className="h-4 w-4 text-sky-600" />
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                  <Calculator className="h-4 w-4" />
+                </span>
                 <h2 className="text-sm font-semibold text-slate-900">
                   {mode === 'insp' ? 'ค่าตรวจสภาพรถ (ตรอ.)' : 'คำนวณภาษี · พ.ร.บ. · ตรวจสภาพ'}
                 </h2>
@@ -1173,7 +1163,7 @@ export function NewBillPage({
                 <button
                   type="button"
                   onClick={resetAutoCalc}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100"
+                  className="saas-btn-ghost min-h-[32px] text-xs font-semibold text-sky-700"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   คำนวณอัตโนมัติใหม่
@@ -1181,383 +1171,369 @@ export function NewBillPage({
               )}
             </div>
 
-            {taxBreakdown.note && (
-              <div className="mb-4 rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
-                {taxBreakdown.note}
-                {overrides.size > 0 && (
-                  <span className="ml-2 font-medium text-amber-700">(มีการแก้ไขยอดเอง)</span>
-                )}
-              </div>
-            )}
+            <div className="p-5">
+              {taxBreakdown.note && (
+                <div className="saas-card-muted mb-4 px-3.5 py-2.5 text-xs text-slate-600">
+                  {taxBreakdown.note}
+                  {overrides.size > 0 && (
+                    <span className="ml-2 font-semibold text-amber-700">(มีการแก้ไขยอดเอง)</span>
+                  )}
+                </div>
+              )}
 
-            {mode === 'insp' ? (
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    ค่าตรวจสภาพ (บาท)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={inspAmt}
-                    onChange={(e) => setManualField('insp', setInspAmt, e.target.value)}
-                    placeholder="200"
-                    className="h-11 w-full rounded-xl border border-slate-200 px-3 text-right text-base font-bold tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">หมายเหตุ</label>
-                  <input
-                    type="text"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="เช่น ตรวจสภาพอย่างเดียว"
-                    className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Service Checkboxes */}
-                <div className="flex flex-wrap gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={wantTax}
-                      onChange={(e) => {
-                        setWantTax(e.target.checked);
-                        setOverrides((prev) => {
-                          const next = new Set(prev);
-                          next.delete('tax');
-                          next.delete('late');
-                          next.delete('taxFee');
-                          return next;
-                        });
-                      }}
-                      className="h-4 w-4 rounded border-slate-300 text-sky-600"
-                    />
-                    ต่อภาษีประจำปี
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={wantInsp ?? taxBreakdown.insp > 0}
-                      onChange={(e) => {
-                        setWantInsp(e.target.checked);
-                        setOverrides((prev) => {
-                          const next = new Set(prev);
-                          next.delete('insp');
-                          return next;
-                        });
-                      }}
-                      className="h-4 w-4 rounded border-slate-300 text-sky-600"
-                    />
-                    ตรวจสภาพ ตรอ.
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={wantPrb}
-                      onChange={(e) => {
-                        setWantPrb(e.target.checked);
-                        setOverrides((prev) => {
-                          const next = new Set(prev);
-                          next.delete('prb');
-                          next.delete('prbFee');
-                          return next;
-                        });
-                      }}
-                      className="h-4 w-4 rounded border-slate-300 text-sky-600"
-                    />
-                    พ.ร.บ.
-                  </label>
-                </div>
-
-                {/* Primary Fee Grid */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {mode === 'insp' ? (
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">
-                      ค่าภาษีรถ
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={taxAmt}
-                      onChange={(e) => setManualField('tax', setTaxAmt, e.target.value)}
-                      placeholder="0"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">
-                      ค่าปรับล่าช้า
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={lateAmt}
-                      onChange={(e) => setManualField('late', setLateAmt, e.target.value)}
-                      placeholder="0"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">
-                      ค่าฝากต่อภาษี
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={taxFeeAmt}
-                      onChange={(e) => setManualField('taxFee', setTaxFeeAmt, e.target.value)}
-                      placeholder="0"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">
-                      ค่าตรวจสภาพ
-                    </label>
+                    <label className="saas-label">ค่าตรวจสภาพ (บาท)</label>
                     <input
                       type="text"
                       inputMode="decimal"
                       value={inspAmt}
                       onChange={(e) => setManualField('insp', setInspAmt, e.target.value)}
-                      placeholder="0"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none"
+                      placeholder="200"
+                      className="saas-input h-11 text-right text-base font-bold tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">
+                    <label className="saas-label">หมายเหตุ</label>
+                    <input
+                      type="text"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="เช่น ตรวจสภาพอย่างเดียว"
+                      className="saas-input h-11"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Service Checkboxes */}
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={wantTax}
+                        onChange={(e) => {
+                          setWantTax(e.target.checked);
+                          setOverrides((prev) => {
+                            const next = new Set(prev);
+                            next.delete('tax');
+                            next.delete('late');
+                            next.delete('taxFee');
+                            return next;
+                          });
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                      />
+                      ต่อภาษีประจำปี
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={wantInsp ?? taxBreakdown.insp > 0}
+                        onChange={(e) => {
+                          setWantInsp(e.target.checked);
+                          setOverrides((prev) => {
+                            const next = new Set(prev);
+                            next.delete('insp');
+                            return next;
+                          });
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                      />
+                      ตรวจสภาพ ตรอ.
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={wantPrb}
+                        onChange={(e) => {
+                          setWantPrb(e.target.checked);
+                          setOverrides((prev) => {
+                            const next = new Set(prev);
+                            next.delete('prb');
+                            next.delete('prbFee');
+                            return next;
+                          });
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                      />
                       พ.ร.บ.
                     </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={prbAmt}
-                      onChange={(e) => setManualField('prb', setPrbAmt, e.target.value)}
-                      placeholder="0"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none"
-                    />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600">
-                      ค่าต่อ พ.ร.บ.
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={prbFeeAmt}
-                      onChange={(e) => setManualField('prbFee', setPrbFeeAmt, e.target.value)}
-                      placeholder="0"
-                      className="h-10 w-full rounded-xl border border-slate-200 px-3 text-right text-sm font-semibold tabular-nums focus:border-sky-500 focus:outline-none"
-                    />
+
+                  {/* Primary Fee Grid */}
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="saas-label">ค่าภาษีรถ</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={taxAmt}
+                        onChange={(e) => setManualField('tax', setTaxAmt, e.target.value)}
+                        placeholder="0"
+                        className="saas-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">ค่าปรับล่าช้า</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={lateAmt}
+                        onChange={(e) => setManualField('late', setLateAmt, e.target.value)}
+                        placeholder="0"
+                        className="saas-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">ค่าฝากต่อภาษี</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={taxFeeAmt}
+                        onChange={(e) => setManualField('taxFee', setTaxFeeAmt, e.target.value)}
+                        placeholder="0"
+                        className="saas-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">ค่าตรวจสภาพ</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={inspAmt}
+                        onChange={(e) => setManualField('insp', setInspAmt, e.target.value)}
+                        placeholder="0"
+                        className="saas-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">พ.ร.บ.</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={prbAmt}
+                        onChange={(e) => setManualField('prb', setPrbAmt, e.target.value)}
+                        placeholder="0"
+                        className="saas-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="saas-label">ค่าต่อ พ.ร.บ.</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={prbFeeAmt}
+                        onChange={(e) => setManualField('prbFee', setPrbFeeAmt, e.target.value)}
+                        placeholder="0"
+                        className="saas-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Expandable Sub-sections */}
+                  <div className="space-y-2 border-t border-slate-100 pt-3">
+                    {/* Transfer / Move / Color */}
+                    <div className="overflow-hidden rounded-xl border border-slate-200/80">
+                      <button
+                        type="button"
+                        onClick={() => setShowTransferSection((s) => !s)}
+                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <FileText className="h-3.5 w-3.5 text-sky-600" />
+                          งานโอน / ย้าย / เปลี่ยนสี / งานทะเบียน
+                        </span>
+                        {showTransferSection ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400" />
+                        )}
+                      </button>
+                      {showTransferSection && (
+                        <div className="grid grid-cols-2 gap-3 border-t border-slate-100 bg-slate-50/40 p-3.5 sm:grid-cols-4">
+                          {[
+                            ['ค่าโอน', transferFee, setTransferFee],
+                            ['ค่าย้าย', moveFee, setMoveFee],
+                            ['ค่าเปลี่ยนสี', colorChangeFee, setColorChangeFee],
+                            ['ค่าตรวจสภาพโอน', transferInspFee, setTransferInspFee],
+                            ['ค่าเรื่อง', paperworkFee, setPaperworkFee],
+                            ['ค่าอากรแสตมป์', stampDutyFee, setStampDutyFee],
+                            ['ค่าบริการ', serviceFee, setServiceFee],
+                          ].map(([lbl, val, setter]) => (
+                            <div key={lbl as string}>
+                              <label className="saas-label">{lbl as string}</label>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={val as string}
+                                onChange={(e) => (setter as (v: string) => void)(e.target.value)}
+                                placeholder="0"
+                                className="saas-input h-9 text-right tabular-nums"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Voluntary Insurance */}
+                    <div className="overflow-hidden rounded-xl border border-slate-200/80">
+                      <button
+                        type="button"
+                        onClick={() => setShowInsuranceSection((s) => !s)}
+                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Shield className="h-3.5 w-3.5 text-violet-600" />
+                          ประกันภาคสมัครใจ (ชั้น 1 / 2+ / 3+)
+                        </span>
+                        {showInsuranceSection ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400" />
+                        )}
+                      </button>
+                      {showInsuranceSection && (
+                        <div className="grid grid-cols-1 gap-3 border-t border-slate-100 bg-slate-50/40 p-3.5 sm:grid-cols-3">
+                          <div>
+                            <label className="saas-label">บริษัทประกัน</label>
+                            <input
+                              type="text"
+                              value={insCompany}
+                              onChange={(e) => setInsCompany(e.target.value)}
+                              placeholder="เช่น วิริยะ, เมืองไทย"
+                              className="saas-input h-9"
+                            />
+                          </div>
+                          <div>
+                            <label className="saas-label">เบี้ยประกันเต็ม</label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={insFull}
+                              onChange={(e) => setInsFull(e.target.value)}
+                              placeholder="0"
+                              className="saas-input h-9 text-right tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="saas-label">มัดจำ/เก็บวันนี้ (ว่าง = เต็ม)</label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={insDeposit}
+                              onChange={(e) => setInsDeposit(e.target.value)}
+                              placeholder="เก็บเต็ม"
+                              className="saas-input h-9 text-right tabular-nums"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Extra items / Discount / Pick date / Note */}
+                    <div className="overflow-hidden rounded-xl border border-slate-200/80">
+                      <button
+                        type="button"
+                        onClick={() => setShowExtraSection((s) => !s)}
+                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        <span>ค่าใช้จ่ายอื่นๆ · ส่วนลด · วันนัดรับ · หมายเหตุ</span>
+                        {showExtraSection ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400" />
+                        )}
+                      </button>
+                      {showExtraSection && (
+                        <div className="space-y-3 border-t border-slate-100 bg-slate-50/40 p-3.5">
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={extra1Label}
+                                onChange={(e) => setExtra1Label(e.target.value)}
+                                placeholder="รายการอื่นๆ 1"
+                                className="saas-input h-9 flex-1"
+                              />
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={extra1Amt}
+                                onChange={(e) => setExtra1Amt(e.target.value)}
+                                placeholder="0"
+                                className="saas-input h-9 w-28 text-right tabular-nums"
+                              />
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={extra2Label}
+                                onChange={(e) => setExtra2Label(e.target.value)}
+                                placeholder="รายการอื่นๆ 2"
+                                className="saas-input h-9 flex-1"
+                              />
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={extra2Amt}
+                                onChange={(e) => setExtra2Amt(e.target.value)}
+                                placeholder="0"
+                                className="saas-input h-9 w-28 text-right tabular-nums"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div>
+                              <label className="saas-label">ส่วนลด (บาท)</label>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={discountAmt}
+                                onChange={(e) => setDiscountAmt(e.target.value)}
+                                placeholder="0"
+                                className="saas-input h-9 text-right tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="saas-label">วันนัดรับเอกสาร</label>
+                              <input
+                                type="date"
+                                value={pickDate}
+                                onChange={(e) => setPickDate(e.target.value)}
+                                className="saas-input h-9"
+                              />
+                            </div>
+                            <div>
+                              <label className="saas-label">หมายเหตุบิล</label>
+                              <input
+                                type="text"
+                                value={note}
+                                onChange={(e) => setNote(e.target.value)}
+                                placeholder="หมายเหตุเพิ่มเติม"
+                                className="saas-input h-9"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-
-                {/* Expandable Sub-sections: Transfer/DLT, Voluntary Insurance, Extra/Discount */}
-                <div className="space-y-2 border-t border-slate-100 pt-3">
-                  {/* Transfer / Move / Color */}
-                  <div className="rounded-xl border border-slate-200/80">
-                    <button
-                      type="button"
-                      onClick={() => setShowTransferSection((s) => !s)}
-                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <FileText className="h-3.5 w-3.5 text-sky-600" />
-                        งานโอน / ย้าย / เปลี่ยนสี / งานทะเบียน
-                      </span>
-                      {showTransferSection ? (
-                        <ChevronUp className="h-4 w-4 text-slate-400" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-slate-400" />
-                      )}
-                    </button>
-                    {showTransferSection && (
-                      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-3.5 sm:grid-cols-4">
-                        {[
-                          ['ค่าโอน', transferFee, setTransferFee],
-                          ['ค่าย้าย', moveFee, setMoveFee],
-                          ['ค่าเปลี่ยนสี', colorChangeFee, setColorChangeFee],
-                          ['ค่าตรวจสภาพโอน', transferInspFee, setTransferInspFee],
-                          ['ค่าเรื่อง', paperworkFee, setPaperworkFee],
-                          ['ค่าอากรแสตมป์', stampDutyFee, setStampDutyFee],
-                          ['ค่าบริการ', serviceFee, setServiceFee],
-                        ].map(([lbl, val, setter]) => (
-                          <div key={lbl as string}>
-                            <label className="mb-1 block text-xs text-slate-600">
-                              {lbl as string}
-                            </label>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={val as string}
-                              onChange={(e) => (setter as (v: string) => void)(e.target.value)}
-                              placeholder="0"
-                              className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-right text-sm tabular-nums"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Voluntary Insurance */}
-                  <div className="rounded-xl border border-slate-200/80">
-                    <button
-                      type="button"
-                      onClick={() => setShowInsuranceSection((s) => !s)}
-                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Shield className="h-3.5 w-3.5 text-indigo-600" />
-                        ประกันภาคสมัครใจ (ชั้น 1 / 2+ / 3+)
-                      </span>
-                      {showInsuranceSection ? (
-                        <ChevronUp className="h-4 w-4 text-slate-400" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-slate-400" />
-                      )}
-                    </button>
-                    {showInsuranceSection && (
-                      <div className="grid grid-cols-1 gap-3 border-t border-slate-100 p-3.5 sm:grid-cols-3">
-                        <div>
-                          <label className="mb-1 block text-xs text-slate-600">บริษัทประกัน</label>
-                          <input
-                            type="text"
-                            value={insCompany}
-                            onChange={(e) => setInsCompany(e.target.value)}
-                            placeholder="เช่น วิริยะ, เมืองไทย"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs text-slate-600">เบี้ยประกันเต็ม</label>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={insFull}
-                            onChange={(e) => setInsFull(e.target.value)}
-                            placeholder="0"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-right text-sm tabular-nums"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs text-slate-600">
-                            มัดจำ/เก็บวันนี้ (ว่าง = เต็ม)
-                          </label>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={insDeposit}
-                            onChange={(e) => setInsDeposit(e.target.value)}
-                            placeholder="เก็บเต็ม"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-right text-sm tabular-nums"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Extra items / Discount / Pick date / Note */}
-                  <div className="rounded-xl border border-slate-200/80">
-                    <button
-                      type="button"
-                      onClick={() => setShowExtraSection((s) => !s)}
-                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <span>ค่าใช้จ่ายอื่นๆ · ส่วนลด · วันนัดรับ · หมายเหตุ</span>
-                      {showExtraSection ? (
-                        <ChevronUp className="h-4 w-4 text-slate-400" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-slate-400" />
-                      )}
-                    </button>
-                    {showExtraSection && (
-                      <div className="space-y-3 border-t border-slate-100 p-3.5">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={extra1Label}
-                              onChange={(e) => setExtra1Label(e.target.value)}
-                              placeholder="รายการอื่นๆ 1"
-                              className="h-9 flex-1 rounded-lg border border-slate-200 px-2.5 text-sm"
-                            />
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={extra1Amt}
-                              onChange={(e) => setExtra1Amt(e.target.value)}
-                              placeholder="0"
-                              className="h-9 w-28 rounded-lg border border-slate-200 px-2.5 text-right text-sm tabular-nums"
-                            />
-                          </div>
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={extra2Label}
-                              onChange={(e) => setExtra2Label(e.target.value)}
-                              placeholder="รายการอื่นๆ 2"
-                              className="h-9 flex-1 rounded-lg border border-slate-200 px-2.5 text-sm"
-                            />
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={extra2Amt}
-                              onChange={(e) => setExtra2Amt(e.target.value)}
-                              placeholder="0"
-                              className="h-9 w-28 rounded-lg border border-slate-200 px-2.5 text-right text-sm tabular-nums"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                          <div>
-                            <label className="mb-1 block text-xs text-slate-600">ส่วนลด (บาท)</label>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={discountAmt}
-                              onChange={(e) => setDiscountAmt(e.target.value)}
-                              placeholder="0"
-                              className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-right text-sm tabular-nums"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-xs text-slate-600">วันนัดรับเอกสาร</label>
-                            <input
-                              type="date"
-                              value={pickDate}
-                              onChange={(e) => setPickDate(e.target.value)}
-                              className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-xs text-slate-600">หมายเหตุบิล</label>
-                            <input
-                              type="text"
-                              value={note}
-                              onChange={(e) => setNote(e.target.value)}
-                              placeholder="หมายเหตุเพิ่มเติม"
-                              className="h-9 w-full rounded-lg border border-slate-200 px-2.5 text-sm"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </section>
 
           {/* Card 3: Payment Section */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <section className="saas-card overflow-hidden">
+            <div className="saas-section-header">
               <div className="flex items-center gap-2">
-                <Banknote className="h-4 w-4 text-emerald-600" />
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <Banknote className="h-4 w-4" />
+                </span>
                 <h2 className="text-sm font-semibold text-slate-900">รับชำระเงิน</h2>
               </div>
               <button
@@ -1567,227 +1543,226 @@ export function NewBillPage({
                   setPayAmounts({ cash: '', transfer: '', card: '' });
                   setShowQr(false);
                 }}
-                className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                className="text-xs font-medium text-slate-500 transition-colors hover:text-slate-900"
               >
                 ยังไม่รับเงิน (ออกใบแจ้งหนี้)
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {PAY_METHODS.map((opt) => {
-                const Icon = opt.icon;
-                const active = selectedMethods.has(opt.key);
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => togglePayMethod(opt.key)}
-                    aria-pressed={active}
-                    className={`flex min-h-[50px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                      active
-                        ? 'border-sky-600 bg-sky-50 text-sky-700 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
-                    <span>{opt.display}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedMethods.size > 0 && (
-              <div className="mt-3 space-y-2.5">
-                {PAY_METHODS.filter((m) => selectedMethods.has(m.key)).map((opt) => {
+            <div className="p-5">
+              <div className="grid grid-cols-3 gap-2.5">
+                {PAY_METHODS.map((opt) => {
                   const Icon = opt.icon;
+                  const active = selectedMethods.has(opt.key);
                   return (
-                    <div
+                    <button
                       key={opt.key}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                      type="button"
+                      onClick={() => togglePayMethod(opt.key)}
+                      aria-pressed={active}
+                      className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all active:scale-[0.99] sm:text-sm ${
+                        active
+                          ? 'border-sky-500 bg-sky-50/90 text-sky-700 ring-2 ring-sky-500/20'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
                     >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex min-w-[110px] items-center gap-1.5 text-sm font-medium text-slate-700">
-                          <Icon className="h-4 w-4 text-sky-600" />
-                          {opt.display}
-                        </span>
-                        <div className="relative min-w-[130px] flex-1">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={payAmounts[opt.key]}
-                            onChange={(e) =>
-                              setPayAmounts((prev) => ({ ...prev, [opt.key]: e.target.value }))
-                            }
-                            placeholder="0.00"
-                            className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-3 pr-10 text-right text-sm font-semibold tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none"
-                          />
-                          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-                            บาท
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => fillFullBalance(opt.key)}
-                          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-sky-700 hover:bg-sky-50"
-                        >
-                          เต็มยอด
-                        </button>
-                        {opt.key === 'transfer' && shop.promptpay && (
-                          <button
-                            type="button"
-                            onClick={() => setShowQr((s) => !s)}
-                            className="inline-flex h-10 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                          >
-                            <QrCode className="h-3.5 w-3.5" />
-                            QR
-                          </button>
-                        )}
-                      </div>
-                      {opt.key === 'transfer' && (
-                        <p className="mt-1.5 text-xs text-amber-700">
-                          ยอดโอนจะเข้าสถานะรอตรวจสอบ สามารถยืนยันเงินเข้าบัญชีได้ในหน้ารายการบิล
-                        </p>
-                      )}
-                    </div>
+                      <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} />
+                      <span>{opt.display}</span>
+                    </button>
                   );
                 })}
               </div>
-            )}
 
-            {showQr && qrSvg && (
-              <div className="mt-3 flex flex-col items-center rounded-2xl border border-sky-200 bg-white p-4 text-center">
-                <div className="text-xs font-semibold text-sky-700">พร้อมเพย์ PromptPay</div>
-                <div className="my-2 h-40 w-40" dangerouslySetInnerHTML={{ __html: qrSvg }} />
-                <div className="text-base font-bold tabular-nums text-slate-900">
-                  {money(qrAmount)} บาท
+              {selectedMethods.size > 0 && (
+                <div className="mt-3.5 space-y-2.5">
+                  {PAY_METHODS.filter((m) => selectedMethods.has(m.key)).map((opt) => {
+                    const Icon = opt.icon;
+                    return (
+                      <div key={opt.key} className="saas-card-muted p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex min-w-[110px] items-center gap-1.5 text-sm font-semibold text-slate-700">
+                            <Icon className="h-4 w-4 text-sky-600" />
+                            {opt.display}
+                          </span>
+                          <div className="relative min-w-[130px] flex-1">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={payAmounts[opt.key]}
+                              onChange={(e) =>
+                                setPayAmounts((prev) => ({ ...prev, [opt.key]: e.target.value }))
+                              }
+                              placeholder="0.00"
+                              className="saas-input pr-11 text-right font-semibold tabular-nums"
+                            />
+                            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+                              บาท
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => fillFullBalance(opt.key)}
+                            className="saas-btn-secondary px-3 text-xs font-semibold text-sky-700"
+                          >
+                            เต็มยอด
+                          </button>
+                          {opt.key === 'transfer' && shop.promptpay && (
+                            <button
+                              type="button"
+                              onClick={() => setShowQr((s) => !s)}
+                              className="saas-btn-secondary border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                              QR
+                            </button>
+                          )}
+                        </div>
+                        {opt.key === 'transfer' && (
+                          <p className="mt-1.5 text-xs text-amber-700">
+                            ยอดโอนจะเข้าสถานะรอตรวจสอบ สามารถยืนยันเงินเข้าบัญชีได้ในหน้ารายการบิล
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="text-xs text-slate-500">
-                  {shop.title} · {shop.promptpay}
-                </div>
-              </div>
-            )}
+              )}
 
-            {totalEnteredPay > 0 && (
-              <div
-                className={`mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium sm:text-sm ${
-                  remainingPay > 0.004
-                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
-                    : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
-                }`}
-              >
-                {remainingPay > 0.004 ? (
-                  <>
-                    รับเงิน <b className="tabular-nums">{money(totalEnteredPay)}</b> บาท · ค้างชำระ{' '}
-                    <b className="tabular-nums">{money(remainingPay)}</b> บาท
-                  </>
-                ) : (
-                  <>
-                    รับเงินครบ <b className="tabular-nums">{money(totalEnteredPay)}</b> บาท
-                    {changeAmt > 0 && (
-                      <>
-                        {' '}
-                        · เงินทอน <b className="tabular-nums">{money(changeAmt)}</b> บาท
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
+              {showQr && qrSvg && (
+                <div className="mt-3.5 flex flex-col items-center rounded-2xl border border-sky-200 bg-white p-4 text-center">
+                  <div className="text-xs font-semibold text-sky-700">พร้อมเพย์ PromptPay</div>
+                  <div className="my-2 h-40 w-40" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                  <div className="text-base font-bold tabular-nums text-slate-900">
+                    {money(qrAmount)} บาท
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {shop.title} · {shop.promptpay}
+                  </div>
+                </div>
+              )}
+
+              {totalEnteredPay > 0 && (
+                <div
+                  className={`mt-3.5 rounded-xl px-3.5 py-2.5 text-xs font-medium sm:text-sm ${
+                    remainingPay > 0.004
+                      ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
+                      : 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
+                  }`}
+                >
+                  {remainingPay > 0.004 ? (
+                    <>
+                      รับเงิน <b className="tabular-nums">{money(totalEnteredPay)}</b> บาท · ค้างชำระ{' '}
+                      <b className="tabular-nums">{money(remainingPay)}</b> บาท
+                    </>
+                  ) : (
+                    <>
+                      รับเงินครบ <b className="tabular-nums">{money(totalEnteredPay)}</b> บาท
+                      {changeAmt > 0 && (
+                        <>
+                          {' '}
+                          · เงินทอน <b className="tabular-nums">{money(changeAmt)}</b> บาท
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </section>
         </div>
 
-        {/* Right: Desktop Sticky Summary Panel */}
+        {/* Right: Desktop Sticky Summary Card */}
         <aside className="hidden lg:col-span-4 lg:sticky lg:top-20 lg:block">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="saas-card overflow-hidden">
+            <div className="saas-section-header">
               <h2 className="text-sm font-semibold text-slate-900">สรุปรายการบิล</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                {summary.items.length} รายการ
-              </span>
+              <span className="saas-badge saas-badge-slate">{summary.items.length} รายการ</span>
             </div>
 
-            {summary.displayLines.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                กรอกข้อมูลรถหรือเลือกรายการบริการเพื่อคำนวณยอด
-              </div>
-            ) : (
-              <div className="my-3 max-h-64 space-y-2 overflow-y-auto pr-1 text-sm">
-                {summary.displayLines.map(([lbl, amt], i) => (
-                  <div key={`${lbl}-${i}`} className="flex items-center justify-between gap-2">
-                    <span className="truncate text-slate-600">{lbl}</span>
-                    <span
-                      className={`shrink-0 font-medium tabular-nums ${
-                        amt < 0 ? 'text-rose-600' : 'text-slate-900'
-                      }`}
-                    >
-                      {amt < 0 ? `-${money(Math.abs(amt))}` : money(amt)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-1.5 border-t border-slate-100 pt-3">
-              <div className="flex items-baseline justify-between">
-                <span className="text-sm font-semibold text-slate-700">ยอดรวมสุทธิ</span>
-                <span className="text-2xl font-bold tracking-tight text-sky-700 tabular-nums">
-                  {money(summary.total)} ฿
-                </span>
-              </div>
-              {summary.collectToday !== summary.total && (
-                <div className="flex items-baseline justify-between text-xs text-slate-500">
-                  <span>เก็บเงินวันนี้ (รวมมัดจำประกัน)</span>
-                  <span className="font-semibold text-slate-800 tabular-nums">
-                    {money(summary.collectToday)} ฿
-                  </span>
+            <div className="p-5">
+              {summary.displayLines.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  กรอกข้อมูลรถหรือเลือกรายการบริการเพื่อคำนวณยอด
+                </div>
+              ) : (
+                <div className="mb-4 max-h-64 space-y-2 overflow-y-auto pr-1 text-sm">
+                  {summary.displayLines.map(([lbl, amt], i) => (
+                    <div key={`${lbl}-${i}`} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-slate-600">{lbl}</span>
+                      <span
+                        className={`shrink-0 font-semibold tabular-nums ${
+                          amt < 0 ? 'text-rose-600' : 'text-slate-900'
+                        }`}
+                      >
+                        {amt < 0 ? `-${money(Math.abs(amt))}` : money(amt)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
-              <div className="flex items-baseline justify-between text-xs text-slate-500">
-                <span>รับเงินครั้งนี้</span>
-                <span className="font-semibold text-emerald-700 tabular-nums">
-                  {money(totalEnteredPay)} ฿
-                </span>
+
+              <div className="space-y-1.5 border-t border-slate-100 pt-3.5">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-sm font-semibold text-slate-700">ยอดรวมสุทธิ</span>
+                  <span className="text-2xl font-bold tracking-tight text-sky-700 tabular-nums">
+                    {money(summary.total)} ฿
+                  </span>
+                </div>
+                {summary.collectToday !== summary.total && (
+                  <div className="flex items-baseline justify-between text-xs text-slate-500">
+                    <span>เก็บเงินวันนี้ (รวมมัดจำประกัน)</span>
+                    <span className="font-semibold text-slate-800 tabular-nums">
+                      {money(summary.collectToday)} ฿
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-baseline justify-between text-xs text-slate-500">
+                  <span>รับเงินครั้งนี้</span>
+                  <span className="font-semibold text-emerald-700 tabular-nums">
+                    {money(totalEnteredPay)} ฿
+                  </span>
+                </div>
               </div>
-            </div>
 
-            {errorMsg && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="mt-3.5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
 
-            <div className="mt-4 space-y-2">
-              <button
-                type="button"
-                disabled={submitting || summary.total <= 0}
-                onClick={handleSaveBill}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-sky-600/20 transition-all hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Check className="h-4 w-4" />
-                {submitting ? 'กำลังบันทึกบิล...' : 'บันทึกบิลและพิมพ์ใบเสร็จ'}
-              </button>
-
-              <div className="flex gap-2">
+              <div className="mt-4 space-y-2">
                 <button
                   type="button"
-                  disabled={submitting}
-                  onClick={resetForm}
-                  className="flex-1 rounded-xl border border-slate-200 bg-white py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  disabled={submitting || summary.total <= 0}
+                  onClick={handleSaveBill}
+                  className="saas-btn-primary min-h-[46px] w-full shadow-sky-600/20"
                 >
-                  ล้างฟอร์ม
+                  <Check className="h-4 w-4" />
+                  {submitting ? 'กำลังบันทึกบิล...' : 'บันทึกบิลและพิมพ์ใบเสร็จ'}
                 </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => onNavigate('track')}
-                  className="flex-1 rounded-xl border border-slate-200 bg-white py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  ดูรายการบิล
-                </button>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={resetForm}
+                    className="saas-btn-secondary min-h-[36px] flex-1 text-xs"
+                  >
+                    ล้างฟอร์ม
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => onNavigate('track')}
+                    className="saas-btn-secondary min-h-[36px] flex-1 text-xs"
+                  >
+                    ดูรายการบิล
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1847,7 +1822,7 @@ export function NewBillPage({
             type="button"
             disabled={submitting || summary.total <= 0}
             onClick={handleSaveBill}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:opacity-50"
+            className="saas-btn-primary min-h-[44px] px-5"
           >
             <Check className="h-4 w-4" />
             {submitting ? 'กำลังบันทึก...' : 'บันทึกบิล'}
