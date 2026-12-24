@@ -232,7 +232,7 @@ export function Layout({
               type="button"
               onClick={() => go(item.page)}
               aria-current={isActive ? 'page' : undefined}
-              className={`group relative flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 ${
+              className={`group relative flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50 ${
                 isActive
                   ? 'bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/25 shadow-[0_0_20px_-8px_rgba(14,165,233,0.65)]'
                   : 'text-slate-300/90 hover:bg-white/[0.05] hover:text-white'
@@ -442,7 +442,7 @@ export function Layout({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Sticky Glass Topbar */}
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -454,7 +454,7 @@ export function Layout({
 
           {/* Search */}
           <form
-            className="relative flex-1 max-w-md"
+            className="relative flex-1 max-w-lg"
             onSubmit={(e) => {
               e.preventDefault();
               onSearch?.(localSearch);
@@ -655,7 +655,7 @@ export function Layout({
         </header>
 
         {/* Main Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 overflow-x-clip px-4 py-5 pb-24 sm:px-6 sm:py-6 lg:pb-10">
+        <main className="w-full max-w-[1680px] flex-1 overflow-x-clip px-4 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
           {children}
         </main>
       </div>
