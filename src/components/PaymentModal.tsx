@@ -172,6 +172,7 @@ export function PaymentModal({
     );
     const rem = Math.max(0, round2(payDue - others));
     setAmounts((a) => ({ ...a, [key]: rem > 0 ? rem.toFixed(2) : '' }));
+    setErrorMsg(null);
   };
 
   const handleSubmit = async () => {
@@ -492,9 +493,11 @@ export function PaymentModal({
                           type="text"
                           inputMode="decimal"
                           value={amounts[opt.key]}
-                          onChange={(e) =>
-                            setAmounts((prev) => ({ ...prev, [opt.key]: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            // แก้ยอดแล้วเอาข้อความเตือนเก่าออก ไม่ให้ค้างทั้งที่กรอกแล้ว
+                            setErrorMsg(null);
+                            setAmounts((prev) => ({ ...prev, [opt.key]: e.target.value }));
+                          }}
                           placeholder="0.00"
                           className="saas-input pl-3 pr-11 text-right font-semibold tabular-nums"
                         />
