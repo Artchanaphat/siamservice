@@ -31,6 +31,8 @@ import { Modal } from '../components/Modal.tsx';
 import { SmsSettings } from '../components/SmsSettings.tsx';
 import { BackupRestore, type RestoreRequest } from '../components/BackupRestore.tsx';
 import { ExpiryFix } from '../components/ExpiryFix.tsx';
+import { CommRatesCard } from '../components/CommRatesCard.tsx';
+import type { CommRates } from '../lib/commission.ts';
 
 export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'line' | 'system';
 
@@ -365,6 +367,13 @@ export function SettingsPage({
     }
   };
 
+  const saveCommRates = async (comm: CommRates) => {
+    const next: AppSettings = { ...settings, comm };
+    const res = await api.from('app_settings').upsert({ key: 'main', value: next, updated_by_name: user.name }, { onConflict: 'key' });
+    if (res.error) throw new Error(res.error.message);
+    onSettingsUpdated(next);
+  };
+
   // --- HANDLERS: RATES & SETTINGS ---
   const handleSaveRates = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,6 +382,9 @@ export function SettingsPage({
     try {
       const next: AppSettings = {
         ...draftSettings,
+        // ค่าคอม/ยอดยกมาบันทึกแยก ใช้ค่าล่าสุดเสมอ
+        comm: settings.comm,
+        books: settings.books,
         exp_cats: expCatsText
           .split(',')
           .map((s) => s.trim())
@@ -818,6 +830,7 @@ export function SettingsPage({
 
       {/* TAB 3: RATES & SETTINGS (OWNER ONLY) */}
       {activeTab === 'rates' && isOwner && (
+        <div className="space-y-4">
         <form onSubmit={handleSaveRates} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Service & Inspection Fees */}
@@ -988,6 +1001,8 @@ export function SettingsPage({
             </div>
           </div>
         </form>
+        <CommRatesCard rates={settings.comm} onSave={saveCommRates} onNotify={onNotify} />
+        </div>
       )}
 
       {activeTab === 'sms' && isOwner && (

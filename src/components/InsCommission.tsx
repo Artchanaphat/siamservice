@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Percent, ShieldCheck } from 'lucide-react';
+import { Download, ShieldCheck } from 'lucide-react';
 import { api, friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
 import { formatDateThai, money, round2 } from '../lib/format.ts';
@@ -13,7 +13,6 @@ import {
   type CommBill,
   type CommKind,
   type CommLine,
-  type CommRates,
 } from '../lib/commission.ts';
 import { Modal } from './Modal.tsx';
 
@@ -21,7 +20,6 @@ const KIND: Record<CommKind, string> = { prb: 'พ.ร.บ.', ins: 'ประก
 const pct = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
 const coName = (c: string) => c || NO_COMPANY;
 
-type Draft = { def: [string, string]; co: Array<{ name: string; prb: string; ins: string }> };
 
 export function InsCommission({
   from,
@@ -31,7 +29,6 @@ export function InsCommission({
   branchName,
   refreshKey,
   rates: rawRates,
-  onSaveRates,
   readOnly = false,
 }: {
   from: string;
@@ -41,7 +38,6 @@ export function InsCommission({
   branchName: string;
   refreshKey: number;
   rates: unknown;
-  onSaveRates: (next: CommRates) => Promise<void>;
   readOnly?: boolean;
 }) {
   const rates = useMemo(() => normRates(rawRates), [rawRates]);
@@ -49,9 +45,6 @@ export function InsCommission({
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [open, setOpen] = useState<CommLine | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [draftErr, setDraftErr] = useState('');
-  const [saving, setSaving] = useState(false);
   const key = `${from}|${to}|${branchId}`;
 
   useEffect(() => {
@@ -75,47 +68,6 @@ export function InsCommission({
   const tot = commTotals(lines);
   const noRates = rates.def[0] === 0 && rates.def[1] === 0 && Object.keys(rates.co).length === 0;
 
-  const openRates = () => {
-    const names = new Set<string>(Object.keys(rates.co));
-    for (const l of lines) if (l.company) names.add(l.company);
-    const s = (v: number | null | undefined) => (v == null ? '' : String(v));
-    setDraftErr('');
-    setDraft({
-      def: [String(rates.def[0]), String(rates.def[1])],
-      co: [...names].sort((a, b) => a.localeCompare(b, 'th')).map((name) => ({
-        name,
-        prb: s(rates.co[name]?.[0]),
-        ins: s(rates.co[name]?.[1]),
-      })),
-    });
-  };
-
-  const saveRates = async () => {
-    if (!draft) return;
-    const parse = (v: string, blank: number | null) => {
-      const t = v.trim();
-      if (!t) return blank;
-      const n = Number(t);
-      return Number.isFinite(n) && n >= 0 && n <= 100 ? n : NaN;
-    };
-    const def: [number, number] = [parse(draft.def[0], 0)!, parse(draft.def[1], 0)!];
-    const co: CommRates['co'] = {};
-    for (const c of draft.co) {
-      const v: [number | null, number | null] = [parse(c.prb, null), parse(c.ins, null)];
-      if (v.some((x) => Number.isNaN(x))) return setDraftErr(`อัตราของ ${c.name} ต้องเป็นตัวเลข 0–100`);
-      if (v[0] != null || v[1] != null) co[c.name] = v;
-    }
-    if (def.some((x) => Number.isNaN(x))) return setDraftErr('อัตราเริ่มต้นต้องเป็นตัวเลข 0–100');
-    setSaving(true);
-    try {
-      await onSaveRates({ basis: 'net', def, co });
-      setDraft(null);
-    } catch (err) {
-      setDraftErr(friendlyErr(err, 'บันทึกอัตราค่าคอมไม่สำเร็จ'));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const billsOf = (l: CommLine) =>
     (rows || []).filter((b) => Number(b[l.kind]) > 0 && ((l.kind === 'prb' ? b.prb_co : b.ins_co)?.trim() || '') === l.company);
@@ -139,6 +91,7 @@ export function InsCommission({
           </h2>
           <p className="text-xs text-slate-500">
             {branchName} · คิดจากเบี้ยสุทธิ (เบี้ยรวม ÷ 1.07428) × อัตราของแต่ละบริษัท · ไม่รวมบิลที่ยกเลิก
+            {!readOnly && ' · แก้อัตราได้ที่ ตั้งค่าระบบ › ราคาและรายการ'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -146,12 +99,6 @@ export function InsCommission({
             <Download className="h-3.5 w-3.5" />
             ไฟล์ Excel
           </button>
-          {!readOnly && (
-            <button type="button" disabled={!rows} onClick={openRates} className="saas-btn-primary min-h-[40px] px-3 text-xs">
-              <Percent className="h-3.5 w-3.5" />
-              ตั้งอัตราค่าคอม
-            </button>
-          )}
         </div>
       </div>
 
@@ -169,8 +116,8 @@ export function InsCommission({
           {noRates && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               {readOnly
-                ? 'ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 เจ้าของร้านตั้งอัตราได้ที่หน้านี้'
-                : 'ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 กดปุ่ม "ตั้งอัตราค่าคอม" แล้วกรอก % ที่ได้จากแต่ละบริษัท'}
+                ? 'ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 เจ้าของร้านตั้งอัตราได้ที่ ตั้งค่าระบบ › ราคาและรายการ'
+                : 'ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 ตั้ง % ที่ได้จากแต่ละบริษัทได้ที่ ตั้งค่าระบบ › ราคาและรายการ'}
             </p>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -269,74 +216,6 @@ export function InsCommission({
         </ul>
       </Modal>
 
-      <Modal
-        open={Boolean(draft)}
-        onClose={() => !saving && setDraft(null)}
-        closeOnBackdrop={!saving}
-        size="lg"
-        title="ตั้งอัตราค่าคอมประกัน (%)"
-        subtitle="บริษัทที่เว้นว่าง จะใช้อัตราเริ่มต้น"
-        footer={
-          <>
-            <button type="button" disabled={saving} onClick={() => setDraft(null)} className="saas-btn-secondary min-h-[42px]">
-              ยกเลิก
-            </button>
-            <button type="button" disabled={saving} onClick={() => void saveRates()} className="saas-btn-primary min-h-[42px]">
-              {saving ? 'กำลังบันทึก...' : 'บันทึกอัตรา'}
-            </button>
-          </>
-        }
-      >
-        {draft && (
-          <div className="space-y-3 text-sm">
-            {draftErr && (
-              <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">
-                {draftErr}
-              </p>
-            )}
-            <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 font-semibold text-slate-600 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
-              <span>บริษัท</span>
-              <span className="text-right">พ.ร.บ. %</span>
-              <span className="text-right">ประกัน %</span>
-            </div>
-            {[{ name: 'อัตราเริ่มต้น (ทุกบริษัท)', prb: draft.def[0], ins: draft.def[1], i: -1 }, ...draft.co.map((c, i) => ({ ...c, i }))].map(
-              (c) => (
-                <div
-                  key={c.name}
-                  className={`grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem] ${
-                    c.i === -1 ? 'rounded-lg bg-slate-50 p-2 font-semibold' : 'px-2'
-                  }`}
-                >
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
-                  {(['prb', 'ins'] as const).map((k, j) => (
-                    <input
-                      key={k}
-                      inputMode="decimal"
-                      aria-label={`${c.name} ${KIND[k]} %`}
-                      value={c[k]}
-                      placeholder={c.i === -1 ? '0' : `${draft.def[j] || 0}`}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setDraft((d) =>
-                          !d
-                            ? d
-                            : c.i === -1
-                              ? { ...d, def: (j === 0 ? [v, d.def[1]] : [d.def[0], v]) as [string, string] }
-                              : { ...d, co: d.co.map((x, xi) => (xi === c.i ? { ...x, [k]: v } : x)) },
-                        );
-                      }}
-                      className="saas-input h-11 text-right tabular-nums"
-                    />
-                  ))}
-                </div>
-              ),
-            )}
-            {draft.co.length === 0 && (
-              <p className="text-slate-500">ยังไม่มีชื่อบริษัทในบิลช่วงนี้ ตั้งเฉพาะอัตราเริ่มต้นได้</p>
-            )}
-          </div>
-        )}
-      </Modal>
     </section>
   );
 }

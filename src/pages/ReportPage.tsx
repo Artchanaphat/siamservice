@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react';
-import { api, friendlyErr } from '../lib/api.ts';
+import { friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
 import { TH_MONTHS_FULL, formatDateTimeThai, money, toIsoDate } from '../lib/format.ts';
 import { moneyReport } from '../lib/queries.ts';
 import { ExpenseDetail, type ExpenseTarget } from '../components/ExpenseDetail.tsx';
 import { MoneyAlerts } from '../components/MoneyAlerts.tsx';
 import { InsCommission } from '../components/InsCommission.tsx';
-import type { CommRates } from '../lib/commission.ts';
 import {
   PREV_LABEL,
   keyRange,
@@ -38,7 +37,7 @@ const UNITS: Array<{ key: ReportUnit; label: string }> = [
 ];
 const UNIT_HEAD: Record<ReportUnit, string> = { day: 'วันที่', month: 'เดือน', year: 'ปี' };
 
-export function ReportPage({ branches, settings, refreshKey, userName, onSettingsUpdated, readOnly = false }: ReportPageProps) {
+export function ReportPage({ branches, settings, refreshKey, readOnly = false }: ReportPageProps) {
   const today = toIsoDate(new Date());
   const [unit, setUnit] = useState<ReportUnit>('day');
   const [ym, setYm] = useState(today.slice(0, 7));
@@ -118,12 +117,6 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
     setExpTarget({ from, to, label: periodLabel(k), prev: { from: pf, to: pt, label: periodLabel(p), word: PREV_LABEL[k.length] } });
   };
 
-  const saveCommRates = async (comm: CommRates) => {
-    const next: AppSettings = { ...settings, comm };
-    const res = await api.from('app_settings').upsert({ key: 'main', value: next, updated_by_name: userName }, { onConflict: 'key' });
-    if (res.error) throw new Error(res.error.message);
-    onSettingsUpdated(next);
-  };
 
   const exportCsv = () => {
     const row = (name: string, r: ReturnType<typeof sumLines>) =>
@@ -360,7 +353,6 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
             branchName={branchName}
             refreshKey={refreshKey}
             rates={settings.comm}
-            onSaveRates={saveCommRates}
             readOnly={readOnly}
           />
         </>

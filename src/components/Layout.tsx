@@ -88,6 +88,13 @@ const NAV_ITEMS: NavDef[] = [
     badgePages: ['queue', 'track', 'dlt'],
   },
   {
+    page: 'income',
+    label: 'รายการบิล',
+    icon: Receipt,
+    group: 'daily',
+    matchPages: ['income', 'docs', 'inst'],
+  },
+  {
     page: 'close',
     label: 'ปิดยอดและการเงิน',
     shortLabel: 'ปิดยอด',
@@ -103,16 +110,10 @@ const NAV_ITEMS: NavDef[] = [
     shortLabel: 'บัญชี',
     icon: BookOpen,
     ownerOnly: true,
-    group: 'daily',
+    // งานของเจ้าของ/บัญชี ไม่ใช่งานประจำวันของพนักงาน (ฝ่ายบัญชีเห็นเมนูนี้เมนูเดียว อยู่หมวดบน)
+    group: 'other',
     // รายงาน (report) เป็นแท็บในเมนูนี้
     matchPages: ['books', 'report'],
-  },
-  {
-    page: 'income',
-    label: 'รายการบิล',
-    icon: Receipt,
-    group: 'other',
-    matchPages: ['income', 'docs', 'inst'],
   },
   {
     page: 'cust',
@@ -244,7 +245,7 @@ export function Layout({
   const navTarget = (page: NavPage): NavPage => (page === 'close' && isOwner ? 'owner' : page);
 
   const renderGroup = (title: string | null, group: NavDef['group'], withDivider = false) => {
-    const items = visibleItems.filter((i) => i.group === group);
+    const items = visibleItems.filter((i) => (user.role === 'acct' ? 'daily' : i.group) === group);
     if (!items.length) return null;
     return (
       <div className={withDivider ? 'mt-3 border-t border-slate-200 pt-3 space-y-0.5' : 'space-y-0.5'}>
@@ -405,7 +406,7 @@ export function Layout({
         aria-label="เมนูหลัก"
       >
         {renderGroup(user.role === 'acct' ? 'ฝ่ายบัญชี' : 'งานประจำวัน', 'daily')}
-        {renderGroup('ค้นหาและอื่นๆ', 'other', true)}
+        {renderGroup('ข้อมูลและรายงาน', 'other', true)}
       </nav>
 
     </div>
