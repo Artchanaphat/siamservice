@@ -141,9 +141,10 @@ const NAV_ITEMS: NavDef[] = [
   },
 ];
 
-const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'close'];
-/** เจ้าของดูเงินจากมือถือเป็นหลัก: ปุ่มการเงินของเจ้าของเปิดแท็บตรวจเงิน (ดู navTarget) */
-const OWNER_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'close'];
+/** แถบล่างมือถือ 4 ปุ่ม + ปุ่ม "เมนู" (หน้าที่เหลือ เช่น ลูกค้าและรถ ส่ง SMS ปิดยอด) */
+const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income'];
+/** เจ้าของดูเงินจากมือถือเป็นหลัก: ปุ่มการเงินของเจ้าของเปิดแท็บตรวจเงิน (ดู navTarget) เปิดบิลใช้ปุ่มในหน้าหลัก */
+const OWNER_BOTTOM_PAGES: NavPage[] = ['home', 'track', 'income', 'close'];
 
 const ACCT_BOTTOM_PAGES: NavPage[] = ['books'];
 
@@ -691,6 +692,27 @@ export function Layout({
             </button>
           );
         })}
+        {(() => {
+          const inBar = (user.role === 'acct' ? ACCT_BOTTOM_PAGES : isOwner ? OWNER_BOTTOM_PAGES : MOBILE_BOTTOM_PAGES).some((p) =>
+            NAV_ITEMS.find((n) => n.page === p)?.matchPages.includes(activePage),
+          );
+          return (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="เมนูทั้งหมด"
+              aria-haspopup="dialog"
+              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-medium transition-colors ${
+                !inBar ? 'font-semibold text-sky-700' : 'text-slate-600'
+              }`}
+            >
+              <span className={`flex h-7 w-11 items-center justify-center rounded-lg transition-colors ${!inBar ? 'bg-sky-600 text-white' : ''}`}>
+                <Menu className="h-4 w-4" />
+              </span>
+              <span>เมนู</span>
+            </button>
+          );
+        })()}
       </nav>
     </div>
   );

@@ -3,7 +3,6 @@ import {
   AlertCircle,
   FileText,
   PlusCircle,
-  RefreshCw,
   Search,
   X,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import {
   money,
   receiptNumber,
 } from '../lib/format.ts';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import { Modal } from '../components/Modal.tsx';
 
 export interface CustomersPageProps {
@@ -212,21 +212,10 @@ export function CustomersPage({
         <div>
           <h1 className="saas-page-title">ทะเบียนรถและลูกค้า</h1>
           <p className="saas-page-subtitle">
-            ค้นหารถทั้งหมดในระบบ ตรวจสอบวันหมดอายุภาษี พ.ร.บ. ประกัน และเปิดบิลได้ทันที
+            ค้นหารถ ดูวันหมดอายุ และเปิดบิล
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            clearQueryCache();
-            void loadVehicles();
-          }}
-          disabled={loading}
-          className="saas-btn-secondary"
-        >
-          <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
-          รีเฟรช
-        </button>
+        <RefreshNote busy={loading} onRefresh={() => { clearQueryCache(); void loadVehicles(); }} />
       </div>
 
       {/* Tabs & Search */}

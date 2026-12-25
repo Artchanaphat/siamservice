@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Landmark, Printer, RefreshCw, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Landmark, Printer, Wallet } from 'lucide-react';
 import { api, friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
 import { TH_MONTHS_FULL, formatDateThai, formatDateTimeThai, money, toIsoDate } from '../lib/format.ts';
@@ -20,6 +20,7 @@ import {
 } from '../lib/books.ts';
 import { Modal } from '../components/Modal.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import type { AppSettings, Branch, StaffMember } from '../lib/types.ts';
 
 export interface BooksPageProps {
@@ -394,7 +395,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
       <div className="saas-page-header">
         <div>
           <h1 className="saas-page-title">บัญชี</h1>
-          <p className="saas-page-subtitle">ตรวจยอด กำไรขาดทุน เงินคงเหลือ เงินค้างนำส่ง และลูกหนี้ ในหน้าเดียว</p>
+          <p className="saas-page-subtitle">ตัวเลขสรุปบัญชีของร้านอยู่ที่หน้านี้</p>
         </div>
       </div>
 
@@ -454,9 +455,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
               </option>
             ))}
           </select>
-          <button type="button" onClick={() => setTick((t) => t + 1)} className="saas-btn-secondary" aria-label="รีเฟรช">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          <RefreshNote busy={loading} onRefresh={() => setTick((t) => t + 1)} />
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={!view} onClick={() => window.print()} className="saas-btn-secondary">

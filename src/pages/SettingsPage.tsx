@@ -509,7 +509,7 @@ export function SettingsPage({
         <div>
           <h1 className="saas-page-title">ตั้งค่าระบบและร้านค้า</h1>
           <p className="saas-page-subtitle">
-            ข้อมูลสาขา พนักงาน ราคา ข้อความแจ้งลูกค้า และการสำรองข้อมูล
+            สาขา พนักงาน ราคา และการสำรองข้อมูล
           </p>
         </div>
 

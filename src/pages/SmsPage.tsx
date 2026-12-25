@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, RefreshCw, Search, Send, Settings } from 'lucide-react';
+import { AlertCircle, Search, Send, Settings } from 'lucide-react';
 import { Modal } from '../components/Modal.tsx';
 import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { daysUntil, formatDateThai, formatShopInfo, toIsoDate } from '../lib/format.ts';
@@ -18,6 +18,7 @@ import {
   type SmsKind,
   type SmsSendResult,
 } from '../lib/sms.ts';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import type { AppSettings, AuthUser, Branch, Vehicle } from '../lib/types.ts';
 
 interface SmsPageProps {
@@ -221,19 +222,7 @@ export function SmsPage({ user, branch, settings, refreshKey, onOpenSettings, on
           <p className="saas-page-subtitle">รถที่จะหมดอายุภายใน {days} วัน และมีเบอร์มือถือ</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              clearQueryCache();
-              void loadList();
-              void loadCredit();
-            }}
-            disabled={loading || busy}
-            className="saas-btn-secondary"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            รีเฟรช
-          </button>
+          <RefreshNote busy={loading || busy} onRefresh={() => { clearQueryCache(); void loadList();void loadCredit(); }} />
           {isOwner && (
             <button type="button" onClick={onOpenSettings} className="saas-btn-secondary">
               <Settings className="h-4 w-4" />

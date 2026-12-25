@@ -130,17 +130,11 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
       [name, r.bills, r.shop, r.held, r.expense, r.left] as Array<string | number>;
     downloadCsv(
       `siamservice-report-${unit}-${unit === 'day' ? ym : unit === 'month' ? year : 'all'}.csv`,
-      [UNIT_HEAD[unit], 'จำนวนบิล', 'รายได้ของร้าน', 'เงินที่เก็บแทนลูกค้า', 'รายจ่าย', 'คงเหลือ'],
+      [UNIT_HEAD[unit], 'จำนวนบิล', 'รายได้ของร้าน', 'เงินที่เก็บแทนลูกค้า', 'รายจ่าย', 'รายได้หักรายจ่าย'],
       [...lines.map((l) => row(periodLabel(l.k), l)), row(`รวม ${title} (${branchName})`, total)],
     );
   };
 
-  const cards = [
-    { label: 'รายได้ของร้าน', value: total.shop, note: `${total.bills.toLocaleString('en-US')} บิล` },
-    { label: 'รายจ่าย', value: total.expense, note: 'ค่าใช้จ่ายของร้าน' },
-    { label: 'คงเหลือ', value: total.left, note: 'รายได้ของร้าน หัก รายจ่าย ยังไม่รวมค่าคอมประกัน' },
-    { label: 'เงินที่เก็บแทนลูกค้า', value: total.held, note: 'ภาษี พ.ร.บ. ประกัน ต้องนำส่งต่อ' },
-  ];
   const cell = (n: number, empty: boolean) => (empty ? '–' : money(n));
 
   return (
@@ -258,35 +252,6 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
         <div className="saas-card saas-empty">กำลังโหลดรายงาน...</div>
       ) : (
         <>
-          <div className="no-print grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {cards.map((c) => {
-              const body = (
-                <>
-                  <div className="saas-kpi-label">{c.label}</div>
-                  <div className={`mt-1 text-lg font-bold tabular-nums sm:text-xl ${c.value < 0 ? 'text-rose-700' : 'text-slate-900'}`}>
-                    {money(c.value)}
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500">{c.note}</div>
-                </>
-              );
-              return c.label === 'รายจ่าย' && total.expense > 0 ? (
-                <button
-                  key={c.label}
-                  type="button"
-                  onClick={() => openExpense(viewKey)}
-                  className="saas-stat-card min-w-0 text-left transition-colors hover:border-sky-300 hover:bg-sky-50"
-                >
-                  {body}
-                  <div className="mt-1 text-xs font-semibold text-sky-700">ดูแยกหมวด ›</div>
-                </button>
-              ) : (
-                <div key={c.label} className="saas-stat-card min-w-0">
-                  {body}
-                </div>
-              );
-            })}
-          </div>
-
           <section className="saas-card overflow-hidden" aria-label={`รายงาน${unitLabel}`}>
             <div className="report-head border-b border-slate-200 px-4 py-3">
               <h2 className="text-base font-bold text-slate-900">
@@ -305,7 +270,7 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
                   <th className="text-right">บิล</th>
                   <th className="text-right">รายได้ของร้าน</th>
                   <th className="text-right">รายจ่าย</th>
-                  <th className="text-right">คงเหลือ</th>
+                  <th className="text-right">รายได้หักรายจ่าย</th>
                   <th className="text-right">เก็บแทนลูกค้า</th>
                 </tr>
               </thead>
@@ -346,7 +311,7 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
                         <span>{cell(l.expense, l.empty)}</span>
                       )}
                     </td>
-                    <td data-label="คงเหลือ" className={`text-right font-semibold tabular-nums ${l.left < 0 ? 'text-rose-700' : 'text-slate-900'}`}><span>{cell(l.left, l.empty)}</span></td>
+                    <td data-label="รายได้หักรายจ่าย" className={`text-right font-semibold tabular-nums ${l.left < 0 ? 'text-rose-700' : 'text-slate-900'}`}><span>{cell(l.left, l.empty)}</span></td>
                     <td data-label="เก็บแทน" className="text-right tabular-nums"><span>{cell(l.held, l.empty)}</span></td>
                   </tr>
                 ))}
@@ -354,8 +319,21 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
                   <td>รวม</td>
                   <td data-label="บิล" className="text-right tabular-nums"><span>{total.bills.toLocaleString('en-US')}</span></td>
                   <td data-label="รายได้" className="text-right tabular-nums"><span>{money(total.shop)}</span></td>
-                  <td data-label="รายจ่าย" className="text-right tabular-nums"><span>{money(total.expense)}</span></td>
-                  <td data-label="คงเหลือ" className={`text-right tabular-nums ${total.left < 0 ? 'text-rose-700' : ''}`}><span>{money(total.left)}</span></td>
+                  <td data-label="รายจ่าย" className="text-right tabular-nums">
+                    {total.expense > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => openExpense(viewKey)}
+                        aria-label={`ดูรายจ่ายแยกหมวด ${title}`}
+                        className="font-bold text-sky-700 underline-offset-2 hover:underline print:text-inherit max-md:min-h-11"
+                      >
+                        {money(total.expense)}
+                      </button>
+                    ) : (
+                      <span>{money(total.expense)}</span>
+                    )}
+                  </td>
+                  <td data-label="รายได้หักรายจ่าย" className={`text-right tabular-nums ${total.left < 0 ? 'text-rose-700' : ''}`}><span>{money(total.left)}</span></td>
                   <td data-label="เก็บแทน" className="text-right tabular-nums"><span>{money(total.held)}</span></td>
                 </tr>
               </tbody>

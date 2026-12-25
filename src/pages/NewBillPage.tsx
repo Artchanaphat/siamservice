@@ -1607,7 +1607,7 @@ export function NewBillPage({
                           className={`saas-input ${prbCoMissing && errorMsg ? 'border-rose-400 ring-2 ring-rose-100' : ''}`}
                         />
                       </div>
-                      <div className="flex flex-wrap gap-2" role="group" aria-label="เลือกบริษัท พ.ร.บ.">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="เลือกบริษัท พ.ร.บ.">
                         {prbCoChoices.map((co) => {
                           const on = prbCompany.trim() === co;
                           return (
@@ -1616,7 +1616,7 @@ export function NewBillPage({
                               type="button"
                               aria-pressed={on}
                               onClick={() => handlePrbCompanyChange(co)}
-                              className={`min-h-[40px] rounded-lg border px-3 text-sm ${
+                              className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-left text-sm leading-snug sm:text-center ${
                                 on
                                   ? 'border-sky-500 bg-sky-50 font-semibold text-sky-800'
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'

@@ -8,7 +8,6 @@ import {
   Plus,
   Printer,
   Receipt,
-  RefreshCw,
   Search,
   Truck,
   XCircle,
@@ -47,6 +46,7 @@ import { PaymentModal } from '../components/PaymentModal.tsx';
 import { DltRow } from '../components/DltRow.tsx';
 import { TrackRow } from '../components/TrackRow.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import ProvinceInput from '../components/ProvinceInput.tsx';
 
 export type OperationsTab = 'queue' | 'track' | 'dlt';
@@ -925,17 +925,7 @@ export function OperationsPage({
                   className="saas-input w-48 pl-9 sm:w-56"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadQueue();
-                }}
-                className="saas-btn-secondary"
-              >
-                <RefreshCw className={`h-4 w-4 ${queueLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              <RefreshNote busy={queueLoading} onRefresh={() => { clearQueryCache(); void loadQueue(); }} />
             </div>
 
             <button
@@ -1115,7 +1105,12 @@ export function OperationsPage({
                   ['deliver', `รอส่งมอบ (${trackCounts.deliver})`],
                   ['done', `เสร็จแล้ว (${trackCounts.done})`],
                 ] as const
-              ).map(([key, label]) => (
+              ).map(([key, label]) => {
+                const n = key === 'pick' ? pickDueCount : trackCounts[key];
+                const on = !effectiveSearch && trackFilter === key;
+                // มีงาน = ตัวเข้ม · ไม่มีงาน = ตัวจาง (ปุ่มอยู่ที่เดิม กดได้เหมือนเดิม)
+                const tone = on ? 'saas-tab-active' : n > 0 && key !== 'done' ? 'font-semibold text-slate-900' : 'font-normal text-slate-500';
+                return (
                 <button
                   key={key}
                   type="button"
@@ -1124,11 +1119,12 @@ export function OperationsPage({
                     setLocalSearch('');
                     setTrackLimit(20);
                   }}
-                  className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-1 text-sm tabular-nums sm:px-3 ${!effectiveSearch && trackFilter === key ? 'saas-tab-active' : ''}`}
+                  className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-1 text-sm tabular-nums sm:px-3 ${tone}`}
                 >
                   {label}
                 </button>
-              ))}
+                );
+              })}
             </div>
             <div className="flex flex-1 items-center justify-end gap-2 sm:min-w-[260px]">
               <div className="relative flex-1 max-w-md">
@@ -1144,17 +1140,7 @@ export function OperationsPage({
                   className="saas-input w-full pl-9"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadBills();
-                }}
-                className="saas-btn-secondary shrink-0"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              <RefreshNote busy={billsLoading} onRefresh={() => { clearQueryCache(); void loadBills(); }} />
             </div>
           </div>
 
@@ -1278,17 +1264,7 @@ export function OperationsPage({
                   className="saas-input w-full pl-9"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadBills();
-                }}
-                aria-label="รีเฟรช"
-                className="saas-btn-secondary w-11 shrink-0 px-0"
-              >
-                <RefreshCw className={`h-4 w-4 ${billsLoading ? 'animate-spin' : ''}`} />
-              </button>
+              <RefreshNote busy={billsLoading} onRefresh={() => { clearQueryCache(); void loadBills(); }} />
             </div>
           </div>
 

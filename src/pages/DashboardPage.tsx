@@ -4,8 +4,6 @@ import {
   ArrowRight,
   ClipboardCheck,
   PlusCircle,
-  RefreshCw,
-  Search,
   Wallet,
 } from 'lucide-react';
 import type {
@@ -22,6 +20,7 @@ import { clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { billList, queueOfDay } from '../lib/queries.ts';
 import { isPickDue, trackGroup, trackNext, type TrackGroup } from '../lib/track.ts';
 import { isDltOpen, trackFactsOf } from '../lib/trackRows.ts';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import {
   activePayments,
   billNetTotal,
@@ -319,18 +318,7 @@ export function DashboardPage({
             {branch ? ` · สาขา ${branch.name}` : ' · ทุกสาขา'} · {user.name}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            clearQueryCache();
-            void loadData(false);
-          }}
-          disabled={refreshing}
-          className="saas-btn-secondary"
-        >
-          <RefreshCw className={`h-4 w-4 text-slate-500 ${refreshing ? 'animate-spin' : ''}`} />
-          รีเฟรชข้อมูล
-        </button>
+        <RefreshNote busy={refreshing} onRefresh={() => { clearQueryCache(); void loadData(false); }} />
       </div>
 
       {errorMsg && (
@@ -344,18 +332,14 @@ export function DashboardPage({
       )}
 
       {/* ปุ่มงานหลัก */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <button type="button" onClick={() => onNavigate('add')} className="saas-btn-primary min-h-[52px]">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <button type="button" onClick={() => onNavigate('add')} className="saas-btn-primary col-span-2 min-h-[52px] sm:col-span-1">
           <PlusCircle className="h-5 w-5 shrink-0" />
           เปิดบิลใหม่
         </button>
         <button type="button" onClick={() => onNavigate(queueEnabled ? 'queue' : 'track')} className="saas-btn-secondary min-h-[52px]">
           <ClipboardCheck className="h-5 w-5 shrink-0 text-slate-500" />
           {queueEnabled ? 'คิวตรวจสภาพ' : 'ติดตามงาน'}
-        </button>
-        <button type="button" onClick={() => onNavigate('cust')} className="saas-btn-secondary min-h-[52px]">
-          <Search className="h-5 w-5 shrink-0 text-slate-500" />
-          ค้นหารถ/ลูกค้า
         </button>
         <button type="button" onClick={() => onNavigate('close')} className="saas-btn-secondary min-h-[52px]">
           <Wallet className="h-5 w-5 shrink-0 text-slate-500" />

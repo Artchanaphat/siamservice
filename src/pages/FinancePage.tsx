@@ -8,7 +8,6 @@ import {
   Download,
   Landmark,
   Plus,
-  RefreshCw,
   Trash2,
   Wallet,
   X,
@@ -41,6 +40,7 @@ import { closeChanged, keepTyped, lastFloats, needsCount } from '../lib/daily.ts
 import type { CloseRow, LiveRow } from '../lib/owner-check.ts';
 import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { OwnerDayCheck, type PendingTransfer } from '../components/OwnerDayCheck.tsx';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
 export type FinanceTab = 'close' | 'expense' | 'remit' | 'owner';
@@ -1075,17 +1075,7 @@ export function FinancePage({
                 onChange={(iso) => iso && setCloseDate(iso)}
                 showToday
               />
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadCloseData();
-                }}
-                className="saas-btn-secondary"
-              >
-                <RefreshCw className={`h-4 w-4 ${closeLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              <RefreshNote busy={closeLoading} onRefresh={() => { clearQueryCache(); void loadCloseData(); }} />
               <button
                 type="button"
                 disabled={drawerDrafts.length === 0}
@@ -1306,17 +1296,7 @@ export function FinancePage({
                 onChange={(iso) => iso && setExpTo(iso)}
                 showToday
               />
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadExpenses();
-                }}
-                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${expLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              <RefreshNote busy={expLoading} onRefresh={() => { clearQueryCache(); void loadExpenses(); }} />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1517,17 +1497,7 @@ export function FinancePage({
                 onChange={(iso) => iso && setRemitTo(iso)}
                 showToday
               />
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadRemits();
-                }}
-                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${remitLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              <RefreshNote busy={remitLoading} onRefresh={() => { clearQueryCache(); void loadRemits(); }} />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1679,17 +1649,7 @@ export function FinancePage({
                 onChange={(iso) => iso && setOwnerDate(iso)}
                 showToday
               />
-              <button
-                type="button"
-                onClick={() => {
-                  clearQueryCache();
-                  void loadOwnerOverview();
-                }}
-                className="saas-btn-secondary"
-              >
-                <RefreshCw className={`h-4 w-4 ${ownerLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              <RefreshNote busy={ownerLoading} onRefresh={() => { clearQueryCache(); void loadOwnerOverview(); }} />
             </div>
           </div>
 

@@ -12,7 +12,6 @@ import {
   Paperclip,
   Pencil,
   Printer,
-  RefreshCw,
   RotateCcw,
   Search,
   Upload,
@@ -44,6 +43,7 @@ import {
 import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { EditBillModal } from '../components/EditBillModal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import { ReceiptPrintModal } from '../components/ReceiptPrint.tsx';
 
 export interface BillsPageProps {
@@ -557,7 +557,7 @@ export function BillsPage({
         <div>
           <h1 className="saas-page-title">รายการบิลทั้งหมด</h1>
           <p className="saas-page-subtitle">
-            ตรวจสอบสถานะการชำระเงิน ยืนยันเงินโอน พิมพ์ใบเสร็จ และจัดการเอกสาร
+            รับเงิน ยืนยันเงินโอน และพิมพ์ใบเสร็จ
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -570,18 +570,7 @@ export function BillsPage({
             <Download className="h-4 w-4 text-slate-500" />
             ส่งออก Excel
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              clearQueryCache();
-              void loadBills();
-            }}
-            disabled={loading}
-            className="saas-btn-secondary"
-          >
-            <RefreshCw className={`h-4 w-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
-            รีเฟรช
-          </button>
+          <RefreshNote busy={loading} onRefresh={() => { clearQueryCache(); void loadBills(); }} />
         </div>
       </div>
 
