@@ -6,6 +6,7 @@ import { CAR_TYPES, money, receiptNumber } from '../lib/format.ts';
 import type { Bill, Customer, Vehicle } from '../lib/types.ts';
 import { Modal } from './Modal.tsx';
 import { ThaiDateInput } from './ThaiDateInput.tsx';
+import ProvinceInput from './ProvinceInput.tsx';
 import { PickDateButtons } from './PickDateButtons.tsx';
 
 interface EditBillModalProps {
@@ -85,14 +86,18 @@ export function EditBillModal({ bill, onClose, onSaved, pickDays = 3 }: EditBill
       <label className="saas-label" htmlFor={`edit-${key}`}>
         {label} {opts.required && <span className="text-rose-500">*</span>}
       </label>
-      <input
-        id={`edit-${key}`}
-        type="text"
-        inputMode={opts.mode}
-        value={form![key]}
-        onChange={(e) => setForm({ ...form!, [key]: e.target.value })}
-        className="saas-input"
-      />
+      {key === 'province' ? (
+        <ProvinceInput id="edit-province" value={form!.province} onChange={(v) => setForm({ ...form!, province: v })} />
+      ) : (
+        <input
+          id={`edit-${key}`}
+          type="text"
+          inputMode={opts.mode}
+          value={form![key]}
+          onChange={(e) => setForm({ ...form!, [key]: e.target.value })}
+          className="saas-input"
+        />
+      )}
     </div>
   );
 

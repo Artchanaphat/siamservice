@@ -232,6 +232,25 @@ export function App() {
     [],
   );
 
+  // ช่องบังคับกรอกที่ว่าง: ใช้ข้อความของระบบแทนป้ายสีดำของเบราว์เซอร์
+  useEffect(() => {
+    const onInvalid = (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      e.preventDefault();
+      const form = el.form;
+      if (form && form.querySelector(':invalid') !== el) return;
+      const label = (el.labels?.[0]?.textContent || el.closest('div')?.querySelector('label')?.textContent || '')
+        .replace(/[*(฿)]/g, '')
+        .trim();
+      el.focus();
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const what = label ? `ช่อง "${label}"` : 'ช่องที่มีเครื่องหมาย *';
+      notify(el.validity.valueMissing ? `กรุณากรอก${what}` : `${what} ไม่ถูกต้อง กรุณาตรวจอีกครั้ง`, 'error');
+    };
+    document.addEventListener('invalid', onInvalid, true);
+    return () => document.removeEventListener('invalid', onInvalid, true);
+  }, [notify]);
+
   const bumpRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1);
   }, []);

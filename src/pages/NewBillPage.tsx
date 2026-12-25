@@ -51,6 +51,7 @@ import { calculateTaxBreakdown, recalcBillSummary } from '../lib/tax.ts';
 import { ReceiptPrintModal, makeQrSvg } from '../components/ReceiptPrint.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 import { PickDateButtons } from '../components/PickDateButtons.tsx';
+import ProvinceInput from '../components/ProvinceInput.tsx';
 
 export interface NewBillPageProps {
   user: AuthUser;
@@ -104,18 +105,6 @@ const JOBS: ReadonlyArray<{ id: JobId; label: string; icon: typeof Banknote }> =
 ];
 
 const isMotoType = (code: string) => /moto/.test(code);
-
-const COMMON_PROVINCES = [
-  'นราธิวาส',
-  'ปัตตานี',
-  'ยะลา',
-  'สงขลา',
-  'กรุงเทพมหานคร',
-  'นครศรีธรรมราช',
-  'สุราษฎร์ธานี',
-  'ภูเก็ต',
-  'เชียงใหม่',
-];
 
 const COMMON_PRB_COMPANIES = [
   'กลางคุ้มครองผู้ประสบภัยจากรถ',
@@ -1176,19 +1165,7 @@ export function NewBillPage({
                   <label className="saas-label">
                     จังหวัด <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    list="siam-province-list"
-                    value={province}
-                    onChange={(e) => setProvince(e.target.value)}
-                    placeholder="นราธิวาส"
-                    className="saas-input"
-                  />
-                  <datalist id="siam-province-list">
-                    {COMMON_PROVINCES.map((p) => (
-                      <option key={p} value={p} />
-                    ))}
-                  </datalist>
+                  <ProvinceInput value={province} onChange={setProvince} placeholder="นราธิวาส" />
                 </div>
 
                 <div className="col-span-2">
@@ -1623,18 +1600,12 @@ export function NewBillPage({
                         <input
                           id="nb-prbco"
                           type="text"
-                          list="siam-prb-co-list"
                           value={prbCompany}
                           onChange={(e) => handlePrbCompanyChange(e.target.value)}
                           placeholder="เลือกด้านล่าง หรือพิมพ์ชื่อบริษัท"
                           aria-invalid={prbCoMissing && Boolean(errorMsg)}
                           className={`saas-input ${prbCoMissing && errorMsg ? 'border-rose-400 ring-2 ring-rose-100' : ''}`}
                         />
-                        <datalist id="siam-prb-co-list">
-                          {COMMON_PRB_COMPANIES.map((co) => (
-                            <option key={co} value={co} />
-                          ))}
-                        </datalist>
                       </div>
                       <div className="flex flex-wrap gap-2" role="group" aria-label="เลือกบริษัท พ.ร.บ.">
                         {prbCoChoices.map((co) => {

@@ -48,6 +48,7 @@ import { PaymentModal } from '../components/PaymentModal.tsx';
 import { DltRow } from '../components/DltRow.tsx';
 import { TrackRow } from '../components/TrackRow.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
+import ProvinceInput from '../components/ProvinceInput.tsx';
 
 export type OperationsTab = 'queue' | 'track' | 'dlt';
 
@@ -1483,13 +1484,7 @@ export function OperationsPage({
             </div>
             <div>
               <label className="saas-label">จังหวัด</label>
-              <input
-                type="text"
-                value={qProv}
-                onChange={(e) => setQProv(e.target.value)}
-                placeholder="เช่น นราธิวาส"
-                className="saas-input"
-              />
+              <ProvinceInput value={qProv} onChange={setQProv} placeholder="เช่น นราธิวาส" />
             </div>
           </div>
 
