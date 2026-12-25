@@ -57,6 +57,8 @@ export interface OperationsPageProps {
   branches: Branch[];
   settings: AppSettings;
   activeTab: OperationsTab;
+  /** เปิดมาที่ตัวกรองนี้ (ปุ่มนัดรับในหน้าหลัก) */
+  initialTrackFilter?: 'pick' | null;
   queueEnabled: boolean;
   onTabChange: (tab: OperationsTab) => void;
   searchQuery: string;
@@ -214,6 +216,7 @@ export function OperationsPage({
   branch,
   settings,
   activeTab,
+  initialTrackFilter,
   queueEnabled,
   onTabChange,
   searchQuery,
@@ -233,7 +236,10 @@ export function OperationsPage({
   const [localSearch, setLocalSearch] = useState('');
 
   // Track filters
-  const [trackFilter, setTrackFilter] = useState<'todo' | 'pick' | TrackGroup>('todo');
+  const [trackFilter, setTrackFilter] = useState<'todo' | 'pick' | TrackGroup>(initialTrackFilter || 'todo');
+  useEffect(() => {
+    if (initialTrackFilter) setTrackFilter(initialTrackFilter);
+  }, [initialTrackFilter]);
   const [payBillId, setPayBillId] = useState<number | null>(null);
   const [trackLimit, setTrackLimit] = useState(20);
 

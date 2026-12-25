@@ -202,6 +202,7 @@ export function App() {
   // Navigation handoff state
   const [billPrefill, setBillPrefill] = useState<BillPrefill | null>(null);
   const [initialBillId, setInitialBillId] = useState<number | null>(null);
+  const [trackPreset, setTrackPreset] = useState<'pick' | null>(null);
 
   // Sidebar live summary
   const [billDraft, setBillDraft] = useState<string | null>(null);
@@ -565,8 +566,11 @@ export function App() {
         prefillVehicle?: Partial<Vehicle>;
         prefillCustomer?: Partial<Customer>;
         queueId?: number;
+        trackFilter?: 'pick';
       },
     ) => {
+      // ปุ่มนัดรับในหน้าหลัก: เปิดติดตามงานที่ตัวกรองนัดรับ
+      setTrackPreset(opts?.trackFilter ?? null);
       if (opts?.billId) setInitialBillId(opts.billId);
       else if (page !== 'income' && page !== 'docs' && page !== 'inst') {
         setInitialBillId(null);
@@ -843,6 +847,7 @@ export function App() {
           branches={branches}
           settings={settings}
           activeTab={tab}
+          initialTrackFilter={trackPreset}
           queueEnabled={queueEnabled}
           onTabChange={(nextTab) => setActivePage(nextTab)}
           searchQuery={searchQuery}

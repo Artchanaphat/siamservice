@@ -20,6 +20,7 @@ import type {
 } from '../lib/types.ts';
 import { clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { billList, queueOfDay } from '../lib/queries.ts';
+import { isPickDue } from '../lib/track.ts';
 import {
   activePayments,
   billNetTotal,
@@ -47,6 +48,7 @@ export interface DashboardPageProps {
       prefillVehicle?: Partial<Vehicle>;
       prefillCustomer?: Partial<Customer>;
       queueId?: number;
+      trackFilter?: 'pick';
     },
   ) => void;
   refreshKey: number;
@@ -70,6 +72,9 @@ interface DashboardStats {
   openDebtAmt: number;
   dltPendingCount: number;
   undeliveredCount: number;
+  /** นัดรับเอกสารวันนี้หรือเลยนัด ที่ยังไม่ส่งมอบ */
+  pickDueCount?: number;
+  pickLateCount?: number;
 }
 
 const EMPTY_STATS: DashboardStats = {
@@ -142,6 +147,8 @@ function computeDashboardStats(
   let openDebtAmt = 0;
   let dltPendingCount = 0;
   let undeliveredCount = 0;
+  let pickDueCount = 0;
+  let pickLateCount = 0;
   const inspBillIds = new Set<number>();
 
   for (const b of validBills) {
@@ -161,6 +168,10 @@ function computeDashboardStats(
     const dlt = normalizeDlt(b.dlt_jobs);
     if (dlt && dlt.status !== 'done') {
       dltPendingCount++;
+    }
+    if (isPickDue(b.pick_date, Boolean(b.delivered_at), todayIso)) {
+      pickDueCount++;
+      if (String(b.pick_date).slice(0, 10) < todayIso) pickLateCount++;
     }
     if (
       !b.delivered_at &&
@@ -194,6 +205,8 @@ function computeDashboardStats(
     openDebtAmt,
     dltPendingCount,
     undeliveredCount,
+    pickDueCount,
+    pickLateCount,
   };
 }
 
@@ -267,7 +280,15 @@ export function DashboardPage({
     return m;
   }, [branches]);
 
-  const pendingRows: Array<{ label: string; sub: string; count: number; unit: string; page: NavPage }> = [
+  const pendingRows: Array<{ label: string; sub: string; count: number; unit: string; page: NavPage; pick?: boolean }> = [
+    {
+      label: 'นัดรับเอกสารวันนี้',
+      sub: stats.pickLateCount ? `เลยนัดแล้ว ${stats.pickLateCount} รายการ` : '',
+      count: stats.pickDueCount ?? 0,
+      unit: 'รายการ',
+      page: 'track',
+      pick: true,
+    },
     {
       label: 'เงินโอนรอตรวจสอบ',
       sub: `รวม ${money(stats.pendingTransferAmt)} บาท`,
@@ -377,7 +398,7 @@ export function DashboardPage({
               <button
                 key={row.label}
                 type="button"
-                onClick={() => onNavigate(row.page)}
+                onClick={() => (row.pick ? onNavigate(row.page, { trackFilter: 'pick' }) : onNavigate(row.page))}
                 className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-2 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
               >
                 <span className="min-w-0 text-slate-700">
