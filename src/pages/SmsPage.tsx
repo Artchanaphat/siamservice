@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw, Search, Send, Settings } from 'lucide-react';
 import { Modal } from '../components/Modal.tsx';
-import { api, friendlyErr } from '../lib/api.ts';
+import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { daysUntil, formatDateThai, formatShopInfo, toIsoDate } from '../lib/format.ts';
 import {
   creditOf,
@@ -224,6 +224,7 @@ export function SmsPage({ user, branch, settings, refreshKey, onOpenSettings, on
           <button
             type="button"
             onClick={() => {
+              clearQueryCache();
               void loadList();
               void loadCredit();
             }}

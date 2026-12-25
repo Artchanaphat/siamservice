@@ -28,7 +28,8 @@ import type {
   Branch,
   Payment,
 } from '../lib/types.ts';
-import { api, friendlyErr } from '../lib/api.ts';
+import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
+import { BILL_SELECT, billList } from '../lib/queries.ts';
 import {
   billSplit,
   formatDateThai,
@@ -133,17 +134,7 @@ export function BillsPage({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const q = api
-        .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*),bill_edits(*)')
-        .order('bill_at', { ascending: false })
-        .limit(400);
-
-      if (branch?.id) {
-        q.eq('branch_id', branch.id);
-      }
-
-      const res = await q;
+      const res = await billList(branch?.id);
       if (res.error) {
         setErrorMsg(friendlyErr(res.error));
         return;
@@ -188,7 +179,7 @@ export function BillsPage({
       openedInitialRef.current = initialBillId;
       void api
         .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*),bill_edits(*)')
+        .select(BILL_SELECT)
         .eq('id', initialBillId)
         .single()
         .then((res) => {
@@ -241,7 +232,7 @@ export function BillsPage({
     async (billId: number) => {
       const res = await api
         .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*),bill_edits(*)')
+        .select(BILL_SELECT)
         .eq('id', billId)
         .single();
       if (res.data) {
@@ -572,7 +563,10 @@ export function BillsPage({
           </button>
           <button
             type="button"
-            onClick={() => void loadBills()}
+            onClick={() => {
+              clearQueryCache();
+              void loadBills();
+            }}
             disabled={loading}
             className="saas-btn-secondary"
           >

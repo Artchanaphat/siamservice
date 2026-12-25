@@ -18,7 +18,8 @@ import type {
   NavPage,
   Vehicle,
 } from '../lib/types.ts';
-import { api, friendlyErr } from '../lib/api.ts';
+import { clearQueryCache, friendlyErr } from '../lib/api.ts';
+import { billList, queueOfDay } from '../lib/queries.ts';
 import {
   activePayments,
   billNetTotal,
@@ -230,28 +231,10 @@ export function DashboardPage({
       if (!silent) setRefreshing(true);
       setErrorMsg(null);
       try {
-        const billQuery = api
-          .from<Bill>('bills')
-          .select('*,payments(*),dlt_jobs(*)')
-          .order('bill_at', { ascending: false })
-          .limit(400);
-
-        if (branch?.id) {
-          billQuery.eq('branch_id', branch.id);
-        }
-
-        const queueQuery = api
-          .from<InspQueueItem>('insp_queue')
-          .select('*')
-          .gte('created_at', `${todayIso}T00:00:00`)
-          .order('created_at', { ascending: false })
-          .limit(200);
-
-        if (branch?.id) {
-          queueQuery.eq('branch_id', branch.id);
-        }
-
-        const [billRes, queueRes] = await Promise.all([billQuery, queueQuery]);
+        const [billRes, queueRes] = await Promise.all([
+          billList(branch?.id),
+          queueOfDay(branch?.id, todayIso),
+        ]);
         if (billRes.error) {
           setErrorMsg(friendlyErr(billRes.error));
           return;
@@ -318,7 +301,10 @@ export function DashboardPage({
         </div>
         <button
           type="button"
-          onClick={() => void loadData(false)}
+          onClick={() => {
+            clearQueryCache();
+            void loadData(false);
+          }}
           disabled={refreshing}
           className="saas-btn-secondary"
         >

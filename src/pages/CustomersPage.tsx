@@ -8,7 +8,8 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthUser, Bill, Branch, Customer, Vehicle } from '../lib/types.ts';
-import { api, friendlyErr } from '../lib/api.ts';
+import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
+import { vehicleList } from '../lib/queries.ts';
 import {
   billSplit,
   carTypeLabel,
@@ -103,11 +104,7 @@ export function CustomersPage({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await api
-        .from<Vehicle>('vehicles')
-        .select('*,customers(*)')
-        .order('updated_at', { ascending: false })
-        .limit(600);
+      const res = await vehicleList();
 
       if (res.error) {
         setErrorMsg(friendlyErr(res.error));
@@ -217,7 +214,10 @@ export function CustomersPage({
         </div>
         <button
           type="button"
-          onClick={() => void loadVehicles()}
+          onClick={() => {
+            clearQueryCache();
+            void loadVehicles();
+          }}
           disabled={loading}
           className="saas-btn-secondary"
         >

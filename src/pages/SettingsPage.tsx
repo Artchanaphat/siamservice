@@ -23,7 +23,7 @@ import type {
   StaffMember,
   UserRole,
 } from '../lib/types.ts';
-import { api, friendlyErr } from '../lib/api.ts';
+import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
 import { SmsSettings } from '../components/SmsSettings.tsx';
@@ -681,7 +681,10 @@ export function SettingsPage({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => void loadStaff()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadStaff();
+                }}
                 className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${staffLoading ? 'animate-spin' : ''}`} />

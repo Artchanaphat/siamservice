@@ -26,9 +26,9 @@ import type {
   Remit,
   StaffMember,
 } from '../lib/types.ts';
-import { api, friendlyErr } from '../lib/api.ts';
+import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
+import { activeStaff, closeDay, ownerOverview } from '../lib/queries.ts';
 import {
-  DAY_MS,
   formatDateThai,
   formatDateTimeThai,
   formatTimeHM,
@@ -147,7 +147,7 @@ interface OwnerBranchOverview {
   };
 }
 
-interface OwnerOverviewData {
+export interface OwnerOverviewData {
   day: string;
   prev_from: string;
   prev_to: string;
@@ -197,12 +197,6 @@ function MonthMoneyTable({ m }: { m: ReturnType<typeof monthMoney> }) {
       </section>
     </div>
   );
-}
-
-function bkkDayRange(isoDate: string): [string, string] {
-  const start = new Date(`${isoDate}T00:00:00+07:00`);
-  const end = new Date(start.getTime() + DAY_MS);
-  return [start.toISOString(), end.toISOString()];
 }
 
 function downloadCsv(
@@ -354,12 +348,7 @@ export function FinancePage({
   // Load branch staff names for drawer dropdowns
   useEffect(() => {
     if (!branch) return;
-    void api
-      .from<StaffMember>('staff')
-      .select('user_id,username,full_name,role,branch_id,active')
-      .eq('active', 1)
-      .order('full_name')
-      .then((res) => {
+    void activeStaff().then((res) => {
         if (!res.error && res.data) {
           setBranchStaff(
             res.data.filter(
@@ -384,54 +373,9 @@ export function FinancePage({
     if (!branch) return;
     setCloseLoading(true);
     try {
-      const [t0, t1] = bkkDayRange(closeDate);
-      const [payRes, ccRes, ackRes, expRes, remRes, outRes, prevRes] = await Promise.all([
-        api
-          .from<Payment>('payments')
-          .select('*')
-          .eq('branch_id', branch.id)
-          .eq('rejected', 0)
-          .gte('paid_at', t0)
-          .lt('paid_at', t1)
-          .limit(500),
-        api
-          .from<CashClose>('cash_closes')
-          .select('*')
-          .eq('branch_id', branch.id)
-          .eq('close_date', closeDate)
-          .order('staff_name'),
-        api
-          .from<CloseAck>('close_acks')
-          .select('*')
-          .eq('branch_id', branch.id)
-          .eq('close_date', closeDate)
-          .maybeSingle(),
-        api
-          .from<Expense>('expenses')
-          .select('*')
-          .eq('branch_id', branch.id)
-          .eq('exp_date', closeDate)
-          .eq('paid_from', 'drawer'),
-        api
-          .from<Remit>('remits')
-          .select('*')
-          .eq('branch_id', branch.id)
-          .eq('remit_date', closeDate)
-          .eq('method', 'drawer'),
-        api
-          .from<CashOut>('cash_outs')
-          .select('*')
-          .eq('branch_id', branch.id)
-          .eq('out_date', closeDate)
-          .eq('paid_from', 'drawer'),
-        api
-          .from<CashClose>('cash_closes')
-          .select('staff_name,close_date,float_cash')
-          .eq('branch_id', branch.id)
-          .lt('close_date', closeDate)
-          .order('close_date', { ascending: false })
-          .limit(60),
-      ]);
+      const [payRes, ccRes, ackRes, expRes, remRes, outRes, prevRes] = await Promise.all(
+        closeDay(branch.id, closeDate),
+      );
       const floats = lastFloats(prevRes.data || []);
       setPrevFloats(floats);
 
@@ -580,10 +524,7 @@ export function FinancePage({
     if (!isOwner) return;
     setOwnerLoading(true);
     try {
-      const res = await api.rpc<OwnerOverviewData>('owner_overview', {
-        p_day: ownerDate,
-        p_pass: settings.passthru,
-      });
+      const res = await ownerOverview(ownerDate, settings.passthru);
       if (res.error) throw new Error(res.error.message);
       setOwnerData(res.data || null);
     } catch (err) {
@@ -1219,7 +1160,10 @@ export function FinancePage({
               />
               <button
                 type="button"
-                onClick={() => void loadCloseData()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadCloseData();
+                }}
                 className="saas-btn-secondary"
               >
                 <RefreshCw className={`h-4 w-4 ${closeLoading ? 'animate-spin' : ''}`} />
@@ -1447,7 +1391,10 @@ export function FinancePage({
               />
               <button
                 type="button"
-                onClick={() => void loadExpenses()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadExpenses();
+                }}
                 className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${expLoading ? 'animate-spin' : ''}`} />
@@ -1655,7 +1602,10 @@ export function FinancePage({
               />
               <button
                 type="button"
-                onClick={() => void loadRemits()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadRemits();
+                }}
                 className="saas-btn-secondary min-h-[40px] px-3 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${remitLoading ? 'animate-spin' : ''}`} />
@@ -1814,7 +1764,10 @@ export function FinancePage({
               />
               <button
                 type="button"
-                onClick={() => void loadOwnerOverview()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadOwnerOverview();
+                }}
                 className="saas-btn-secondary"
               >
                 <RefreshCw className={`h-4 w-4 ${ownerLoading ? 'animate-spin' : ''}`} />

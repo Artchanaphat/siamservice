@@ -25,7 +25,8 @@ import type {
   QueueStatus,
   Vehicle,
 } from '../lib/types.ts';
-import { api, friendlyErr } from '../lib/api.ts';
+import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
+import { queueOfDay, trackBills } from '../lib/queries.ts';
 import {
   CAR_TYPES,
   DAY_MS,
@@ -107,12 +108,6 @@ const DLT_STAGE_META: Record<
     badge: 'saas-badge saas-badge-emerald',
   },
 };
-
-function bkkDayRange(isoDate: string): [string, string] {
-  const start = new Date(`${isoDate}T00:00:00+07:00`);
-  const end = new Date(start.getTime() + DAY_MS);
-  return [start.toISOString(), end.toISOString()];
-}
 
 function getDltJob(bill: Bill): DltJob | null {
   if (!bill.dlt_jobs) return null;
@@ -291,15 +286,7 @@ export function OperationsPage({
     if (!branch) return;
     setQueueLoading(true);
     try {
-      const [t0, t1] = bkkDayRange(queueDate);
-      const res = await api
-        .from<InspQueueItem>('insp_queue')
-        .select('*')
-        .eq('branch_id', branch.id)
-        .gte('created_at', t0)
-        .lt('created_at', t1)
-        .order('created_at', { ascending: false })
-        .limit(300);
+      const res = await queueOfDay(branch.id, queueDate);
       if (res.error) throw new Error(res.error.message);
       setQueueItems(res.data || []);
     } catch (err) {
@@ -313,15 +300,7 @@ export function OperationsPage({
     if (!branch) return;
     setBillsLoading(true);
     try {
-      const fromIso = new Date(Date.now() - 180 * DAY_MS).toISOString();
-      const res = await api
-        .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),insp_queue(*)')
-        .eq('branch_id', branch.id)
-        .neq('status', 'void')
-        .gte('bill_at', fromIso)
-        .order('bill_at', { ascending: false })
-        .limit(250);
+      const res = await trackBills(branch.id);
       if (res.error) throw new Error(res.error.message);
       setBills(res.data || []);
     } catch (err) {
@@ -966,7 +945,10 @@ export function OperationsPage({
               </div>
               <button
                 type="button"
-                onClick={() => void loadQueue()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadQueue();
+                }}
                 className="saas-btn-secondary"
               >
                 <RefreshCw className={`h-4 w-4 ${queueLoading ? 'animate-spin' : ''}`} />
@@ -1167,7 +1149,10 @@ export function OperationsPage({
               </div>
               <button
                 type="button"
-                onClick={() => void loadBills()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadBills();
+                }}
                 className="saas-btn-secondary shrink-0"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
@@ -1296,7 +1281,10 @@ export function OperationsPage({
               </div>
               <button
                 type="button"
-                onClick={() => void loadBills()}
+                onClick={() => {
+                  clearQueryCache();
+                  void loadBills();
+                }}
                 aria-label="รีเฟรช"
                 className="saas-btn-secondary w-11 shrink-0 px-0"
               >

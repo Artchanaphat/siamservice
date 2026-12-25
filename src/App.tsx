@@ -1,11 +1,13 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import { Layout, type NavAlertItem } from './components/Layout.tsx';
 import { Modal } from './components/Modal.tsx';
 import { DEFAULT_RECEIPT_OPTIONS } from './components/ReceiptPrint.tsx';
 import {
   api,
-  clearQueryCache,
+  markCacheStale,
+  resetQueryCache,
+  setDataChangedHandler,
   friendlyErr,
   hasStoredToken,
   setCurrentUserRole,
@@ -30,32 +32,20 @@ import type {
   Vehicle,
 } from './lib/types.ts';
 import { LoginPage } from './pages/LoginPage.tsx';
+import { page } from './lib/page.tsx';
+import { prefetchPages } from './lib/queries.ts';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import type { OperationsTab } from './pages/OperationsPage.tsx';
 import type { FinanceTab } from './pages/FinancePage.tsx';
 import type { SettingsTab } from './pages/SettingsPage.tsx';
 
-const NewBillPage = lazy(() =>
-  import('./pages/NewBillPage.tsx').then((m) => ({ default: m.NewBillPage })),
-);
-const BillsPage = lazy(() =>
-  import('./pages/BillsPage.tsx').then((m) => ({ default: m.BillsPage })),
-);
-const CustomersPage = lazy(() =>
-  import('./pages/CustomersPage.tsx').then((m) => ({ default: m.CustomersPage })),
-);
-const OperationsPage = lazy(() =>
-  import('./pages/OperationsPage.tsx').then((m) => ({ default: m.OperationsPage })),
-);
-const FinancePage = lazy(() =>
-  import('./pages/FinancePage.tsx').then((m) => ({ default: m.FinancePage })),
-);
-const SmsPage = lazy(() =>
-  import('./pages/SmsPage.tsx').then((m) => ({ default: m.SmsPage })),
-);
-const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })),
-);
+const NewBillPage = page(() => import('./pages/NewBillPage.tsx').then((m) => m.NewBillPage));
+const BillsPage = page(() => import('./pages/BillsPage.tsx').then((m) => m.BillsPage));
+const CustomersPage = page(() => import('./pages/CustomersPage.tsx').then((m) => m.CustomersPage));
+const OperationsPage = page(() => import('./pages/OperationsPage.tsx').then((m) => m.OperationsPage));
+const FinancePage = page(() => import('./pages/FinancePage.tsx').then((m) => m.FinancePage));
+const SmsPage = page(() => import('./pages/SmsPage.tsx').then((m) => m.SmsPage));
+const SettingsPage = page(() => import('./pages/SettingsPage.tsx').then((m) => m.SettingsPage));
 
 const BRANCH_STORAGE_KEY = 'siam-branch-id';
 const BOOT_CACHE_KEY = 'siam-boot-cache-v1';
@@ -145,7 +135,7 @@ function writeBootCache(data: BootCacheData): void {
 }
 
 function clearBootAndDashCaches(): void {
-  clearQueryCache();
+  resetQueryCache();
   try {
     window.localStorage.removeItem(BOOT_CACHE_KEY);
   } catch {
@@ -238,6 +228,12 @@ export function App() {
   const bumpRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1);
   }, []);
+
+  // หน้าแสดงข้อมูลเดิมไปก่อน พอเช็กแล้วพบว่าเปลี่ยน ให้ทุกหน้าอ่านชุดใหม่
+  useEffect(() => {
+    setDataChangedHandler(bumpRefresh);
+    return () => setDataChangedHandler(null);
+  }, [bumpRefresh]);
 
   // Global 401 handler
   useEffect(() => {
@@ -379,7 +375,7 @@ export function App() {
       } else if (res.data.seq > lastSeqRef.current) {
         lastSeqRef.current = res.data.seq;
         if (res.data.rows.length > 0) {
-          clearQueryCache();
+          markCacheStale();
           setRefreshKey((k) => k + 1);
         }
       }
@@ -402,28 +398,28 @@ export function App() {
     };
   }, [user]);
 
+  const prefetchRef = useRef({ settings, branches });
+  prefetchRef.current = { settings, branches };
+
   // Silent background prefetch of lazy route chunks + core queries for 0ms menu switching
   useEffect(() => {
     if (!user || !currentBranch?.id) return;
     const branchId = currentBranch.id;
     const timer = window.setTimeout(() => {
-      void import('./pages/NewBillPage.tsx');
-      void import('./pages/BillsPage.tsx');
-      void import('./pages/CustomersPage.tsx');
-      void import('./pages/OperationsPage.tsx');
-      void import('./pages/FinancePage.tsx');
-      void import('./pages/SettingsPage.tsx');
-      void import('./pages/SmsPage.tsx');
+      void NewBillPage.preload();
+      void BillsPage.preload();
+      void CustomersPage.preload();
+      void OperationsPage.preload();
+      void FinancePage.preload();
+      void SettingsPage.preload();
+      void SmsPage.preload();
 
-      // Warm core Bills & Customers queries in the API cache
-      void api
-        .from<Bill>('bills')
-        .select('*,payments(*),dlt_jobs(*),bill_requests(*),bill_edits(*)')
-        .order('bill_at', { ascending: false })
-        .limit(400)
-        .eq('branch_id', branchId);
-      void api.from<Vehicle>('vehicles').select('*').order('id', { ascending: false }).limit(500);
-      void api.from<Customer>('customers').select('*').order('id', { ascending: false }).limit(500);
+      const cfg = prefetchRef.current;
+      void prefetchPages(branchId, {
+        queue: queueOn(cfg.settings.queue_off, branchId, cfg.branches.map((b) => b.id)),
+        owner: user.role === 'owner',
+        passthru: cfg.settings.passthru,
+      });
     }, 350);
     return () => window.clearTimeout(timer);
   }, [user, currentBranch?.id]);
