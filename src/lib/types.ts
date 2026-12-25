@@ -460,6 +460,8 @@ export interface AppSettings {
   sms_tpl_reg: string;
   sms_tpl_ins: string;
   rc: ReceiptOptions;
+  /** อัตราค่าคอมประกัน (รูปแบบเดียวกับระบบเดิม) */
+  comm?: { basis?: 'net' | 'gross'; def: [number, number]; co: Record<string, [number | null, number | null]> };
 }
 
 export type QueryOp = 'select' | 'insert' | 'upsert' | 'update' | 'delete';

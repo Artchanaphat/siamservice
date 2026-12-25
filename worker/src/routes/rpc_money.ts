@@ -210,6 +210,28 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
     };
   },
 
+  // เบี้ย พ.ร.บ./ประกันของแต่ละบิล พร้อมชื่อบริษัท (หน้าเว็บคิดค่าคอมตามอัตราในตั้งค่า)
+  async ins_commission(env, u, { p_from, p_to, p_branch }) {
+    owner(u);
+    if (!isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาไม่ถูกต้อง');
+    const [t0] = dayRange(p_from);
+    const [, t1] = dayRange(p_to);
+    const br = p_branch == null ? null : +p_branch;
+    const amt = (label: string) =>
+      `(select coalesce(sum(json_extract(it.value,'$[1]')),0) from json_each(bi.items) it where json_extract(it.value,'$[0]')='${label}')`;
+    const rows = await all(
+      env,
+      `select * from (select bi.id,bi.bill_no no,br.name br,bi.bill_at at,json_extract(bi.snapshot,'$.plate') plate,json_extract(bi.snapshot,'$.name') name,
+      trim(coalesce(nullif(json_extract(bi.snapshot,'$.prbCo'),''),v.prb_company,'')) prb_co,${amt('พ.ร.บ.')} prb,
+      trim(coalesce(nullif(json_extract(bi.snapshot,'$.insCo'),''),v.ins_company,'')) ins_co,${amt('ประกันภาคสมัครใจ')} ins
+      from bills bi join branches br on br.id=bi.branch_id left join vehicles v on v.id=bi.vehicle_id
+      where bi.branch_id in (select id from branches where ? is null or id=?) and bi.status<>'void' and bi.bill_at>=? and bi.bill_at<?)
+      where prb>0 or ins>0 order by at limit 5001`,
+      br, br, t0, t1,
+    );
+    return { rows: rows.slice(0, 5000), more: rows.length > 5000 };
+  },
+
   // รายการเงินที่ควรตรวจ: ยกเลิกบิล ส่วนลด คืนเงิน เงินสดนับไม่ตรง
   async money_alerts(env, u, { p_from, p_to, p_branch }) {
     owner(u);

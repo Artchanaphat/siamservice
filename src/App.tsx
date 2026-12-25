@@ -856,7 +856,18 @@ export function App() {
     }
 
     if (activePage === 'report' && user.role === 'owner') {
-      return <ReportPage branches={branches} settings={settings} refreshKey={refreshKey} />;
+      return (
+        <ReportPage
+          branches={branches}
+          settings={settings}
+          refreshKey={refreshKey}
+          userName={user.name}
+          onSettingsUpdated={(next) => {
+            setSettings(next);
+            writeBootCache({ user, branches, settings: next });
+          }}
+        />
+      );
     }
 
     if (activePage === 'bell') {

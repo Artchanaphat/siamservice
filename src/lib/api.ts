@@ -28,6 +28,7 @@ const LIVE_RPCS = new Set([
   'line_code_for',
   'expense_breakdown',
   'money_alerts',
+  'ins_commission',
   'backup_get',
 ]);
 

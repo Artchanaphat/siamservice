@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react';
-import { friendlyErr } from '../lib/api.ts';
+import { api, friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
 import { TH_MONTHS_FULL, formatDateTimeThai, money, toIsoDate } from '../lib/format.ts';
 import { moneyReport } from '../lib/queries.ts';
 import { ExpenseDetail, type ExpenseTarget } from '../components/ExpenseDetail.tsx';
 import { MoneyAlerts } from '../components/MoneyAlerts.tsx';
+import { InsCommission } from '../components/InsCommission.tsx';
+import type { CommRates } from '../lib/commission.ts';
 import {
   PREV_LABEL,
   keyRange,
@@ -23,6 +25,8 @@ export interface ReportPageProps {
   branches: Branch[];
   settings: AppSettings;
   refreshKey: number;
+  userName: string;
+  onSettingsUpdated: (next: AppSettings) => void;
 }
 
 const UNITS: Array<{ key: ReportUnit; label: string }> = [
@@ -32,7 +36,7 @@ const UNITS: Array<{ key: ReportUnit; label: string }> = [
 ];
 const UNIT_HEAD: Record<ReportUnit, string> = { day: 'วันที่', month: 'เดือน', year: 'ปี' };
 
-export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) {
+export function ReportPage({ branches, settings, refreshKey, userName, onSettingsUpdated }: ReportPageProps) {
   const today = toIsoDate(new Date());
   const [unit, setUnit] = useState<ReportUnit>('day');
   const [ym, setYm] = useState(today.slice(0, 7));
@@ -110,6 +114,13 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
     const [from, to] = keyRange(k);
     const [pf, pt] = keyRange(p);
     setExpTarget({ from, to, label: periodLabel(k), prev: { from: pf, to: pt, label: periodLabel(p), word: PREV_LABEL[k.length] } });
+  };
+
+  const saveCommRates = async (comm: CommRates) => {
+    const next: AppSettings = { ...settings, comm };
+    const res = await api.from('app_settings').upsert({ key: 'main', value: next, updated_by_name: userName }, { onConflict: 'key' });
+    if (res.error) throw new Error(res.error.message);
+    onSettingsUpdated(next);
   };
 
   const exportCsv = () => {
@@ -359,6 +370,17 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
             branchId={branchId}
             branchName={branchName}
             refreshKey={refreshKey}
+          />
+
+          <InsCommission
+            from={viewRange[0]}
+            to={viewRange[1]}
+            label={title}
+            branchId={branchId}
+            branchName={branchName}
+            refreshKey={refreshKey}
+            rates={settings.comm}
+            onSaveRates={saveCommRates}
           />
         </>
       )}

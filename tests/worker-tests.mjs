@@ -736,3 +736,31 @@ test('money_alerts: void, discount, refund, cash mismatch', async () => {
   assert.equal(other.voids.length + other.discounts.length + other.refunds.length + other.cash.length, 0);
   await assert.rejects(() => RPC.money_alerts(env, U_HEAD1, { p_from: today, p_to: today }), /เจ้าของ/);
 });
+
+test('ins_commission: premiums and companies per bill, void excluded, owner only', async () => {
+  const env = makeEnv();
+  const mk = (k, items, snap) =>
+    RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: k,
+        branch_id: 1,
+        cust: { first_name: 'สมชาย' },
+        veh: { plate: 'คม ' + k, province: 'นราธิวาส', car_type: 'รย.1', prb_company: 'กลาง' },
+        bill: { items, discount: 0, total: items.reduce((s, x) => s + x[1], 0), snapshot: snap },
+        pays: [],
+      },
+    });
+  await mk('c1', [['ค่าตรวจสภาพ', 200], ['พ.ร.บ.', 646], ['ประกันภาคสมัครใจ', 9000]], { prbCo: 'วิริยะ', insCo: 'เมืองไทย' });
+  await mk('c2', [['พ.ร.บ.', 323]], {});
+  await mk('c3', [['ค่าตรวจสภาพ', 200]], {});
+  const v = await mk('c4', [['พ.ร.บ.', 646]], { prbCo: 'วิริยะ' });
+  env.db.prepare(`update bills set status='void' where id=?`).run(v.id);
+  const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const r = await RPC.ins_commission(env, U_OWNER, { p_from: today, p_to: today, p_branch: null });
+  assert.equal(r.rows.length, 2);
+  const a = r.rows.find((x) => x.prb === 646);
+  assert.deepEqual([a.prb_co, a.ins_co, a.ins], ['วิริยะ', 'เมืองไทย', 9000]);
+  // บิลที่ไม่ได้เก็บชื่อบริษัทไว้ ใช้ชื่อบริษัท พ.ร.บ. ของรถ
+  assert.equal(r.rows.find((x) => x.prb === 323).prb_co, 'กลาง');
+  await assert.rejects(() => RPC.ins_commission(env, U_HEAD1, { p_from: today, p_to: today }), /เจ้าของ/);
+});
