@@ -755,6 +755,10 @@ export function NewBillPage({
     taxAuto && taxBreakdown.supported && !taxExp ? 'วันสิ้นอายุภาษีเดิม' : '',
   ].filter(Boolean);
   const taxMissing = taxAuto && numVal(taxAmt) <= 0;
+  // ขาย พ.ร.บ. ต้องระบุบริษัท (ใช้คิดค่าคอมประกัน)
+  const prbSold = summary.items.some(([label, amount]) => label === 'พ.ร.บ.' && amount > 0);
+  const prbCoMissing = prbSold && !prbCompany.trim();
+  const prbCoChoices = [...new Set([...Object.keys(settings.comm?.co || {}), ...COMMON_PRB_COMPANIES])].slice(0, 6);
 
   const handleSaveBill = async () => {
     setErrorMsg(null);
@@ -778,6 +782,10 @@ export function NewBillPage({
           : 'ยังไม่มีค่าภาษี กรุณาพิมพ์ค่าภาษีเอง ถ้าไม่มีค่าภาษีให้พิมพ์ 0',
         missingForTax.includes(sizeLabel) ? 'nb-size' : 'nb-tax',
       );
+      return;
+    }
+    if (prbCoMissing) {
+      failAt('กรุณาเลือกบริษัท พ.ร.บ. (ระบบใช้คิดค่าคอมประกัน)', 'nb-prbco');
       return;
     }
     if (summary.total <= 0) {
@@ -1595,23 +1603,47 @@ export function NewBillPage({
                     )}
                   </div>
 
-                  {wantPrb && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="saas-label">บริษัท พ.ร.บ.</label>
+                  {(wantPrb || prbSold) && (
+                    <div className="space-y-2">
+                      <div className="sm:max-w-[calc(50%-0.375rem)]">
+                        <label className="saas-label" htmlFor="nb-prbco">
+                          บริษัท พ.ร.บ. {prbSold && <span className="text-rose-500">*</span>}
+                        </label>
                         <input
+                          id="nb-prbco"
                           type="text"
                           list="siam-prb-co-list"
                           value={prbCompany}
                           onChange={(e) => handlePrbCompanyChange(e.target.value)}
-                          placeholder="เช่น วิริยะประกันภัย, กลางคุ้มครองฯ"
-                          className="saas-input"
+                          placeholder="เลือกด้านล่าง หรือพิมพ์ชื่อบริษัท"
+                          aria-invalid={prbCoMissing && Boolean(errorMsg)}
+                          className={`saas-input ${prbCoMissing && errorMsg ? 'border-rose-400 ring-2 ring-rose-100' : ''}`}
                         />
                         <datalist id="siam-prb-co-list">
                           {COMMON_PRB_COMPANIES.map((co) => (
                             <option key={co} value={co} />
                           ))}
                         </datalist>
+                      </div>
+                      <div className="flex flex-wrap gap-2" role="group" aria-label="เลือกบริษัท พ.ร.บ.">
+                        {prbCoChoices.map((co) => {
+                          const on = prbCompany.trim() === co;
+                          return (
+                            <button
+                              key={co}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => handlePrbCompanyChange(co)}
+                              className={`min-h-[40px] rounded-lg border px-3 text-sm ${
+                                on
+                                  ? 'border-sky-500 bg-sky-50 font-semibold text-sky-800'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+                              }`}
+                            >
+                              {co}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
