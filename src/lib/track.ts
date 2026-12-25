@@ -63,3 +63,18 @@ export function remainingSteps(t: TrackFacts): string[] {
   if (now !== 'deliver' && !t.delivered) out.push('ส่งมอบ');
   return out;
 }
+
+/** ถึงวันนัดรับเอกสารแล้ว (รวมที่เลยนัด) และยังไม่ส่งมอบ */
+export function isPickDue(pickDate: string | null | undefined, delivered: boolean, todayIso: string): boolean {
+  const d = String(pickDate || '').slice(0, 10);
+  return !delivered && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayIso;
+}
+
+/** ข้อความวันนัดรับ: "นัดรับวันนี้" / "เลยนัดรับ 2 วัน" / "นัดรับอีก 3 วัน" */
+export function pickDueText(pickDate: string, todayIso: string): { text: string; tone: 'late' | 'today' | 'later' } {
+  const d = String(pickDate).slice(0, 10);
+  const days = Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(todayIso + 'T00:00:00Z')) / 86400000);
+  if (days === 0) return { text: 'นัดรับวันนี้', tone: 'today' };
+  if (days < 0) return { text: `เลยนัดรับ ${-days} วัน`, tone: 'late' };
+  return { text: `นัดรับอีก ${days} วัน`, tone: 'later' };
+}

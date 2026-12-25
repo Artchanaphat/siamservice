@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Bill } from '../lib/types.ts';
-import { formatDateThai, money } from '../lib/format.ts';
-import { remainingSteps, type TrackFacts, type TrackStep } from '../lib/track.ts';
+import { formatDateThai, money, toIsoDate } from '../lib/format.ts';
+import { pickDueText, remainingSteps, type TrackFacts, type TrackStep } from '../lib/track.ts';
 
 export interface TrackRowProps {
   bill: Bill;
@@ -72,6 +72,8 @@ export function TrackRow({
     done: { text: `เสร็จแล้ว ส่งมอบ ${formatDateThai(bill.delivered_at)}`, tone: 'text-slate-600' },
   };
   const now = view[step];
+  // วันนัดรับ: แสดงเฉพาะที่ยังไม่ส่งมอบ
+  const pick = bill.pick_date && !facts.delivered ? pickDueText(bill.pick_date, toIsoDate(new Date())) : null;
   const left = remainingSteps(facts);
 
   const details: Array<[string, string]> = [
@@ -97,6 +99,7 @@ export function TrackRow({
             .join(' · '),
     ],
     ['งานขนส่ง', facts.needDlt ? dltLabel : 'ไม่ต้องยื่น'],
+    ['วันนัดรับ', bill.pick_date ? formatDateThai(bill.pick_date) : 'ไม่ได้นัด'],
     ['ส่งมอบ', facts.delivered ? formatDateThai(bill.delivered_at) : 'ยังไม่ส่งมอบ'],
     ['รายการ', bill.items.map(([label]) => label).join(', ') || '–'],
     ['ยอดสุทธิ', `${money(bill.total - bill.refund_total)} บาท`],
@@ -120,6 +123,15 @@ export function TrackRow({
             <span className="whitespace-nowrap">{bill.bill_no || `#${bill.id}`}</span> ·{' '}
             <span className="whitespace-nowrap">{formatDateThai(bill.bill_at)}</span>
           </div>
+          {pick && (
+            <div
+              className={`mt-1 inline-flex rounded-md px-2 py-0.5 text-sm font-semibold ${
+                pick.tone === 'late' ? 'bg-rose-50 text-rose-700' : pick.tone === 'today' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {pick.text} · {formatDateThai(bill.pick_date)}
+            </div>
+          )}
         </div>
 
         <div className="min-w-0 text-sm">

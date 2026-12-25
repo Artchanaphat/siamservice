@@ -41,7 +41,7 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { splitQueue } from '../lib/daily.ts';
-import { trackGroup, trackNext, type TrackFacts, type TrackGroup } from '../lib/track.ts';
+import { isPickDue, trackGroup, trackNext, type TrackFacts, type TrackGroup } from '../lib/track.ts';
 import { failedInspectionDue, isInspectionFailed, latestQueue } from '../lib/pay.ts';
 import { Modal } from '../components/Modal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
@@ -233,7 +233,7 @@ export function OperationsPage({
   const [localSearch, setLocalSearch] = useState('');
 
   // Track filters
-  const [trackFilter, setTrackFilter] = useState<'todo' | TrackGroup>('todo');
+  const [trackFilter, setTrackFilter] = useState<'todo' | 'pick' | TrackGroup>('todo');
   const [payBillId, setPayBillId] = useState<number | null>(null);
   const [trackLimit, setTrackLimit] = useState(20);
 
@@ -800,19 +800,29 @@ export function OperationsPage({
     return n;
   }, [trackRows]);
 
-  // ค้นหาแล้วหาในทุกงาน จะได้ไม่ต้องรู้ก่อนว่ารถอยู่ขั้นไหน
-  const filteredTrackRows = useMemo(
-    () =>
-      trackRows.filter(({ bill: b, group }) => {
-        if (effectiveSearch) {
-          return `${b.bill_no || ''} ${b.snapshot?.plate || ''} ${b.snapshot?.prov || ''} ${b.snapshot?.name || ''} ${b.snapshot?.tel || ''}`
-            .toLowerCase()
-            .includes(effectiveSearch);
-        }
-        return trackFilter === 'todo' ? group !== 'done' : group === trackFilter;
-      }),
-    [trackRows, trackFilter, effectiveSearch],
+  // นัดรับเอกสาร: ถึงวันนัดแล้ว (รวมที่เลยนัด) และยังไม่ส่งมอบ
+  const pickDueCount = useMemo(
+    () => trackRows.filter(({ bill: b }) => isPickDue(b.pick_date, Boolean(b.delivered_at), todayIso)).length,
+    [trackRows, todayIso],
   );
+
+  // ค้นหาแล้วหาในทุกงาน จะได้ไม่ต้องรู้ก่อนว่ารถอยู่ขั้นไหน
+  const filteredTrackRows = useMemo(() => {
+    const rows = trackRows.filter(({ bill: b, group }) => {
+      if (effectiveSearch) {
+        return `${b.bill_no || ''} ${b.snapshot?.plate || ''} ${b.snapshot?.prov || ''} ${b.snapshot?.name || ''} ${b.snapshot?.tel || ''}`
+          .toLowerCase()
+          .includes(effectiveSearch);
+      }
+      if (trackFilter === 'pick') return isPickDue(b.pick_date, Boolean(b.delivered_at), todayIso);
+      return trackFilter === 'todo' ? group !== 'done' : group === trackFilter;
+    });
+    // นัดรับ: เลยนัดนานสุดขึ้นก่อน
+    if (trackFilter === 'pick' && !effectiveSearch) {
+      rows.sort((a, z) => String(a.bill.pick_date).localeCompare(String(z.bill.pick_date)));
+    }
+    return rows;
+  }, [trackRows, trackFilter, effectiveSearch, todayIso]);
 
   const payBill = bills.find((b) => b.id === payBillId) || null;
 
@@ -1112,6 +1122,8 @@ export function OperationsPage({
               {(
                 [
                   ['todo', `ต้องทำต่อ (${trackCounts.todo})`],
+                  // มือถือใช้คำสั้น ปุ่มจะได้ไม่เบียดกัน
+                  ['pick', <><span className="sm:hidden">นัดรับ</span><span className="hidden sm:inline">นัดรับวันนี้</span> ({pickDueCount})</>],
                   ['insp', `ตรวจสภาพ (${trackCounts.insp})`],
                   ['pay', `รับเงิน (${trackCounts.pay})`],
                   ['dlt', `งานขนส่ง (${trackCounts.dlt})`],
@@ -1169,6 +1181,8 @@ export function OperationsPage({
                 ? 'ไม่พบรถหรือบิลที่ค้นหา'
                 : trackFilter === 'todo'
                   ? 'ไม่มีงานค้าง'
+                  : trackFilter === 'pick'
+                    ? 'ไม่มีลูกค้านัดรับเอกสารวันนี้'
                   : 'ไม่มีรถในขั้นนี้'}
             </div>
           ) : (
