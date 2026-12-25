@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AcctTabs } from './components/AcctTabs.tsx';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import { Layout, type NavAlertItem } from './components/Layout.tsx';
 import { Modal } from './components/Modal.tsx';
@@ -879,6 +880,8 @@ export function App() {
 
     if (activePage === 'report' && (user.role === 'owner' || user.role === 'acct')) {
       return (
+        <div className="space-y-4">
+        <AcctTabs active="report" onChange={setActivePage} />
         <ReportPage
           branches={branches}
           settings={settings}
@@ -890,11 +893,14 @@ export function App() {
             writeBootCache({ user, branches, settings: next });
           }}
         />
+        </div>
       );
     }
 
     if (activePage === 'books' && (user.role === 'owner' || user.role === 'acct')) {
       return (
+        <div className="space-y-4">
+        <AcctTabs active="books" onChange={setActivePage} />
         <BooksPage
           branches={branches}
           settings={settings}
@@ -907,6 +913,7 @@ export function App() {
           }}
           onNotify={notify}
         />
+        </div>
       );
     }
 

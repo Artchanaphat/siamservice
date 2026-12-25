@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bell,
-  BarChart3,
   BookOpen,
   Building2,
   Check,
@@ -16,7 +15,6 @@ import {
   Receipt,
   Search,
   Settings,
-  ShieldCheck,
   Users,
   Wallet,
   X,
@@ -95,32 +93,19 @@ const NAV_ITEMS: NavDef[] = [
     shortLabel: 'ปิดยอด',
     icon: Wallet,
     group: 'daily',
-    matchPages: ['close', 'expense', 'remit'],
+    // ตรวจเงิน (owner) เป็นแท็บในหน้านี้ ไม่แยกเมนู
+    matchPages: ['close', 'expense', 'remit', 'owner'],
     badgePages: ['close', 'expense', 'remit'],
   },
   {
-    page: 'owner',
-    label: 'ตรวจเงิน',
-    icon: ShieldCheck,
-    ownerOnly: true,
-    group: 'daily',
-    matchPages: ['owner'],
-  },
-  {
-    page: 'report',
-    label: 'รายงาน',
-    icon: BarChart3,
-    ownerOnly: true,
-    group: 'daily',
-    matchPages: ['report'],
-  },
-  {
     page: 'books',
-    label: 'บัญชี',
+    label: 'บัญชีและรายงาน',
+    shortLabel: 'บัญชี',
     icon: BookOpen,
     ownerOnly: true,
     group: 'daily',
-    matchPages: ['books'],
+    // รายงาน (report) เป็นแท็บในเมนูนี้
+    matchPages: ['books', 'report'],
   },
   {
     page: 'income',
@@ -157,10 +142,10 @@ const NAV_ITEMS: NavDef[] = [
 ];
 
 const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'close'];
-/** เจ้าของดูเงินจากมือถือเป็นหลัก ปิดยอดรายคนยังเข้าได้จากหน้าหลักและแท็บในหน้าตรวจเงิน */
-const OWNER_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'owner'];
+/** เจ้าของดูเงินจากมือถือเป็นหลัก: ปุ่มการเงินของเจ้าของเปิดแท็บตรวจเงิน (ดู navTarget) */
+const OWNER_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'close'];
 
-const ACCT_BOTTOM_PAGES: NavPage[] = ['books', 'report'];
+const ACCT_BOTTOM_PAGES: NavPage[] = ['books'];
 
 const ROLE_LABELS: Record<AuthUser['role'], string> = {
   owner: 'เจ้าของกิจการ',
@@ -239,7 +224,7 @@ export function Layout({
 
   const isOwner = user.role === 'owner';
   const visibleItems = NAV_ITEMS.filter((item) => {
-    if (user.role === 'acct') return item.page === 'books' || item.page === 'report';
+    if (user.role === 'acct') return item.page === 'books';
     if (item.ownerOnly && !isOwner) return false;
     return true;
   });
@@ -254,6 +239,8 @@ export function Layout({
     setDrawerOpen(false);
     onNavigate(page);
   };
+  // เจ้าของกดเมนูการเงินแล้วไปแท็บตรวจเงิน (เดิมเป็นเมนูแยก) พนักงานไปแท็บปิดยอดเหมือนเดิม
+  const navTarget = (page: NavPage): NavPage => (page === 'close' && isOwner ? 'owner' : page);
 
   const renderGroup = (title: string | null, group: NavDef['group'], withDivider = false) => {
     const items = visibleItems.filter((i) => i.group === group);
@@ -275,7 +262,7 @@ export function Layout({
             <button
               key={item.page}
               type="button"
-              onClick={() => go(item.page)}
+              onClick={() => go(navTarget(item.page))}
               aria-current={isActive ? 'page' : undefined}
               className={`group relative flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[15px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
                 isActive
@@ -685,7 +672,7 @@ export function Layout({
             <button
               key={page}
               type="button"
-              onClick={() => go(page)}
+              onClick={() => go(navTarget(page))}
               aria-current={isActive ? 'page' : undefined}
               className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-medium transition-colors ${
                 isActive ? 'font-semibold text-sky-700' : 'text-slate-600'
