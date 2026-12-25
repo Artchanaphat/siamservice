@@ -356,8 +356,9 @@ export function NewBillPage({
       ? 'รถที่ยังไม่ใส่ทะเบียน'
       : null);
   useEffect(() => {
-    onDraftChange?.(draftName);
-  }, [draftName, onDraftChange]);
+    // บันทึกแล้วไม่นับว่าค้าง แม้ใบเสร็จยังเปิดอยู่
+    onDraftChange?.(createdBill ? null : draftName);
+  }, [draftName, createdBill, onDraftChange]);
 
   // Apply prefill when provided
   useEffect(() => {
@@ -913,6 +914,7 @@ export function NewBillPage({
 
       setCreatedBill(fetched.data ?? fallbackBill);
       setAfterSaveInfo({ paid: totalEnteredPay, change: changeAmt });
+      onClearPrefill();
     } catch (err) {
       setErrorMsg(
         `${friendlyErr(err)} — สามารถกดบันทึกซ้ำได้อย่างปลอดภัย (ระบบป้องกันบิลซ้ำอัตโนมัติ)`,

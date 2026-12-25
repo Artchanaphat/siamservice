@@ -33,6 +33,7 @@ import type {
 } from './lib/types.ts';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { page } from './lib/page.tsx';
+import { hashFor, routeFromHash } from './lib/route.ts';
 import { prefetchPages } from './lib/queries.ts';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import type { OperationsTab } from './pages/OperationsPage.tsx';
@@ -188,8 +189,9 @@ export function App() {
     () => initialCache?.settings ?? DEFAULT_APP_SETTINGS,
   );
 
-  const [activePage, setActivePage] = useState<NavPage>('home');
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('branch');
+  const [startRoute] = useState(() => routeFromHash(window.location.hash, initialCache?.user.role));
+  const [activePage, setActivePage] = useState<NavPage>(startRoute.page);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(startRoute.tab);
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -293,6 +295,12 @@ export function App() {
           const brList = brRes.data || [];
           const mergedSettings = mergeAppSettings(setRes.data?.value);
           setCurrentUserRole(restored.role);
+          // ไม่มีข้อมูลผู้ใช้เก็บไว้ หรือสิทธิ์เปลี่ยน เพิ่งรู้ตอนนี้ว่าเปิดหน้านั้นได้หรือไม่
+          if (restored.role !== initialCache?.user.role) {
+            const route = routeFromHash(window.location.hash, restored.role);
+            setActivePage(route.page);
+            setSettingsTab(route.tab);
+          }
           setUser(restored);
           setBranches(brList);
           setSettings(mergedSettings);
@@ -576,6 +584,51 @@ export function App() {
     },
     [startBill],
   );
+
+  // เปลี่ยนหน้าแล้วจดลงที่อยู่เว็บ ครั้งแรกหลังเข้าระบบแทนที่ของเดิม ไม่เพิ่มประวัติ
+  const signedIn = Boolean(user);
+  const routeReady = useRef(false);
+  useEffect(() => {
+    if (!signedIn) {
+      routeReady.current = false;
+      return;
+    }
+    const hash = hashFor(activePage, settingsTab);
+    if (window.location.hash !== hash) {
+      if (routeReady.current) window.history.pushState(null, '', hash);
+      else window.history.replaceState(null, '', hash);
+    }
+    routeReady.current = true;
+  }, [signedIn, activePage, settingsTab]);
+
+  // ปุ่มย้อนกลับและไปข้างหน้าของเบราว์เซอร์
+  const role = user?.role;
+  useEffect(() => {
+    if (!role) return;
+    const onPop = () => {
+      const route = routeFromHash(window.location.hash, role);
+      const hash = hashFor(route.page, route.tab);
+      if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
+      setSearchQuery('');
+      setInitialBillId(null);
+      setPendingPrefill(null);
+      setActivePage(route.page);
+      setSettingsTab(route.tab);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [role]);
+
+  // รีเฟรชหรือปิดหน้าตอนบิลกรอกค้าง ให้เบราว์เซอร์ถามก่อน
+  useEffect(() => {
+    if (!billDraft) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [billDraft]);
 
   // Global keyboard shortcuts: F2 -> New Bill, / -> Focus global search
   useEffect(() => {
