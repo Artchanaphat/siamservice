@@ -50,6 +50,7 @@ const ageDays = (iso: string, today: string) =>
 const STATUS_BADGE: Record<DayRow['status'], string> = {
   ok: 'saas-badge-emerald',
   noclose: 'saas-badge-amber',
+  partial: 'saas-badge-amber',
   diff: 'saas-badge-rose',
   count: 'saas-badge-rose',
   uncounted: 'saas-badge-amber',
@@ -534,6 +535,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                       <td data-label="สถานะ">
                         <span>
                           <span className={`saas-badge ${STATUS_BADGE[d.status]}`}>{DAY_STATUS[d.status]}</span>
+                          {d.status === 'partial' && <span className="ml-1 text-xs text-slate-500">ปิดแล้ว {d.closers}/{d.ppl} คน</span>}
                           {d.ackBy && <span className="ml-1 text-xs text-slate-500">รับทราบโดย {d.ackBy}</span>}
                         </span>
                       </td>

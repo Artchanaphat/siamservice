@@ -64,6 +64,8 @@ interface StaffDrawerDraft {
   card: number;
   other: number;
   cashOut: number;
+  /** เงินสดที่คืนลูกค้าจากลิ้นชักนี้ (หักอยู่ใน cash แล้ว) */
+  cashRefund: number;
   floatCash: string;
   countedCash: string;
   note: string;
@@ -333,14 +335,17 @@ export function FinancePage({
       // Group verified payments by staff_name (matches backend hook exact logic)
       const payByStaff = new Map<
         string,
-        { cash: number; transfer: number; card: number; other: number }
+        { cash: number; transfer: number; card: number; other: number; refund: number }
       >();
       for (const p of verifiedPays) {
         const staff = (p.by_name || '').trim() || 'ไม่ระบุ';
-        const cur = payByStaff.get(staff) || { cash: 0, transfer: 0, card: 0, other: 0 };
+        const cur = payByStaff.get(staff) || { cash: 0, transfer: 0, card: 0, other: 0, refund: 0 };
         const amt = p.kind === 'refund' ? -Math.abs(Number(p.amount) || 0) : Number(p.amount) || 0;
         const m = p.method || '';
-        if (/สด/.test(m)) cur.cash = round2(cur.cash + amt);
+        if (/สด/.test(m)) {
+          cur.cash = round2(cur.cash + amt);
+          if (p.kind === 'refund') cur.refund = round2(cur.refund - amt);
+        }
         else if (/โอน/.test(m)) cur.transfer = round2(cur.transfer + amt);
         else if (/บัตร/.test(m)) cur.card = round2(cur.card + amt);
         else cur.other = round2(cur.other + amt);
@@ -357,7 +362,7 @@ export function FinancePage({
       }
 
       const drafts: StaffDrawerDraft[] = [...staffNames].sort().map((staffName) => {
-        const p = payByStaff.get(staffName) || { cash: 0, transfer: 0, card: 0, other: 0 };
+        const p = payByStaff.get(staffName) || { cash: 0, transfer: 0, card: 0, other: 0, refund: 0 };
         const closed = closeMap.get(staffName) || null;
         const outAmt = outByStaff.get(staffName) || 0;
         const changed = Boolean(closed) && closeChanged(closed!, p.cash, outAmt);
@@ -368,6 +373,7 @@ export function FinancePage({
           card: p.card,
           other: p.other,
           cashOut: outAmt,
+          cashRefund: p.refund,
           floatCash: closed
             ? String(closed.float_cash ?? 0)
             : String(floats.get(staffName)?.amount ?? 0),
@@ -532,6 +538,7 @@ export function FinancePage({
         card: 0,
         other: 0,
         cashOut: 0,
+        cashRefund: 0,
         floatCash: String(prevFloats.get(name)?.amount ?? 0),
         countedCash: '',
         note: '',
@@ -904,8 +911,14 @@ export function FinancePage({
               </div>
               <div className="flex justify-between gap-3 px-4 py-2.5">
                 <dt className="text-slate-700">บวก เงินสดรับ</dt>
-                <dd className="text-slate-900">{money(d.cash)}</dd>
+                <dd className="text-slate-900">{money(d.cash + d.cashRefund)}</dd>
               </div>
+              {d.cashRefund > 0 && (
+                <div className="flex justify-between gap-3 px-4 py-2.5">
+                  <dt className="text-slate-700">หัก คืนเงินลูกค้า</dt>
+                  <dd className="text-slate-900">-{money(d.cashRefund)}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-3 px-4 py-2.5">
                 <dt className="text-slate-700">หัก จ่ายจากลิ้นชัก</dt>
                 <dd className="text-slate-900">

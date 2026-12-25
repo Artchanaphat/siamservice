@@ -316,6 +316,35 @@ test('P1: create_bill validates total, preserves existing vehicle fields, and gu
   assert.equal(veh.prb_exp, '2027-06-01');
   assert.equal(veh.cc, 1500);
 
+  // ขายภาษี + พ.ร.บ. แล้ว วันสิ้นอายุเลื่อนไปอีกปี (พ.ร.บ. ที่ยังไม่หมดต่อจากวันเดิม)
+  await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'k-veh-3',
+      branch_id: 1,
+      cust: { first_name: 'สมชาย' },
+      veh: { plate: 'กง 999', province: 'นราธิวาส' },
+      bill: { items: [['ค่าภาษีรถ', 600], ['พ.ร.บ.', 646]], discount: 0, total: 1246 },
+    },
+  });
+  const rolled = env.db.prepare(`select tax_exp,prb_exp from vehicles where plate='กง 999'`).get();
+  assert.equal(rolled.tax_exp, '2028-05-01');
+  assert.equal(rolled.prb_exp, '2028-06-01');
+  // พ.ร.บ. ที่หมดไปแล้ว เริ่มนับจากวันซื้อ
+  await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'k-veh-4',
+      branch_id: 1,
+      cust: { first_name: 'สมศรี' },
+      veh: { plate: 'กง 998', province: 'นราธิวาส', prb_exp: '2020-01-01' },
+      bill: { items: [['พ.ร.บ.', 646]], discount: 0, total: 646 },
+    },
+  });
+  const fresh = env.db.prepare(`select tax_exp,prb_exp from vehicles where plate='กง 998'`).get();
+  assert.equal(fresh.tax_exp, null);
+  const y1 = new Date(Date.now() + 7 * 3600e3);
+  y1.setUTCFullYear(y1.getUTCFullYear() + 1);
+  assert.equal(fresh.prb_exp, y1.toISOString().slice(0, 10));
+
   const qid = env.db.prepare(`insert into insp_queue (branch_id,plate,province,cust_name) values (1,'กจ 111','นราธิวาส','สมหญิง')`).run().lastInsertRowid;
   await RPC.create_bill(env, U_STAFF1, {
     p: {

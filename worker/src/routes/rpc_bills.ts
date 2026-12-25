@@ -202,6 +202,19 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
       ),
     );
 
+    // ขายภาษี/พ.ร.บ. แล้ว วันสิ้นอายุของรถต้องเลื่อนไปอีกปี ไม่งั้นรถจะค้างในรายการแจ้งเตือน
+    const sold = (label: string) =>
+      items.some((it: unknown) => Array.isArray(it) && it[0] === label && +(it[1] as number) > 0);
+    if (sold('ค่าภาษีรถ') || sold('พ.ร.บ.')) {
+      const today = bkkDate(at);
+      st.push(
+        env.DB.prepare(
+          `update vehicles set tax_exp=case when ? and tax_exp is not null then date(tax_exp,'+1 year') else tax_exp end,
+          prb_exp=case when ? then date(case when prb_exp>=? then prb_exp else ? end,'+1 year') else prb_exp end where plate=? and province=?`,
+        ).bind(sold('ค่าภาษีรถ') ? 1 : 0, sold('พ.ร.บ.') ? 1 : 0, today, today, ...vidArg),
+      );
+    }
+
     const bidSql = 'select id from bills where client_key=?';
     const pays: PayInput[] = Array.isArray(p.pays) ? p.pays : [];
     for (const x of pays) if (!(+x.amount > 0)) fail('จำนวนเงินต้องมากกว่า 0');

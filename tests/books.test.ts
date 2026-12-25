@@ -66,3 +66,14 @@ test('dayRows: statuses', () => {
   );
   assert.deepEqual(rows.map((r) => r.status), ['noclose', 'diff', 'ok']);
 });
+
+test('dayRows: someone who took money has not closed yet', () => {
+  const rows = dayRows(
+    base({
+      sales: [{ d: '2026-12-04', b: 1, n: 2, amt: 300 }],
+      recv: [{ d: '2026-12-04', b: 1, amt: 300, ppl: 2 }],
+      closes: [{ d: '2026-12-04', b: 1, n: 1, amt: 100, diff: 0, uncounted: 0 }],
+    }),
+  );
+  assert.equal(rows[0].status, 'partial');
+});

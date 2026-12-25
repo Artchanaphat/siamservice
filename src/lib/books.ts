@@ -25,7 +25,7 @@ export interface BooksData {
   debt: Array<{ id: number; no: string; b: number; br: string; at: string; plate: string; name: string; tel: string; amt: number; paid: number }>;
   debtSum: { n: number; amt: number } | null;
   sales: Array<{ d: string; b: number; n: number; amt: number }>;
-  recv: Array<{ d: string; b: number; amt: number }>;
+  recv: Array<{ d: string; b: number; amt: number; ppl?: number }>;
   closes: Array<{ d: string; b: number; n: number; amt: number; diff: number; uncounted: number }>;
   acks: Array<{ d: string; b: number; ack_by: string }>;
   ledger: Array<{ d: string; b: number; type: string; doc: string; memo: string; inn: number; outt: number; chan: string }>;
@@ -221,7 +221,7 @@ export function owed(d: BooksData): Owed[] {
     .sort((a, z) => a.b - z.b || order.indexOf(a.kind) - order.indexOf(z.kind));
 }
 
-export type DayStatus = 'ok' | 'noclose' | 'diff' | 'count' | 'uncounted';
+export type DayStatus = 'ok' | 'noclose' | 'partial' | 'diff' | 'count' | 'uncounted';
 
 export interface DayRow {
   d: string;
@@ -230,6 +230,9 @@ export interface DayRow {
   sales: number;
   recv: number;
   closed: number | null;
+  /** คนที่รับเงินวันนั้น กับคนที่ปิดยอดแล้ว */
+  ppl: number;
+  closers: number;
   gap: number;
   countDiff: number;
   ackBy: string;
@@ -239,6 +242,7 @@ export interface DayRow {
 export const DAY_STATUS: Record<DayStatus, string> = {
   ok: 'ตรง',
   noclose: 'ยังไม่ปิดยอด',
+  partial: 'ปิดยอดยังไม่ครบทุกคน',
   diff: 'ยอดปิดไม่ตรงกับเงินที่รับ',
   count: 'เงินสดนับไม่ตรง',
   uncounted: 'ยังไม่นับเงินสด',
@@ -251,15 +255,15 @@ export function dayRows(d: BooksData): DayRow[] {
     const k = `${day}:${b}`;
     const x =
       map.get(k) ??
-      { d: day, b, bills: 0, sales: 0, recv: 0, closed: null, gap: 0, countDiff: 0, ackBy: '', status: 'ok' as DayStatus };
+      { d: day, b, bills: 0, sales: 0, recv: 0, closed: null, ppl: 0, closers: 0, gap: 0, countDiff: 0, ackBy: '', status: 'ok' as DayStatus };
     map.set(k, x);
     return x;
   };
   const uncounted = new Set<string>();
   for (const s of d.sales) Object.assign(get(s.d, s.b), { bills: s.n, sales: r2(s.amt) });
-  for (const r of d.recv) get(r.d, r.b).recv = r2(r.amt);
+  for (const r of d.recv) Object.assign(get(r.d, r.b), { recv: r2(r.amt), ppl: r.ppl ?? 0 });
   for (const c of d.closes) {
-    Object.assign(get(c.d, c.b), { closed: r2(c.amt), countDiff: r2(c.diff) });
+    Object.assign(get(c.d, c.b), { closed: r2(c.amt), closers: c.n, countDiff: r2(c.diff) });
     if (c.uncounted > 0) uncounted.add(`${c.d}:${c.b}`);
   }
   for (const a of d.acks) get(a.d, a.b).ackBy = a.ack_by;
@@ -267,6 +271,7 @@ export function dayRows(d: BooksData): DayRow[] {
     const gap = x.closed == null ? 0 : r2(x.closed - x.recv);
     let status: DayStatus = 'ok';
     if (x.closed == null) status = x.recv !== 0 || x.bills > 0 ? 'noclose' : 'ok';
+    else if (x.closers < x.ppl) status = 'partial';
     else if (Math.abs(gap) >= 1) status = 'diff';
     else if (Math.abs(x.countDiff) >= 1) status = 'count';
     else if (uncounted.has(`${x.d}:${x.b}`)) status = 'uncounted';

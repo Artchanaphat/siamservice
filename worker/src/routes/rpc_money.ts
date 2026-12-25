@@ -281,7 +281,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
         one(env, `select count(*) n,coalesce(sum(bi.total-bi.refund_total-coalesce(p.paid,0)),0) amt from bills bi ${PD}
           where ${BBR} and bi.status<>'void' and bi.bill_at<? and bi.total-bi.refund_total-coalesce(p.paid,0)>0.004`, br, br, t1),
         all(env, `select date(bill_at,'+7 hours') d,branch_id b,count(*) n,sum(total-refund_total) amt from bills where ${BR} and status<>'void' and bill_at>=? and bill_at<? group by 1,2`, br, br, t0, t1),
-        all(env, `select date(paid_at,'+7 hours') d,branch_id b,sum(case when kind='refund' then -amount else amount end) amt from payments where ${BR} and ${PAYOK} and paid_at>=? and paid_at<? group by 1,2`, br, br, t0, t1),
+        all(env, `select date(paid_at,'+7 hours') d,branch_id b,sum(case when kind='refund' then -amount else amount end) amt,count(distinct coalesce(nullif(by_name,''),'ไม่ระบุ')) ppl from payments where ${BR} and ${PAYOK} and paid_at>=? and paid_at<? group by 1,2`, br, br, t0, t1),
         all(env, `select close_date d,branch_id b,count(*) n,sum(cash+transfer+card+other) amt,sum(case when counted_cash is null then 0 else counted_cash-(cash+float_cash-cash_out) end) diff,
           sum(counted_cash is null) uncounted from cash_closes where ${BR} and close_date between ? and ? group by 1,2`, br, br, p_from, p_to),
         all(env, `select close_date d,branch_id b,ack_by from close_acks where ${BR} and close_date between ? and ?`, br, br, p_from, p_to),

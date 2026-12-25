@@ -138,7 +138,7 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
   const cards = [
     { label: 'รายได้ของร้าน', value: total.shop, note: `${total.bills.toLocaleString('en-US')} บิล` },
     { label: 'รายจ่าย', value: total.expense, note: 'ค่าใช้จ่ายของร้าน' },
-    { label: 'คงเหลือ', value: total.left, note: 'รายได้ของร้าน หัก รายจ่าย' },
+    { label: 'คงเหลือ', value: total.left, note: 'รายได้ของร้าน หัก รายจ่าย ยังไม่รวมค่าคอมประกัน' },
     { label: 'เงินที่เก็บแทนลูกค้า', value: total.held, note: 'ภาษี พ.ร.บ. ประกัน ต้องนำส่งต่อ' },
   ];
   const cell = (n: number, empty: boolean) => (empty ? '–' : money(n));
