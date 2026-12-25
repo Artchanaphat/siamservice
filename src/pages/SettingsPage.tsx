@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Settings,
   Sliders,
@@ -27,6 +28,7 @@ import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
 import { SmsSettings } from '../components/SmsSettings.tsx';
+import { BackupRestore, type RestoreRequest } from '../components/BackupRestore.tsx';
 
 export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'line' | 'system';
 
@@ -141,6 +143,8 @@ export function SettingsPage({
   const [backupLoading, setBackupLoading] = useState(false);
   const [runningBackup, setRunningBackup] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [restoreReq, setRestoreReq] = useState<RestoreRequest>(null);
+  const clearRestore = useCallback(() => setRestoreReq(null), []);
 
   const [lineStatus, setLineStatus] = useState<LineSecretStatus | null>(null);
   const [lineToken, setLineToken] = useState('');
@@ -1134,15 +1138,32 @@ export function SettingsPage({
                   <Database className="h-5 w-5 text-sky-600" />
                   <h2 className="text-base font-bold text-slate-900">ข้อมูลสำรอง (เก็บ 7 ชุดล่าสุด)</h2>
                 </div>
-                <button
-                  type="button"
-                  disabled={runningBackup}
-                  onClick={() => void handleBackupNow()}
-                  className="saas-btn-primary min-h-[40px] px-3 text-xs"
-                >
-                  <Database className="h-3.5 w-3.5" />
-                  {runningBackup ? 'กำลังสำรอง...' : 'สำรองตอนนี้'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <label className="saas-btn-secondary min-h-[40px] cursor-pointer px-3 text-xs">
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    กู้ข้อมูลจากไฟล์
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      className="sr-only"
+                      disabled={Boolean(restoreReq)}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) setRestoreReq({ kind: 'file', file });
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={runningBackup}
+                    onClick={() => void handleBackupNow()}
+                    className="saas-btn-primary min-h-[40px] px-3 text-xs"
+                  >
+                    <Database className="h-3.5 w-3.5" />
+                    {runningBackup ? 'กำลังสำรอง...' : 'สำรองตอนนี้'}
+                  </button>
+                </div>
               </div>
 
               {backupLoading && backups.length === 0 ? (
@@ -1158,7 +1179,7 @@ export function SettingsPage({
                       <tr>
                         <th>วันเวลา / ประเภท</th>
                         <th>ปริมาณข้อมูล</th>
-                        <th className="text-right">ดาวน์โหลด</th>
+                        <th className="text-right">จัดการ</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1187,6 +1208,15 @@ export function SettingsPage({
                           <td className="w-px whitespace-nowrap text-right">
                             <button
                               type="button"
+                              disabled={Boolean(restoreReq)}
+                              onClick={() => setRestoreReq({ kind: 'snap', id: snap.id, created_at: snap.created_at })}
+                              className="saas-btn-secondary mr-2 min-h-[40px] shrink-0 px-2.5 py-1 text-xs"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              กู้คืน
+                            </button>
+                            <button
+                              type="button"
                               disabled={downloadingId === snap.id}
                               onClick={() => void handleDownloadBackup(snap)}
                               className="saas-btn-secondary min-h-[40px] shrink-0 px-2.5 py-1 text-xs"
@@ -1208,6 +1238,19 @@ export function SettingsPage({
             </div>
           )}
         </div>
+      )}
+
+      {isOwner && (
+        <BackupRestore
+          request={restoreReq}
+          onClear={clearRestore}
+          onNotify={onNotify}
+          onDone={() => {
+            clearQueryCache();
+            void onBranchesUpdated();
+            void loadSystemData();
+          }}
+        />
       )}
 
       {/* MODAL: Add Branch */}

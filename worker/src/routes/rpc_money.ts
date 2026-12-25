@@ -27,6 +27,7 @@ const all = async <T = any>(env: Env, sql: string, ...a: unknown[]): Promise<T[]
 const owner = (u: AuthUser): void => {
   if (u.role !== 'owner') fail('ใช้ได้เฉพาะเจ้าของร้าน', 403);
 };
+const isDay = (d: unknown): boolean => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && !Number.isNaN(Date.parse(String(d)));
 const pj = (a: unknown): string => JSON.stringify(Array.isArray(a) ? a : []);
 
 async function monthPart(env: Env, br: number, from: string, to: string, pass: unknown) {
@@ -145,7 +146,6 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
   async money_report(env, u, { p_unit, p_from, p_to, p_branch, p_pass }) {
     owner(u);
     const len = ({ day: 10, month: 7, year: 4 } as Record<string, number>)[p_unit];
-    const isDay = (d: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && !Number.isNaN(Date.parse(String(d)));
     if (!len || !isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาของรายงานไม่ถูกต้อง');
     const [t0] = dayRange(p_from);
     const [, t1] = dayRange(p_to);
@@ -171,6 +171,89 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
     for (const b of bills) rows.set(b.k, { ...b, expense: 0 });
     for (const e of exps) rows.set(e.k, { ...(rows.get(e.k) ?? { k: e.k, bills: 0, total: 0, pass: 0 }), expense: e.expense });
     return { first: first?.d ?? null, rows: [...rows.values()].sort((a, z) => a.k.localeCompare(z.k)) };
+  },
+
+  // รายจ่ายแยกหมวด เทียบช่วงก่อน + รายการทีละรายการ (ไม่ส่งรูปมาด้วย)
+  async expense_breakdown(env, u, { p_from, p_to, p_pfrom, p_pto, p_branch }) {
+    owner(u);
+    const hasPrev = p_pfrom != null && p_pto != null;
+    if (![p_from, p_to, ...(hasPrev ? [p_pfrom, p_pto] : [])].every(isDay)) fail('ช่วงเวลาไม่ถูกต้อง');
+    const br = p_branch == null ? null : +p_branch;
+    const where = `branch_id in (select id from branches where ? is null or id=?) and exp_date between ? and ?`;
+    const sum = (a: string, z: string) =>
+      all<{ category: string; amt: number; n: number }>(
+        env,
+        `select category,sum(amount) amt,count(*) n from expenses where ${where} group by category`,
+        br, br, a, z,
+      );
+    const [cur, prev, items] = await Promise.all([
+      sum(p_from, p_to),
+      hasPrev ? sum(p_pfrom, p_pto) : Promise.resolve([]),
+      all(
+        env,
+        `select e.id,e.exp_date,e.category,e.amount,e.note,e.by_name,e.paid_from,e.drawer_staff,br.name br,length(e.photo)>0 has_photo
+        from expenses e join branches br on br.id=e.branch_id where e.branch_id in (select id from branches where ? is null or id=?) and e.exp_date between ? and ? order by e.exp_date desc,e.id desc limit 1001`,
+        br, br, p_from, p_to,
+      ),
+    ]);
+    const cats = new Map<string, { category: string; amt: number; n: number; prev: number; prev_n: number }>();
+    for (const c of cur) cats.set(c.category, { ...c, prev: 0, prev_n: 0 });
+    for (const c of prev) {
+      const x = cats.get(c.category) ?? { category: c.category, amt: 0, n: 0, prev: 0, prev_n: 0 };
+      cats.set(c.category, { ...x, prev: c.amt, prev_n: c.n });
+    }
+    return {
+      cats: [...cats.values()].sort((a, z) => z.amt - a.amt || z.prev - a.prev),
+      has_prev: hasPrev,
+      items: items.slice(0, 1000).map((x) => ({ ...x, has_photo: !!x.has_photo })),
+      more: items.length > 1000,
+    };
+  },
+
+  // รายการเงินที่ควรตรวจ: ยกเลิกบิล ส่วนลด คืนเงิน เงินสดนับไม่ตรง
+  async money_alerts(env, u, { p_from, p_to, p_branch }) {
+    owner(u);
+    if (!isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาไม่ถูกต้อง');
+    const [t0] = dayRange(p_from);
+    const [, t1] = dayRange(p_to);
+    const br = p_branch == null ? null : +p_branch;
+    const inBr = (c: string) => `${c} in (select id from branches where ? is null or id=?)`;
+    const [voids, discounts, refunds, cash] = await Promise.all([
+      all(
+        env,
+        `select bi.id,bi.bill_no no,br.name br,coalesce(bi.void_at,bi.bill_at) at,bi.bill_at,bi.total amt,json_extract(bi.snapshot,'$.plate') plate,json_extract(bi.snapshot,'$.name') name,
+        coalesce(bi.void_reason,'') reason,coalesce(bi.void_by,'') who,coalesce(bi.void_approved_by,'') ok_by,
+        coalesce((select sum(p.amount) from payments p where p.bill_id=bi.id and p.kind='refund'),0) refunded
+        from bills bi join branches br on br.id=bi.branch_id where ${inBr('bi.branch_id')} and bi.status='void' and coalesce(bi.void_at,bi.bill_at)>=? and coalesce(bi.void_at,bi.bill_at)<?
+        order by at desc limit 500`,
+        br, br, t0, t1,
+      ),
+      all(
+        env,
+        `select bi.id,bi.bill_no no,br.name br,bi.bill_at at,bi.discount amt,bi.total+bi.discount gross,json_extract(bi.snapshot,'$.plate') plate,json_extract(bi.snapshot,'$.name') name,
+        coalesce(s.full_name,'') who from bills bi join branches br on br.id=bi.branch_id left join staff s on s.user_id=bi.created_by
+        where ${inBr('bi.branch_id')} and bi.status<>'void' and bi.discount>0 and bi.bill_at>=? and bi.bill_at<? order by bi.discount desc,bi.bill_at desc limit 500`,
+        br, br, t0, t1,
+      ),
+      all(
+        env,
+        `select p.id,bi.id bill_id,bi.bill_no no,br.name br,p.paid_at at,p.amount amt,p.method how,json_extract(bi.snapshot,'$.plate') plate,json_extract(bi.snapshot,'$.name') name,
+        coalesce(r.reason,p.note,'') reason,coalesce(r.requested_by,p.by_name,'') who,coalesce(r.decided_by,p.verified_by,'') ok_by
+        from payments p join bills bi on bi.id=p.bill_id join branches br on br.id=p.branch_id left join bill_requests r on r.id=p.request_id
+        where ${inBr('p.branch_id')} and p.kind='refund' and coalesce(r.kind,'refund')='refund' and p.paid_at>=? and p.paid_at<? order by p.paid_at desc limit 500`,
+        br, br, t0, t1,
+      ),
+      all(
+        env,
+        `select c.id,br.name br,c.branch_id,c.close_date at,c.staff_name name,c.cash+c.float_cash-c.cash_out expected,c.counted_cash counted,
+        round(c.counted_cash-(c.cash+c.float_cash-c.cash_out),2) amt,c.note reason,c.closed_by_name who,coalesce(a.ack_by,'') ok_by,coalesce(a.ack_note,'') ack_note
+        from cash_closes c join branches br on br.id=c.branch_id left join close_acks a on a.branch_id=c.branch_id and a.close_date=c.close_date
+        where ${inBr('c.branch_id')} and c.close_date between ? and ? and c.counted_cash is not null and abs(c.counted_cash-(c.cash+c.float_cash-c.cash_out))>=0.005
+        order by c.close_date desc,abs(c.counted_cash-(c.cash+c.float_cash-c.cash_out)) desc limit 500`,
+        br, br, p_from, p_to,
+      ),
+    ]);
+    return { voids, discounts, refunds, cash };
   },
 
   async owner_overview(env, u, { p_day, p_pass }) {

@@ -4,8 +4,13 @@ import { friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
 import { TH_MONTHS_FULL, formatDateTimeThai, money, toIsoDate } from '../lib/format.ts';
 import { moneyReport } from '../lib/queries.ts';
+import { ExpenseDetail, type ExpenseTarget } from '../components/ExpenseDetail.tsx';
+import { MoneyAlerts } from '../components/MoneyAlerts.tsx';
 import {
+  PREV_LABEL,
+  keyRange,
   periodLabel,
+  prevKey,
   reportLines,
   shiftPeriod,
   sumLines,
@@ -34,6 +39,7 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
   const [branchId, setBranchId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<{ key: string; report: MoneyReport } | null>(null);
   const [error, setError] = useState('');
+  const [expTarget, setExpTarget] = useState<ExpenseTarget | null>(null);
   const request = useRef(0);
 
   // รายเดือนใช้แค่ปี รายปีไม่ใช้ทั้งสองอย่าง
@@ -89,6 +95,21 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
       setUnit('day');
     }
     window.scrollTo({ top: 0 });
+  };
+
+  // ช่วงของทั้งหน้าที่เลือกอยู่ (รายวัน = ทั้งเดือน, รายเดือน = ทั้งปี, รายปี = ทุกปี)
+  const viewKey = unit === 'day' ? ym : unit === 'month' ? ym.slice(0, 4) : null;
+  const viewRange: [string, string] = viewKey ? keyRange(viewKey) : [first ?? today, today];
+
+  const openExpense = (k: string | null) => {
+    if (k === null) {
+      setExpTarget({ from: viewRange[0], to: viewRange[1], label: title, prev: null });
+      return;
+    }
+    const p = prevKey(k);
+    const [from, to] = keyRange(k);
+    const [pf, pt] = keyRange(p);
+    setExpTarget({ from, to, label: periodLabel(k), prev: { from: pf, to: pt, label: periodLabel(p), word: PREV_LABEL[k.length] } });
   };
 
   const exportCsv = () => {
@@ -225,15 +246,32 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
       ) : (
         <>
           <div className="no-print grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {cards.map((c) => (
-              <div key={c.label} className="saas-stat-card min-w-0">
-                <div className="saas-kpi-label">{c.label}</div>
-                <div className={`mt-1 text-lg font-bold tabular-nums sm:text-xl ${c.value < 0 ? 'text-rose-700' : 'text-slate-900'}`}>
-                  {money(c.value)}
+            {cards.map((c) => {
+              const body = (
+                <>
+                  <div className="saas-kpi-label">{c.label}</div>
+                  <div className={`mt-1 text-lg font-bold tabular-nums sm:text-xl ${c.value < 0 ? 'text-rose-700' : 'text-slate-900'}`}>
+                    {money(c.value)}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">{c.note}</div>
+                </>
+              );
+              return c.label === 'รายจ่าย' && total.expense > 0 ? (
+                <button
+                  key={c.label}
+                  type="button"
+                  onClick={() => openExpense(viewKey)}
+                  className="saas-stat-card min-w-0 text-left transition-colors hover:border-sky-300 hover:bg-sky-50"
+                >
+                  {body}
+                  <div className="mt-1 text-xs font-semibold text-sky-700">ดูแยกหมวด ›</div>
+                </button>
+              ) : (
+                <div key={c.label} className="saas-stat-card min-w-0">
+                  {body}
                 </div>
-                <div className="mt-1 text-xs text-slate-500">{c.note}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <section className="saas-card overflow-hidden" aria-label={`รายงาน${unitLabel}`}>
@@ -281,7 +319,20 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
                     </td>
                     <td data-label="บิล" className="text-right tabular-nums"><span>{l.empty ? '–' : l.bills}</span></td>
                     <td data-label="รายได้" className="text-right tabular-nums"><span>{cell(l.shop, l.empty)}</span></td>
-                    <td data-label="รายจ่าย" className="text-right tabular-nums"><span>{cell(l.expense, l.empty)}</span></td>
+                    <td data-label="รายจ่าย" className="text-right tabular-nums">
+                      {l.expense > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => openExpense(l.k)}
+                          aria-label={`ดูรายจ่าย ${periodLabel(l.k)}`}
+                          className="font-semibold text-sky-700 underline-offset-2 hover:underline print:font-normal print:text-inherit max-md:min-h-11"
+                        >
+                          {money(l.expense)}
+                        </button>
+                      ) : (
+                        <span>{cell(l.expense, l.empty)}</span>
+                      )}
+                    </td>
                     <td data-label="คงเหลือ" className={`text-right font-semibold tabular-nums ${l.left < 0 ? 'text-rose-700' : 'text-slate-900'}`}><span>{cell(l.left, l.empty)}</span></td>
                     <td data-label="เก็บแทน" className="text-right tabular-nums"><span>{cell(l.held, l.empty)}</span></td>
                   </tr>
@@ -297,11 +348,22 @@ export function ReportPage({ branches, settings, refreshKey }: ReportPageProps) 
               </tbody>
             </table>
             <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
-              คิดจากวันที่เปิดบิล รวมบิลที่ลูกค้ายังค้างชำระ ไม่รวมบิลที่ยกเลิก
+              คิดจากวันที่เปิดบิล รวมบิลที่ลูกค้ายังค้างชำระ ไม่รวมบิลที่ยกเลิก<span className="no-print"> · กดยอดรายจ่ายเพื่อดูแยกหมวด</span>
             </p>
           </section>
+
+          <MoneyAlerts
+            from={viewRange[0]}
+            to={viewRange[1]}
+            label={title}
+            branchId={branchId}
+            branchName={branchName}
+            refreshKey={refreshKey}
+          />
         </>
       )}
+
+      <ExpenseDetail target={expTarget} branchId={branchId} branchName={branchName} onClose={() => setExpTarget(null)} />
     </div>
   );
 }

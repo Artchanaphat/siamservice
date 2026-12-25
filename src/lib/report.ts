@@ -89,3 +89,34 @@ export function periodLabel(k: string): string {
   const be = Number(k.slice(0, 4)) + 543;
   return k.length === 7 ? `${TH_MONTHS_FULL[Number(k.slice(5)) - 1]} ${be}` : `ปี ${be}`;
 }
+
+/** ช่วงวันที่ของคีย์ช่วง ('YYYY-MM-DD' | 'YYYY-MM' | 'YYYY') */
+export function keyRange(k: string): [string, string] {
+  if (k.length === 10) return [k, k];
+  if (k.length === 7) {
+    const [y, m] = k.split('-').map(Number);
+    return [`${k}-01`, `${k}-${two(new Date(y, m, 0).getDate())}`];
+  }
+  return [`${k}-01-01`, `${k}-12-31`];
+}
+
+/** ช่วงก่อนหน้าที่ยาวเท่ากัน: วันก่อน / เดือนก่อน / ปีก่อน */
+export function prevKey(k: string): string {
+  if (k.length === 4) return String(Number(k) - 1);
+  if (k.length === 7) return shiftPeriod('day', k, -1);
+  const d = new Date(`${k}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export const PREV_LABEL: Record<number, string> = { 10: 'วันก่อน', 7: 'เดือนก่อน', 4: 'ปีก่อน' };
+
+/** เปลี่ยนแปลงจากช่วงก่อน เป็นข้อความสั้น */
+export function changeText(cur: number, prev: number): { text: string; tone: 'up' | 'down' | 'same' } {
+  const d = round2(cur - prev);
+  if (Math.abs(d) < 0.005) return { text: 'เท่าเดิม', tone: 'same' };
+  const p = prev > 0 ? Math.round((Math.abs(d) / prev) * 100) : null;
+  const pct = p === null ? '' : p === 0 ? ' (ไม่ถึง 1%)' : ` (${d > 0 ? '+' : '−'}${p.toLocaleString('en-US')}%)`;
+  const amt = Math.abs(d).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return { text: `${d > 0 ? 'เพิ่ม' : 'ลด'} ${amt}${pct}`, tone: d > 0 ? 'up' : 'down' };
+}

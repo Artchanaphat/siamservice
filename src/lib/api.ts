@@ -21,7 +21,15 @@ const READONLY_RPCS = new Set([
 ]);
 
 // อ่านอย่างเดียว แต่ต้องถามใหม่ทุกครั้ง และไม่ต้องล้างข้อมูลหน้าอื่น
-const LIVE_RPCS = new Set(['sms_recent', 'sms_credit', 'sms_secret_status', 'line_code_for']);
+const LIVE_RPCS = new Set([
+  'sms_recent',
+  'sms_credit',
+  'sms_secret_status',
+  'line_code_for',
+  'expense_breakdown',
+  'money_alerts',
+  'backup_get',
+]);
 
 const cache = new QueryCache();
 

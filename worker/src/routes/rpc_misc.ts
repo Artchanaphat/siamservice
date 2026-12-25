@@ -41,6 +41,8 @@ export const BK: readonly [string, string, string?][] = [
   ['close_acks', 'branch_id'],
   ['app_settings', 'key'],
   ['news', 'id'],
+  ['sms_sent', 'id'],
+  ['line_reminders', 'vehicle_id'],
   ['audit_log', 'id'],
 ];
 

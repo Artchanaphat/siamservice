@@ -652,3 +652,87 @@ test('money_report: day, month and year figures agree with owner_overview and us
   await assert.rejects(() => get('week', '2026-12-01', '2026-12-31'));
   await assert.rejects(() => get('day', 'x', '2026-12-31'));
 });
+
+test('backup covers sms_sent/line_reminders and restore adds back only missing rows', async () => {
+  const env = makeEnv();
+  env.db.prepare(`insert into sms_sent (branch_id,vehicle_id,kind,msisdn,message,ok) values (1,null,'tax','0811111111','ทดสอบ',1)`).run();
+  env.db.prepare(`insert into line_reminders (vehicle_id,kind,exp_date,days) values (1,'tax','2026-12-31',7)`).run();
+  env.db.prepare(`insert into expenses (id,branch_id,exp_date,category,amount) values (1,1,'2026-12-01','ค่าไฟฟ้า',3000),(2,1,'2026-12-02','ค่าน้ำ',400)`).run();
+  const snap = await RPC.backup_get(env, U_OWNER, { p_id: await RPC.backup_now(env, U_OWNER) });
+  assert.equal(snap.data.sms_sent.length, 1);
+  assert.equal(snap.data.line_reminders.length, 1);
+
+  env.db.prepare('delete from expenses where id=2').run();
+  env.db.prepare(`update expenses set amount=9999 where id=1`).run();
+  const r = await RPC.restore_backup(env, U_OWNER, { p: { app: 'siam-service-backup', ...snap } });
+  assert.equal(r.inserted.expenses, 1);
+  // แถวที่มีอยู่แล้วไม่ถูกเขียนทับ
+  assert.equal(env.db.prepare('select amount from expenses where id=1').get().amount, 9999);
+  assert.equal(env.db.prepare('select count(*) n from expenses').get().n, 2);
+  const again = await RPC.restore_backup(env, U_OWNER, { p: { app: 'siam-service-backup', ...snap } });
+  assert.equal(again.total, 0);
+  await assert.rejects(() => RPC.restore_backup(env, U_HEAD1, { p: { app: 'siam-service-backup', ...snap } }), /เจ้าของ/);
+});
+
+test('expense_breakdown: by category vs previous period, branch filter, owner only', async () => {
+  const env = makeEnv();
+  env.db.prepare(`insert into expenses (branch_id,exp_date,category,amount,photo) values
+    (1,'2026-12-05','ค่าไฟฟ้า',3000,'data:image/png;base64,AA'),(2,'2026-12-06','ค่าไฟฟ้า',1000,''),(1,'2026-12-31','ค่าน้ำ',400,''),
+    (1,'2026-11-05','ค่าไฟฟ้า',2500,''),(1,'2026-11-30','ค่าเช่า',5000,''),(1,'2027-01-01','ค่าน้ำ',999,'')`).run();
+  const args = { p_from: '2026-12-01', p_to: '2026-12-31', p_pfrom: '2026-11-01', p_pto: '2026-11-30', p_branch: null };
+  const r = await RPC.expense_breakdown(env, U_OWNER, args);
+  const by = Object.fromEntries(r.cats.map((c) => [c.category, c]));
+  assert.deepEqual([by['ค่าไฟฟ้า'].amt, by['ค่าไฟฟ้า'].prev, by['ค่าไฟฟ้า'].n], [4000, 2500, 2]);
+  assert.deepEqual([by['ค่าน้ำ'].amt, by['ค่าน้ำ'].prev], [400, 0]);
+  assert.deepEqual([by['ค่าเช่า'].amt, by['ค่าเช่า'].prev], [0, 5000]);
+  assert.equal(r.items.length, 3);
+  assert.equal(r.items.some((i) => 'photo' in i), false);
+  assert.equal(r.items.find((i) => i.amount === 3000).has_photo, true);
+  const b2 = await RPC.expense_breakdown(env, U_OWNER, { ...args, p_branch: 2 });
+  assert.equal(b2.items.length, 1);
+  const noPrev = await RPC.expense_breakdown(env, U_OWNER, { ...args, p_pfrom: null, p_pto: null });
+  assert.equal(noPrev.has_prev, false);
+  await assert.rejects(() => RPC.expense_breakdown(env, U_HEAD1, args), /เจ้าของ/);
+  await assert.rejects(() => RPC.expense_breakdown(env, U_OWNER, { ...args, p_from: 'x' }), /ไม่ถูกต้อง/);
+});
+
+test('money_alerts: void, discount, refund, cash mismatch', async () => {
+  const env = makeEnv();
+  const mk = (k, disc = 0) =>
+    RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: k,
+        branch_id: 1,
+        cust: { first_name: 'สมชาย' },
+        veh: { plate: 'กข ' + k, province: 'นราธิวาส', car_type: 'รย.1' },
+        bill: { items: [['ค่าตรวจสภาพ', 500]], discount: disc, total: 500 - disc },
+        pays: [{ amount: 500 - disc, method: 'เงินสด' }],
+      },
+    });
+  const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const a = await mk('a1', 100);
+  const v = await mk('v1');
+  const f = await mk('f1');
+  const rv = await RPC.request_bill_action(env, U_STAFF1, { p_bill: v.id, p_kind: 'void', p_reason: 'เปิดซ้ำ' });
+  await RPC.decide_bill_action(env, U_HEAD1, { p_id: rv.id, p_approve: true });
+  const rf = await RPC.request_bill_action(env, U_STAFF1, { p_bill: f.id, p_kind: 'refund', p_amount: 150, p_reason: 'คืนบางส่วน' });
+  await RPC.decide_bill_action(env, U_OWNER, { p_id: rf.id, p_approve: true });
+  env.db.prepare(`insert into cash_closes (branch_id,close_date,staff_name,cash,float_cash,cash_out,counted_cash) values
+    (1,?,'พนักงาน 1',1000,500,200,1250),(1,?,'พนักงาน 2',800,0,0,800),(1,?,'พนักงาน 3',800,0,0,null)`).run(today, today, today);
+
+  const r = await RPC.money_alerts(env, U_OWNER, { p_from: today, p_to: today, p_branch: null });
+  assert.equal(r.voids.length, 1);
+  assert.equal(r.voids[0].refunded, 500);
+  assert.equal(r.voids[0].reason, 'เปิดซ้ำ');
+  assert.equal(r.discounts.length, 1);
+  assert.equal(r.discounts[0].id, a.id);
+  assert.equal(r.discounts[0].gross, 500);
+  // คืนเงินจากการยกเลิกบิล แสดงในรายการยกเลิกแล้ว ไม่นับซ้ำ
+  assert.equal(r.refunds.length, 1);
+  assert.equal(r.refunds[0].amt, 150);
+  assert.equal(r.cash.length, 1);
+  assert.equal(r.cash[0].amt, -50);
+  const other = await RPC.money_alerts(env, U_OWNER, { p_from: today, p_to: today, p_branch: 2 });
+  assert.equal(other.voids.length + other.discounts.length + other.refunds.length + other.cash.length, 0);
+  await assert.rejects(() => RPC.money_alerts(env, U_HEAD1, { p_from: today, p_to: today }), /เจ้าของ/);
+});
