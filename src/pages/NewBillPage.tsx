@@ -19,6 +19,8 @@ import {
   Sparkles,
   User,
   X,
+  Plus,
+  Receipt,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -84,12 +86,13 @@ const PAY_METHODS: ReadonlyArray<{
   { key: 'card', label: 'บัตรเครดิต', display: 'บัตรเครดิต', icon: CreditCard },
 ];
 
-type JobId = 'insp_car' | 'insp_moto' | 'full_all' | 'prb_only' | 'custom';
+type JobId = 'insp_car' | 'insp_moto' | 'full_all' | 'tax_prb' | 'prb_only' | 'custom';
 
 const JOBS: ReadonlyArray<{ id: JobId; label: string; icon: typeof Banknote }> = [
   { id: 'insp_car', label: 'ตรวจสภาพรถยนต์', icon: Car },
   { id: 'insp_moto', label: 'ตรวจสภาพ จยย.', icon: Bike },
   { id: 'full_all', label: 'ตรวจ + พ.ร.บ. + ภาษี', icon: ClipboardCheck },
+  { id: 'tax_prb', label: 'พ.ร.บ. + ภาษี', icon: Receipt },
   { id: 'prb_only', label: 'พ.ร.บ. อย่างเดียว', icon: Shield },
   { id: 'custom', label: 'งานอื่น / เลือกเอง', icon: FileText },
 ];
@@ -213,12 +216,15 @@ export function NewBillPage({
   const [showTransferSection, setShowTransferSection] = useState(false);
   const [showInsuranceSection, setShowInsuranceSection] = useState(false);
   const [showExtraSection, setShowExtraSection] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [mobileSummaryExpanded, setMobileSummaryExpanded] = useState(false);
 
   // Service toggles
   const [wantTax, setWantTax] = useState(true);
   const [wantInsp, setWantInsp] = useState<boolean | null>(null);
   const [wantPrb, setWantPrb] = useState(true);
+  /** กด "งานอื่น / เลือกเอง" ไว้ ให้ติ๊กบริการเองทีละอย่าง */
+  const [customJob, setCustomJob] = useState(false);
 
   // Fee fields + manual override tracking
   const [overrides, setOverrides] = useState<Set<OverrideField>>(() => new Set());
@@ -307,6 +313,24 @@ export function NewBillPage({
         },
       }),
     [carType, cc, weightKg, regDate, taxExp, mode, wantInsp, wantTax, wantPrb, settings],
+  );
+
+  /** อายุรถถึงเกณฑ์ต้องตรวจสภาพ ไม่ว่าจะเลือกงานไหนไว้ */
+  const autoInspNeeded = useMemo(
+    () =>
+      calculateTaxBreakdown({
+        carType,
+        cc: numVal(cc),
+        weightKg: numVal(weightKg),
+        regDate: regDate || null,
+        taxExpDate: taxExp || null,
+        inspOnly: false,
+        wantInsp: null,
+        wantTax: true,
+        wantPrb: true,
+        settings,
+      }).insp > 0,
+    [carType, cc, weightKg, regDate, taxExp, settings],
   );
 
   // Sync non-overridden calculated values into form inputs
@@ -655,6 +679,8 @@ export function NewBillPage({
     setWantTax(true);
     setWantInsp(null);
     setWantPrb(true);
+    setCustomJob(false);
+    setShowMore(false);
     setOverrides(new Set());
     setTransferFee('');
     setMoveFee('');
@@ -856,14 +882,20 @@ export function NewBillPage({
   // 1-click quick service presets (never wipe plate, province, customer name, or phone)
   const activePreset = useMemo<JobId>(() => {
     if (mode === 'insp') return isMotoType(carType) ? 'insp_moto' : 'insp_car';
-    if (wantTax && wantPrb && wantInsp === true) return 'full_all';
+    if (customJob) return 'custom';
+    // ยังไม่ได้ระบุว่าตรวจหรือไม่ ใช้ผลที่ระบบคิดจากอายุรถ ให้ปุ่มตรงกับยอดเสมอ
+    if (wantTax && wantPrb) return (wantInsp ?? taxBreakdown.insp > 0) ? 'full_all' : 'tax_prb';
     if (wantPrb && !wantTax && wantInsp === false) return 'prb_only';
     return 'custom';
-  }, [mode, carType, wantTax, wantPrb, wantInsp]);
+  }, [mode, carType, customJob, wantTax, wantPrb, wantInsp, taxBreakdown.insp]);
 
   const applyPreset = (preset: JobId) => {
-    if (preset === activePreset) return;
+    if (preset === activePreset) {
+      if (preset === 'full_all') setWantInsp(true);
+      return;
+    }
     setErrorMsg(null);
+    setCustomJob(preset === 'custom');
     if (preset === 'insp_car') {
       setMode('insp');
       // เลือกรถกระบะหรือรถตู้ไว้แล้ว ให้คงไว้
@@ -873,9 +905,9 @@ export function NewBillPage({
       if (!isMotoType(carType)) setCarType('moto');
     } else {
       setMode('full');
-      setWantPrb(true);
-      setWantTax(preset !== 'prb_only');
-      setWantInsp(preset === 'full_all' ? true : preset === 'prb_only' ? false : null);
+      setWantPrb(preset !== 'custom');
+      setWantTax(preset === 'full_all' || preset === 'tax_prb');
+      setWantInsp(preset === 'full_all');
     }
     setOverrides(new Set());
   };
@@ -887,6 +919,14 @@ export function NewBillPage({
   const showPrbFees = wantPrb || numVal(prbAmt) + numVal(prbFeeAmt) > 0;
   const needSize = wantTax || inspOn || (wantPrb && isMotoType(carType));
   const needRegDate = wantTax || wantInsp !== false;
+
+  // งานโอน ประกัน และรายการอื่น: ซ่อนไว้จนกว่าจะกดหรือมียอดอยู่แล้ว
+  const hasMoreValues = [
+    transferFee, moveFee, colorChangeFee, transferInspFee, paperworkFee, stampDutyFee, serviceFee,
+    insFull, insDeposit, extra1Amt, extra2Amt, discountAmt,
+  ].some((v) => numVal(v) > 0) || Boolean(note.trim());
+  const moreOpen = showMore || hasMoreValues || activePreset === 'custom';
+  const inspMissing = activePreset === 'tax_prb' && Boolean(regDate) && autoInspNeeded;
 
   return (
     <div className="pb-28 lg:pb-6">
@@ -940,7 +980,7 @@ export function NewBillPage({
                 aria-pressed={active}
                 className={`flex min-h-[48px] items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition-colors ${
                   active
-                    ? 'border-[#0369A1] bg-[#0369A1] text-white'
+                    ? 'border-sky-600 bg-sky-600 text-white'
                     : 'border-slate-300/90 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100'
                 }`}
               >
@@ -1038,8 +1078,8 @@ export function NewBillPage({
               )}
             </div>
 
-            <div className="p-5">
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 2xl:grid-cols-4">
+            <div className="p-4 sm:p-5">
+              <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 sm:gap-3.5 2xl:grid-cols-4">
                 <div>
                   <label className="saas-label">
                     ทะเบียนรถ <span className="text-rose-500">*</span>
@@ -1074,7 +1114,7 @@ export function NewBillPage({
                   </datalist>
                 </div>
 
-                <div className="sm:col-span-2">
+                <div className="col-span-2">
                   <label className="saas-label">
                     ประเภทรถ <span className="text-rose-500">*</span>
                   </label>
@@ -1096,11 +1136,11 @@ export function NewBillPage({
                 </div>
 
                 {/* Customer Name + Phone */}
-                <div className="sm:col-span-2 2xl:col-span-3">
+                <div className="col-span-2 2xl:col-span-3">
                   <label className="saas-label">
                     ชื่อลูกค้า <span className="text-rose-500">*</span>
                   </label>
-                  <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
                     <select
                       aria-label="คำนำหน้า"
                       value={prefix}
@@ -1129,12 +1169,12 @@ export function NewBillPage({
                       onChange={(e) => setLastName(e.target.value)}
                       aria-label="นามสกุล"
                       placeholder="นามสกุล"
-                      className="saas-input col-span-2 sm:col-span-1"
+                      className="saas-input"
                     />
                   </div>
                 </div>
 
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="saas-label">เบอร์โทร</label>
                   <input
                     type="tel"
@@ -1303,7 +1343,7 @@ export function NewBillPage({
               )}
             </div>
 
-            <div className="p-5">
+            <div className="p-4 sm:p-5">
 
               {mode === 'insp' ? (
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -1331,7 +1371,8 @@ export function NewBillPage({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {/* Service Checkboxes */}
+                  {/* ติ๊กเองเฉพาะ "งานอื่น" งานที่เลือกจากปุ่มด้านบนกำหนดให้แล้ว */}
+                  {activePreset === 'custom' && (
                   <div className="flex flex-wrap gap-2">
                     <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-300/90 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50">
                       <input
@@ -1347,7 +1388,7 @@ export function NewBillPage({
                             return next;
                           });
                         }}
-                        className="h-5 w-5 accent-[#0369A1]"
+                        className="h-5 w-5 accent-sky-600"
                       />
                       ต่อภาษีประจำปี
                     </label>
@@ -1363,7 +1404,7 @@ export function NewBillPage({
                             return next;
                           });
                         }}
-                        className="h-5 w-5 accent-[#0369A1]"
+                        className="h-5 w-5 accent-sky-600"
                       />
                       ตรวจสภาพ ตรอ.
                     </label>
@@ -1380,14 +1421,28 @@ export function NewBillPage({
                             return next;
                           });
                         }}
-                        className="h-5 w-5 accent-[#0369A1]"
+                        className="h-5 w-5 accent-sky-600"
                       />
                       พ.ร.บ.
                     </label>
                   </div>
+                  )}
+
+                  {inspMissing && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+                      <span>รถคันนี้ถึงเกณฑ์อายุที่ต้องตรวจสภาพ แต่ยังไม่มีค่าตรวจในบิล</span>
+                      <button
+                        type="button"
+                        onClick={() => applyPreset('full_all')}
+                        className="saas-btn-secondary"
+                      >
+                        เพิ่มค่าตรวจ
+                      </button>
+                    </div>
+                  )}
 
                   {/* Primary Fee Grid */}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3 empty:hidden sm:grid-cols-3">
                     {showTaxFees && (
                       <>
                     <div>
@@ -1489,14 +1544,24 @@ export function NewBillPage({
                     </div>
                   )}
 
-                  {/* Expandable Sub-sections */}
+                  {!moreOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMore(true)}
+                      className="flex min-h-[44px] w-full items-center gap-2 border-t border-slate-100 pt-3 text-left text-sm font-semibold text-sky-700 hover:text-sky-900"
+                    >
+                      <Plus className="h-4 w-4 shrink-0" />
+                      เพิ่มงานโอน ประกัน ส่วนลด หรือวันนัดรับ
+                    </button>
+                  )}
+                  {moreOpen && (
                   <div className="space-y-2 border-t border-slate-100 pt-3">
                     {/* Transfer / Move / Color */}
                     <div className="overflow-hidden rounded-xl border border-slate-200/80">
                       <button
                         type="button"
                         onClick={() => setShowTransferSection((s) => !s)}
-                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                        className="flex w-full items-center justify-between min-h-[44px] gap-2 px-3.5 py-2 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                       >
                         <span className="flex items-center gap-1.5">
                           <FileText className="h-3.5 w-3.5 text-sky-600" />
@@ -1540,7 +1605,7 @@ export function NewBillPage({
                       <button
                         type="button"
                         onClick={() => setShowInsuranceSection((s) => !s)}
-                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                        className="flex w-full items-center justify-between min-h-[44px] gap-2 px-3.5 py-2 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                       >
                         <span className="flex items-center gap-1.5">
                           <Shield className="h-3.5 w-3.5 text-violet-600" />
@@ -1595,7 +1660,7 @@ export function NewBillPage({
                       <button
                         type="button"
                         onClick={() => setShowExtraSection((s) => !s)}
-                        className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                        className="flex w-full items-center justify-between min-h-[44px] gap-2 px-3.5 py-2 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                       >
                         <span>ค่าใช้จ่ายอื่นๆ · ส่วนลด · วันนัดรับ · หมายเหตุ</span>
                         {showExtraSection ? (
@@ -1679,6 +1744,7 @@ export function NewBillPage({
                       )}
                     </div>
                   </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1693,7 +1759,7 @@ export function NewBillPage({
               </div>
             </div>
 
-            <div className="p-5">
+            <div className="p-4 sm:p-5">
               <div id="nb-pay" tabIndex={-1} className="grid grid-cols-2 gap-2.5 outline-none 2xl:grid-cols-4">
                 {PAY_METHODS.map((opt) => {
                   const Icon = opt.icon;
@@ -1706,7 +1772,7 @@ export function NewBillPage({
                       aria-pressed={active}
                       className={`flex min-h-[52px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
                         active
-                          ? 'border-[#0369A1] bg-sky-50 text-[#0C4A6E] ring-1 ring-[#0369A1]'
+                          ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-sky-600'
                           : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
@@ -1854,7 +1920,7 @@ export function NewBillPage({
               <span className="saas-badge saas-badge-slate">{summary.items.length} รายการ</span>
             </div>
 
-            <div className="p-5">
+            <div className="p-4 sm:p-5">
               {summary.displayLines.length === 0 ? (
                 <div className="py-6 text-center text-xs text-slate-400">
                   กรอกข้อมูลรถหรือเลือกรายการบริการเพื่อคำนวณยอด
@@ -1885,7 +1951,7 @@ export function NewBillPage({
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-700">ยอดรวมสุทธิ</span>
-                  <span className="text-2xl font-bold tracking-tight text-[#0369A1] tabular-nums">
+                  <span className="text-2xl font-bold tracking-tight text-sky-600 tabular-nums">
                     {money(summary.total)} ฿
                   </span>
                 </div>
@@ -1898,7 +1964,7 @@ export function NewBillPage({
                         const nextDisc = round2(numVal(discountAmt) + satang);
                         setDiscountAmt(nextDisc.toFixed(2));
                       }}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#0369A1]/25 bg-[#F0F9FF] px-2.5 py-1 text-xs font-semibold text-[#0369A1] transition-colors hover:bg-sky-100 active:scale-[0.98]"
+                      className="inline-flex items-center gap-1 rounded-md border border-sky-600/25 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-100 active:scale-[0.98]"
                     >
                       ปัดเศษลง (-{round2(summary.total - Math.floor(summary.total)).toFixed(2)} ฿)
                     </button>

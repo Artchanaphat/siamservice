@@ -51,7 +51,7 @@ class AppErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F6F8FB] p-6">
+        <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
             <img
               src="/logo.png"

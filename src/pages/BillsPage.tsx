@@ -676,7 +676,7 @@ export function BillsPage({
             )}
           </div>
         ) : (
-          <table className="saas-table saas-table-stack md:min-w-[760px]">
+          <table className="saas-table saas-table-compact md:min-w-[760px]">
             <thead>
               <tr>
                 <th>เลขบิล / วันที่</th>
@@ -702,13 +702,13 @@ export function BillsPage({
                     onClick={() => setSelectedBill(b)}
                     className="cursor-pointer"
                   >
-                    <td className="align-top">
-                      <div className="font-semibold text-slate-900">{receiptNumber(b)}</div>
+                    <td data-cell="ref" className="align-top max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-2">
+                      <div className="font-semibold text-slate-900 max-md:text-xs max-md:font-normal max-md:text-slate-600">{receiptNumber(b)}</div>
                       <div className="whitespace-nowrap text-xs text-slate-500 tabular-nums">
                         {formatDateThai(b.bill_at)} {formatTimeHM(b.bill_at)}
                       </div>
                     </td>
-                    <td className="align-top">
+                    <td data-cell="main" className="align-top">
                       <div className="font-semibold text-slate-900">
                         {snap.plate || '–'} {snap.prov || ''}
                       </div>
@@ -717,7 +717,7 @@ export function BillsPage({
                         {snap.tel ? ` · ${snap.tel}` : ''}
                       </div>
                     </td>
-                    <td data-label="รายการ" className="max-w-[170px] align-top text-xs text-slate-600 max-md:max-w-none">
+                    <td className="max-w-[170px] align-top text-xs text-slate-600 max-md:hidden">
                       <div className="truncate">
                         {itemsSummary || '–'}
                         {moreCount > 0 ? ` +${moreCount}` : ''}
@@ -729,7 +729,7 @@ export function BillsPage({
                         </span>
                       )}
                     </td>
-                    <td data-label="ยอดสุทธิ" className="text-right align-top">
+                    <td data-cell="amt" className="text-right align-top">
                       <div className="font-bold tabular-nums text-slate-900">
                         {money(split.netTotal)}
                       </div>
@@ -739,7 +739,7 @@ export function BillsPage({
                         </div>
                       )}
                     </td>
-                      <td data-label="สถานะ" className="text-center align-top">
+                      <td data-cell="status" className="text-center align-top">
                         {b.status === 'void' ? (
                           <span className="saas-badge saas-badge-slate">ยกเลิก</span>
                         ) : split.pendingTransfer > 0.004 ? (
@@ -751,6 +751,7 @@ export function BillsPage({
                         )}
                       </td>
                     <td
+                      data-cell="act"
                       className="text-right align-top"
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -769,7 +770,7 @@ export function BillsPage({
                           type="button"
                           onClick={() => setPrintBill(b)}
                           aria-label="พิมพ์ใบเสร็จ A4"
-                          className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-3 text-xs"
+                          className="saas-btn-secondary max-md:hidden min-h-[40px] whitespace-nowrap px-3 text-xs"
                         >
                           <Printer className="h-4 w-4" />
                           พิมพ์

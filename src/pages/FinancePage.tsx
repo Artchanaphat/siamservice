@@ -31,6 +31,7 @@ import {
   DAY_MS,
   formatDateThai,
   formatDateTimeThai,
+  formatTimeHM,
   money,
   round2,
   toIsoDate,
@@ -271,6 +272,8 @@ export function FinancePage({
   const [pendingTransfers, setPendingTransfers] = useState<Payment[]>([]);
   const [closeAck, setCloseAck] = useState<CloseAck | null>(null);
   const [ackNote, setAckNote] = useState('');
+  /** ลิ้นชักที่ปิดแล้วแต่กดเปิดดูหรือแก้อยู่ (สาขา|วันที่|ชื่อ) */
+  const [openClosed, setOpenClosed] = useState<string[]>([]);
   const [savingStaff, setSavingStaff] = useState<string | null>(null);
   const [acking, setAcking] = useState(false);
   const [extraStaffName, setExtraStaffName] = useState('');
@@ -614,6 +617,7 @@ export function FinancePage({
       setDrawerDrafts((prev) =>
         prev.map((d) => (d.staffName === draft.staffName ? { ...d, typedFor: undefined } : d)),
       );
+      setOpenClosed((prev) => prev.filter((k) => k !== `${branch.id}|${closeDate}|${draft.staffName}`));
       onNotify(`บันทึกปิดยอดของ ${draft.staffName} เรียบร้อย`, 'success');
       onDataChanged();
       void loadCloseData();
@@ -982,6 +986,177 @@ export function FinancePage({
     };
   }, [ownerData]);
 
+  const closeScope = `${branch?.id}|${closeDate}`;
+  const waitingDrawers = drawerDrafts.filter((d) => !d.closedRow);
+  const closedDrawers = drawerDrafts.filter((d) => d.closedRow);
+
+  /** ใบนับเงินของลิ้นชักหนึ่งใบ ใช้ทั้งใบที่ยังไม่ปิดและใบที่กดแก้ */
+  const renderDrawer = (d: StaffDrawerDraft) => {
+      const floatNum = Number(d.floatCash) || 0;
+      const expectedCash = round2(d.cash + floatNum - d.cashOut);
+      const hasCounted = d.countedCash.trim() !== '' && !Number.isNaN(Number(d.countedCash));
+      const diff = hasCounted ? round2(Number(d.countedCash) - expectedCash) : null;
+      const isLocked = Boolean(d.closedRow) && !isMgr;
+
+      const updateDraft = (patch: Partial<StaffDrawerDraft>) => {
+        setDrawerDrafts((prev) =>
+          prev.map((row) => (row.staffName === d.staffName
+              ? { ...row, ...patch, typedFor: `${branch?.id}|${closeDate}` }
+              : row)),
+        );
+      };
+
+      return (
+        <div
+          key={d.staffName}
+          className={
+            d.closedRow
+              ? 'mt-3 max-w-2xl'
+              : 'saas-card flex flex-col justify-between p-4 sm:p-5'
+          }
+        >
+          <div className="space-y-4">
+            {!d.closedRow && (
+              <h3 className="text-base font-bold tracking-tight text-slate-900">
+                {d.staffName}
+              </h3>
+            )}
+
+            {/* ใบนับเงิน: เรียงเหมือนบวกลบในสมุด */}
+            <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm tabular-nums">
+              <div className="flex items-center justify-between gap-3 px-4 py-2">
+                <dt>
+                  <label htmlFor={`float-${d.staffName}`} className="text-slate-700">
+                    เงินทอนตั้งต้น
+                  </label>
+                  {!d.closedRow && prevFloats.get(d.staffName) && (
+                    <div className="text-xs text-slate-500">
+                      ยอดเดิมจาก {formatDateThai(prevFloats.get(d.staffName)?.date)} แก้ได้
+                    </div>
+                  )}
+                </dt>
+                <dd className="w-36 shrink-0">
+                  <input
+                    id={`float-${d.staffName}`}
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    disabled={isLocked}
+                    value={d.floatCash}
+                    onChange={(e) => updateDraft({ floatCash: e.target.value })}
+                    className="saas-input text-right tabular-nums"
+                  />
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 px-4 py-2.5">
+                <dt className="text-slate-700">บวก เงินสดรับ</dt>
+                <dd className="text-slate-900">{money(d.cash)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 px-4 py-2.5">
+                <dt className="text-slate-700">หัก จ่ายจากลิ้นชัก</dt>
+                <dd className="text-slate-900">
+                  {d.cashOut > 0 ? `-${money(d.cashOut)}` : money(0)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 bg-slate-50 px-4 py-2.5 font-semibold text-slate-900">
+                <dt>เงินสดที่ควรมี</dt>
+                <dd>{money(expectedCash)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-2">
+                <dt>
+                  <label
+                    htmlFor={`counted-${d.staffName}`}
+                    className="font-semibold text-slate-900"
+                  >
+                    นับได้จริง
+                  </label>
+                </dt>
+                <dd className="w-36 shrink-0">
+                  <input
+                    id={`counted-${d.staffName}`}
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    disabled={isLocked}
+                    value={d.countedCash}
+                    onChange={(e) => updateDraft({ countedCash: e.target.value })}
+                    placeholder="กรอกยอด"
+                    className="saas-input text-right font-semibold tabular-nums"
+                  />
+                </dd>
+              </div>
+              <div className="flex min-h-[45px] items-center justify-between gap-3 bg-slate-50 px-4 py-2 font-semibold">
+                <dt className="text-slate-900">ผลต่าง</dt>
+                <dd
+                  aria-live="polite"
+                  className={
+                    diff === null
+                      ? 'font-normal text-slate-500'
+                      : Math.abs(diff) < 0.005
+                        ? 'text-emerald-700'
+                        : 'text-rose-700'
+                  }
+                >
+                  {diff === null
+                    ? 'ยังไม่ได้นับ'
+                    : Math.abs(diff) < 0.005
+                      ? 'ตรงยอดพอดี'
+                      : diff < 0
+                        ? `ขาด ${money(Math.abs(diff))}`
+                        : `เกิน ${money(diff)}`}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600 tabular-nums">
+              <span>
+                เงินโอนที่ยืนยันแล้ว{' '}
+                <b className="font-semibold text-slate-900">{money(d.transfer)}</b>
+              </span>
+              <span>
+                บัตรเครดิต <b className="font-semibold text-slate-900">{money(d.card)}</b>
+              </span>
+              {Math.abs(d.other) > 0.004 && (
+                <span>
+                  อื่นๆ <b className="font-semibold text-slate-900">{money(d.other)}</b>
+                </span>
+              )}
+            </div>
+
+            <div>
+              <input
+                type="text"
+                disabled={isLocked}
+                value={d.note}
+                onChange={(e) => updateDraft({ note: e.target.value })}
+                placeholder="หมายเหตุปิดยอด (ถ้ามี)"
+                className="saas-input"
+              />
+            </div>
+          </div>
+
+          {!isLocked && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              disabled={isLocked || savingStaff === d.staffName}
+              onClick={() => void handleSaveClose(d)}
+              className="saas-btn-primary w-full sm:w-auto"
+            >
+              {savingStaff === d.staffName
+                ? 'กำลังบันทึก...'
+                : d.closedRow
+                  ? 'บันทึกที่แก้'
+                  : 'บันทึกปิดยอด'}
+            </button>
+          </div>
+          )}
+        </div>
+      );
+  };
+
   return (
     <div className="space-y-5">
       {/* Header & Tabs */}
@@ -1085,188 +1260,116 @@ export function FinancePage({
             </div>
           )}
 
-          {/* Multi-staff drawer cards */}
-          <div
-            className={`grid grid-cols-1 gap-4 ${
-              drawerDrafts.length === 1 ? 'max-w-2xl' : 'xl:grid-cols-2'
-            }`}
-          >
-            {drawerDrafts.map((d, idx) => {
-              const floatNum = Number(d.floatCash) || 0;
-              const expectedCash = round2(d.cash + floatNum - d.cashOut);
-              const hasCounted = d.countedCash.trim() !== '' && !Number.isNaN(Number(d.countedCash));
-              const diff = hasCounted ? round2(Number(d.countedCash) - expectedCash) : null;
-              const isLocked = Boolean(d.closedRow) && !isMgr;
+          {/* ยังไม่ปิด: กางให้นับเงินได้เลย */}
+          {waitingDrawers.length > 0 ? (
+            <section aria-label="ลิ้นชักที่ยังไม่ปิดยอด" className="space-y-3">
+              <h2 className="text-base font-bold text-slate-900">
+                ยังไม่ปิดยอด {waitingDrawers.length} คน
+              </h2>
+              <div
+                className={`grid grid-cols-1 gap-4 ${
+                  waitingDrawers.length === 1 ? 'max-w-2xl' : 'xl:grid-cols-2'
+                }`}
+              >
+                {waitingDrawers.map(renderDrawer)}
+              </div>
+            </section>
+          ) : (
+            closedDrawers.length > 0 && (
+              <p className="flex items-center gap-2 text-base font-semibold text-emerald-700">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                ปิดยอดครบทุกคนแล้ว
+              </p>
+            )
+          )}
 
-              const updateDraft = (patch: Partial<StaffDrawerDraft>) => {
-                setDrawerDrafts((prev) =>
-                  prev.map((row, i) => (i === idx
-                      ? { ...row, ...patch, typedFor: `${branch?.id}|${closeDate}` }
-                      : row)),
-                );
-              };
-
-              return (
-                <div
-                  key={d.staffName}
-                  className="saas-card flex flex-col justify-between p-5"
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                      <div>
-                        <div className="text-base font-bold tracking-tight text-slate-900">
-                          ลิ้นชัก: {d.staffName}
+          {/* ปิดแล้ว: เหลือแถวเดียว กดแก้เมื่อจำเป็น */}
+          {closedDrawers.length > 0 && (
+            <section aria-label="ลิ้นชักที่ปิดยอดแล้ว" className="saas-card overflow-hidden">
+              <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-900 sm:px-5">
+                ปิดยอดแล้ว {closedDrawers.length} คน
+              </h2>
+              <ul className="divide-y divide-slate-200">
+                {closedDrawers.map((d) => {
+                  const key = `${closeScope}|${d.staffName}`;
+                  const typed = d.typedFor === closeScope;
+                  const open = typed || openClosed.includes(key);
+                  const row = d.closedRow!;
+                  const expected = round2(d.cash + (Number(row.float_cash) || 0) - d.cashOut);
+                  const diff =
+                    row.counted_cash == null ? null : round2(Number(row.counted_cash) - expected);
+                  const even = diff !== null && Math.abs(diff) < 0.005;
+                  return (
+                    <li key={d.staffName} className="px-4 py-3 sm:px-5">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_minmax(0,3fr)_auto]">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 [overflow-wrap:anywhere]">
+                            {d.staffName}
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            ปิดโดย {row.closed_by_name} {formatTimeHM(row.updated_at || row.created_at)} น.
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500">
-                          {d.closedRow
-                            ? `ปิดยอดแล้วโดย ${d.closedRow.closed_by_name} (${formatDateTimeThai(d.closedRow.updated_at || d.closedRow.created_at)})`
-                            : 'ยังไม่บันทึกปิดยอด'}
-                        </div>
-                      </div>
-                      <span
-                        className={
-                          d.closedRow
-                            ? 'saas-badge saas-badge-emerald'
-                            : 'saas-badge saas-badge-amber'
-                        }
-                      >
-                        {d.closedRow ? 'ปิดยอดแล้ว' : 'รอปิดยอด'}
-                      </span>
-                    </div>
-
-                    {/* ใบนับเงิน: เรียงเหมือนบวกลบในสมุด */}
-                    <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm tabular-nums">
-                      <div className="flex items-center justify-between gap-3 px-4 py-2">
-                        <dt>
-                          <label htmlFor={`float-${d.staffName}`} className="text-slate-700">
-                            เงินทอนตั้งต้น
-                          </label>
-                          {!d.closedRow && prevFloats.get(d.staffName) && (
-                            <div className="text-xs text-slate-500">
-                              ยอดเดิมจาก {formatDateThai(prevFloats.get(d.staffName)?.date)} แก้ได้
-                            </div>
-                          )}
-                        </dt>
-                        <dd className="w-36 shrink-0">
-                          <input
-                            id={`float-${d.staffName}`}
-                            type="number"
-                            inputMode="decimal"
-                            step="0.01"
-                            min="0"
-                            disabled={isLocked}
-                            value={d.floatCash}
-                            onChange={(e) => updateDraft({ floatCash: e.target.value })}
-                            className="saas-input text-right tabular-nums"
-                          />
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-3 px-4 py-2.5">
-                        <dt className="text-slate-700">บวก เงินสดรับ</dt>
-                        <dd className="text-slate-900">{money(d.cash)}</dd>
-                      </div>
-                      <div className="flex justify-between gap-3 px-4 py-2.5">
-                        <dt className="text-slate-700">หัก จ่ายจากลิ้นชัก</dt>
-                        <dd className="text-slate-900">
-                          {d.cashOut > 0 ? `-${money(d.cashOut)}` : money(0)}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between gap-3 bg-slate-50 px-4 py-2.5 font-semibold text-slate-900">
-                        <dt>เงินสดที่ควรมี</dt>
-                        <dd>{money(expectedCash)}</dd>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 px-4 py-2">
-                        <dt>
-                          <label
-                            htmlFor={`counted-${d.staffName}`}
-                            className="font-semibold text-slate-900"
-                          >
-                            นับได้จริง
-                          </label>
-                        </dt>
-                        <dd className="w-36 shrink-0">
-                          <input
-                            id={`counted-${d.staffName}`}
-                            type="number"
-                            inputMode="decimal"
-                            step="0.01"
-                            min="0"
-                            disabled={isLocked}
-                            value={d.countedCash}
-                            onChange={(e) => updateDraft({ countedCash: e.target.value })}
-                            placeholder="กรอกยอด"
-                            className="saas-input text-right font-semibold tabular-nums"
-                          />
-                        </dd>
-                      </div>
-                      <div className="flex min-h-[45px] items-center justify-between gap-3 bg-slate-50 px-4 py-2 font-semibold">
-                        <dt className="text-slate-900">ผลต่าง</dt>
-                        <dd
-                          aria-live="polite"
-                          className={
-                            diff === null
-                              ? 'font-normal text-slate-500'
-                              : Math.abs(diff) < 0.005
-                                ? 'text-emerald-700'
-                                : 'text-rose-700'
-                          }
+                        <div
+                          className={`text-right text-sm font-semibold tabular-nums md:order-3 ${
+                            diff === null ? 'text-slate-600' : even ? 'text-emerald-700' : 'text-rose-700'
+                          }`}
                         >
                           {diff === null
-                            ? 'ยังไม่ได้นับ'
-                            : Math.abs(diff) < 0.005
+                            ? 'ไม่ได้นับเงิน'
+                            : even
                               ? 'ตรงยอดพอดี'
                               : diff < 0
                                 ? `ขาด ${money(Math.abs(diff))}`
                                 : `เกิน ${money(diff)}`}
-                        </dd>
+                        </div>
+                        <div className="text-sm text-slate-600 tabular-nums md:order-2">
+                          <span className="mr-4 whitespace-nowrap">ควรมี {money(expected)}</span>
+                          <span className="whitespace-nowrap">
+                            นับได้ {row.counted_cash == null ? '–' : money(Number(row.counted_cash))}
+                          </span>
+                          {row.note && (
+                            <div className="text-xs [overflow-wrap:anywhere]">{row.note}</div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-label={`${open ? (isMgr ? 'ยกเลิก' : 'ย่อ') : isMgr ? 'แก้' : 'ดู'} ${d.staffName}`}
+                          onClick={() => {
+                            setOpenClosed((prev) =>
+                              open ? prev.filter((k) => k !== key) : [...prev, key],
+                            );
+                            if (typed) {
+                              // กดย่อ = ทิ้งตัวเลขที่ยังไม่บันทึก กลับไปใช้ยอดที่ปิดไว้
+                              setDrawerDrafts((prev) =>
+                                prev.map((x) =>
+                                  x.staffName === d.staffName
+                                    ? {
+                                        ...x,
+                                        floatCash: String(row.float_cash ?? 0),
+                                        countedCash:
+                                          row.counted_cash != null ? String(row.counted_cash) : '',
+                                        note: row.note || '',
+                                        typedFor: undefined,
+                                      }
+                                    : x,
+                                ),
+                              );
+                            }
+                          }}
+                          className="saas-btn-secondary justify-self-end md:order-4 md:w-24"
+                        >
+                          {open ? (isMgr ? 'ยกเลิก' : 'ย่อ') : isMgr ? 'แก้' : 'ดู'}
+                        </button>
                       </div>
-                    </dl>
-
-                    <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600 tabular-nums">
-                      <span>
-                        เงินโอนที่ยืนยันแล้ว{' '}
-                        <b className="font-semibold text-slate-900">{money(d.transfer)}</b>
-                      </span>
-                      <span>
-                        บัตรเครดิต <b className="font-semibold text-slate-900">{money(d.card)}</b>
-                      </span>
-                      {Math.abs(d.other) > 0.004 && (
-                        <span>
-                          อื่นๆ <b className="font-semibold text-slate-900">{money(d.other)}</b>
-                        </span>
-                      )}
-                    </div>
-
-                    <div>
-                      <input
-                        type="text"
-                        disabled={isLocked}
-                        value={d.note}
-                        onChange={(e) => updateDraft({ note: e.target.value })}
-                        placeholder="หมายเหตุปิดยอด (ถ้ามี)"
-                        className="saas-input"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex justify-end">
-                    <button
-                      type="button"
-                      disabled={isLocked || savingStaff === d.staffName}
-                      onClick={() => void handleSaveClose(d)}
-                      className="saas-btn-primary"
-                    >
-                      {savingStaff === d.staffName
-                        ? 'กำลังบันทึก...'
-                        : d.closedRow
-                          ? 'อัปเดตยอดปิด'
-                          : 'บันทึกปิดยอด'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                      {open && renderDrawer(d)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {/* Owner Ack Panel */}
           <div className="saas-card p-5">
@@ -1556,7 +1659,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setCashOutFormOpen(true)}
-                className="saas-btn-secondary min-h-[40px] border-slate-900 bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 hover:text-white"
+                className="saas-btn-primary min-h-[40px] text-xs"
               >
                 <Plus className="h-4 w-4" />
                 เบิก/นำเงินสดออก

@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
-  CalendarClock,
-  Car,
   FileText,
-  History,
-  Phone,
   PlusCircle,
   RefreshCw,
   Search,
-  User,
   X,
 } from 'lucide-react';
 import type { AuthUser, Bill, Branch, Customer, Vehicle } from '../lib/types.ts';
@@ -306,7 +301,7 @@ export function CustomersPage({
               : 'ยังไม่มีรายการรถในหมวดนี้'}
           </div>
         ) : (
-          <table className="saas-table saas-table-stack md:min-w-[760px]">
+          <table className="saas-table saas-table-compact saas-table-compact-wide md:min-w-[760px]">
             <thead>
               <tr>
                 <th>ทะเบียนรถ / ประเภท</th>
@@ -325,37 +320,25 @@ export function CustomersPage({
 
                 return (
                   <tr key={v.id}>
-                    <td className="align-top">
-                      <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-900">
-                        <Car className="h-4 w-4 shrink-0 text-[#0369A1]" />
+                    <td data-cell="main" className="align-top">
+                      <div className="font-semibold text-slate-900 md:whitespace-nowrap">
                         {v.plate} {v.province || ''}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="saas-badge saas-badge-slate whitespace-nowrap">
-                          {carTypeLabel(v.car_type)}
-                        </span>
-                        {(v.brand || v.model) && (
-                          <span className="text-xs text-slate-500">
-                            {[v.brand, v.model].filter(Boolean).join(' ')}
-                          </span>
-                        )}
+                      <div className="text-xs text-slate-600 xl:whitespace-nowrap">
+                        {[carTypeLabel(v.car_type), [v.brand, v.model].filter(Boolean).join(' ')]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </div>
                     </td>
 
-                    <td data-label="ลูกค้า" className="min-w-[200px] align-top">
-                      <div className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-                        <User className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <span>{custName}</span>
-                      </div>
+                    <td data-cell="ref" className="align-top md:min-w-[200px]">
+                      <div className="font-medium text-slate-800">{custName}</div>
                       {c?.tel && (
-                        <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                          <Phone className="h-3 w-3 shrink-0 text-slate-400" />
-                          <span className="tabular-nums">{c.tel}</span>
-                        </div>
+                        <div className="text-xs text-slate-600 tabular-nums">{c.tel}</div>
                       )}
                     </td>
 
-                    <td data-label="หมดอายุ" className="align-top">
+                    <td data-cell="status" className={`align-top ${hasAnyExpiry ? '' : 'max-md:hidden'}`}>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {!trimmedSearch && activeTab !== 'all' ? (
                           <>
@@ -383,30 +366,27 @@ export function CustomersPage({
                             <CountdownBadge label="ตรอ." dateStr={v.k_exp} compact />
                           </>
                         ) : (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-slate-400">
-                            <CalendarClock className="h-3.5 w-3.5" />
+                          <span className="whitespace-nowrap text-xs text-slate-500">
                             ยังไม่มีวันหมดอายุ
                           </span>
                         )}
                       </div>
                     </td>
 
-                    <td className="w-px whitespace-nowrap text-right align-top">
+                    <td data-cell="act" className="w-px whitespace-nowrap text-right align-top">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => void openHistory(v)}
                           className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-3 text-xs"
                         >
-                          <History className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                          ประวัติบิล
+                          ประวัติ
                         </button>
                         <button
                           type="button"
                           onClick={() => onNewBillForVehicle(v, c)}
-                          className="saas-btn-primary min-h-[40px] whitespace-nowrap px-3 text-xs"
+                          className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-3 text-xs font-semibold text-sky-700 hover:text-sky-800"
                         >
-                          <PlusCircle className="h-3.5 w-3.5 shrink-0" />
                           เปิดบิล
                         </button>
                       </div>

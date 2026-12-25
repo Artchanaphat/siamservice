@@ -117,7 +117,7 @@ export function ThaiDateInput({
 
   return (
     <div
-      className={`inline-flex h-10 max-w-full items-center rounded-lg border border-slate-300/90 bg-white px-2 transition-colors hover:border-slate-400/90 focus-within:border-[#0284C7] focus-within:ring-2 focus-within:ring-[#0284C7]/20 ${
+      className={`inline-flex h-10 max-w-full items-center rounded-lg border border-slate-300/90 bg-white px-2 transition-colors hover:border-slate-400/90 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 ${
         disabled ? 'bg-slate-50 opacity-75' : ''
       } ${className}`}
     >
@@ -178,7 +178,7 @@ export function ThaiDateInput({
         <button
           type="button"
           onClick={handleToday}
-          className="ml-1 shrink-0 rounded-md border border-sky-200/80 bg-sky-50/80 px-2.5 py-1.5 text-[13px] font-semibold text-[#0369A1] transition-colors hover:bg-sky-100"
+          className="ml-1 shrink-0 rounded-md border border-sky-200/80 bg-sky-50/80 px-2.5 py-1.5 text-[13px] font-semibold text-sky-600 transition-colors hover:bg-sky-100"
         >
           วันนี้
         </button>

@@ -423,7 +423,7 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('income')}
-            className="-my-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#0369A1] transition-colors hover:text-sky-800"
+            className="-my-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-sky-600 transition-colors hover:text-sky-800"
           >
             ดูรายการบิลทั้งหมด →
           </button>

@@ -26,7 +26,7 @@ function SiamLogo({ size = 40 }: { size?: number }) {
       alt="ตรอ.สยามเซอร์วิส"
       width={size}
       height={size}
-      className="shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-white/20"
+      className="shrink-0 rounded-full bg-white p-0.5 object-contain ring-1 ring-slate-200"
       style={{ width: size, height: size }}
     />
   );
@@ -110,54 +110,39 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#F6F8FB] lg:grid-cols-12">
+    <div className="grid min-h-screen grid-cols-1 bg-canvas lg:grid-cols-12">
       {/* Left Executive Brand Panel (Desktop) */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-[#1E2A45] bg-[#0B1324] px-10 py-10 text-slate-100 lg:col-span-5 lg:flex xl:px-14 xl:py-12">
-        {/* Subtle geometric hairline grid */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
-          }}
-        />
-
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-sky-100 bg-sky-50 px-10 py-10 text-slate-700 lg:col-span-5 lg:flex xl:px-14 xl:py-12">
         {/* Brand Lockup */}
         <div className="relative z-10 flex items-center gap-3">
           <SiamLogo size={42} />
           <div>
-            <div className="text-base font-bold tracking-tight text-white">SiamService</div>
-            <div className="text-xs text-[#8FA3C4]">ระบบบริหารงาน ตรอ.</div>
+            <div className="text-base font-bold tracking-tight text-slate-900">SiamService</div>
+            <div className="text-xs text-slate-600">ระบบบริหารงาน ตรอ.</div>
           </div>
         </div>
 
         {/* Center Headline + 3 Restrained Pillars */}
         <div className="relative z-10 my-auto py-10">
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2A45] bg-[#121C33] px-2.5 py-1 text-[13px] font-semibold text-[#7DD3FC]">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            ตรอ.สยามเซอร์วิส · แพลตฟอร์มบริหารหน้าร้าน
-          </div>
-          <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white">
+          <h1 className="text-balance text-3xl font-bold leading-tight tracking-tight text-slate-900">
             ระบบบริหารจัดการสถานตรวจสภาพรถครบวงจร
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#94A9C9]">
+          <p className="mt-3 text-sm leading-relaxed text-slate-600">
             ออกแบบเฉพาะสำหรับสถานตรวจสภาพรถเอกชน (ตรอ.) และตัวแทนต่อภาษี–พ.ร.บ.
             ให้ทำงานหน้าร้านได้รวดเร็ว แม่นยำ และตรวจสอบบัญชีได้ทุกขั้นตอน
           </p>
 
-          <div className="mt-8 space-y-5 border-t border-[#1E2A45] pt-7">
+          <div className="mt-8 space-y-5 border-t border-sky-200 pt-7">
             {FEATURE_PILLARS.map((item) => {
               const Icon = item.icon;
               return (
                 <div key={item.title} className="flex items-start gap-3.5">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#1E2A45] bg-[#121C33] text-[#38BDF8]">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-sky-600 ring-1 ring-sky-100">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-white">{item.title}</div>
-                    <div className="mt-0.5 text-xs leading-relaxed text-[#8FA3C4]">{item.desc}</div>
+                    <div className="text-sm font-semibold text-slate-900">{item.title}</div>
+                    <div className="mt-0.5 text-xs leading-relaxed text-slate-600">{item.desc}</div>
                   </div>
                 </div>
               );
@@ -166,9 +151,9 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
         </div>
 
         {/* Footer Version Badge */}
-        <div className="relative z-10 flex items-center justify-between border-t border-[#1E2A45] pt-5 text-xs text-[#647B9E]">
+        <div className="relative z-10 flex items-center justify-between border-t border-sky-200 pt-5 text-xs text-slate-600">
           <span>© {new Date().getFullYear()} SiamService</span>
-          <span className="rounded border border-[#1E2A45] bg-[#121C33] px-2 py-0.5 font-medium text-[#8FA3C4]">
+          <span className="font-medium">
             SiamService Cloud · v2.0
           </span>
         </div>
@@ -278,7 +263,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
                   disabled={loading}
-                  className="h-4 w-4 rounded border-slate-300 text-[#0369A1] focus:ring-[#0369A1]"
+                  className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-600"
                 />
                 จำการเข้าสู่ระบบบนเครื่องนี้
               </label>
@@ -302,7 +287,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 lg:hidden">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#0369A1]" />
+          <ShieldCheck className="h-3.5 w-3.5 text-sky-600" />
           <span>SiamService Cloud · v2.0</span>
         </div>
       </main>

@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
-  Clock,
   Play,
   Plus,
   Printer,
@@ -34,7 +33,6 @@ import {
   confirmedDebt,
   formatDateFullBE,
   formatDateThai,
-  formatDateTimeThai,
   formatTimeHM,
   money,
   pendingTransferTotal,
@@ -46,6 +44,7 @@ import { trackGroup, trackNext, type TrackFacts, type TrackGroup } from '../lib/
 import { failedInspectionDue, isInspectionFailed, latestQueue } from '../lib/pay.ts';
 import { Modal } from '../components/Modal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
+import { DltRow } from '../components/DltRow.tsx';
 import { TrackRow } from '../components/TrackRow.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
@@ -244,7 +243,7 @@ export function OperationsPage({
   const [trackLimit, setTrackLimit] = useState(20);
 
   // DLT filters & batch selection
-  const [dltStage, setDltStage] = useState<'all' | DltStatus>('all');
+  const [dltStage, setDltStage] = useState<'todo' | DltStatus>('todo');
   const [dltLateOnly, setDltLateOnly] = useState(false);
   const [selectedDltIds, setSelectedDltIds] = useState<number[]>([]);
   const [batchUpdatingDlt, setBatchUpdatingDlt] = useState(false);
@@ -852,7 +851,7 @@ export function OperationsPage({
 
   const dltCounts = useMemo(() => {
     return {
-      all: dltRows.length,
+      todo: dltRows.filter((r) => r.status !== 'done').length,
       received: dltRows.filter((r) => r.status === 'received').length,
       submitted: dltRows.filter((r) => r.status === 'submitted').length,
       plate: dltRows.filter((r) => r.status === 'plate').length,
@@ -863,9 +862,11 @@ export function OperationsPage({
 
   const filteredDltRows = useMemo(() => {
     return dltRows.filter((r) => {
-      if (dltStage !== 'all' && r.status !== dltStage) return false;
-      if (dltLateOnly && !r.late.isLate) return false;
-      if (effectiveSearch) {
+      // กำลังค้นหา: หาจากทุกสถานะ
+      if (!effectiveSearch) {
+        if (dltStage === 'todo' ? r.status === 'done' : r.status !== dltStage) return false;
+        if (dltLateOnly && !r.late.isLate) return false;
+      } else {
         const hay = `${r.bill.bill_no || ''} ${r.bill.snapshot?.plate || ''} ${r.bill.snapshot?.name || ''} ${r.job?.cert_no || ''} ${r.job?.receipt_no || ''}`.toLowerCase();
         if (!hay.includes(effectiveSearch)) return false;
       }
@@ -985,7 +986,7 @@ export function OperationsPage({
           <dl className="saas-card grid grid-cols-4 divide-x divide-slate-200 py-3 text-center">
             {[
               { label: 'รอตรวจ', val: queueStats.wait, cls: 'text-amber-700' },
-              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-[#0369A1]' },
+              { label: 'กำลังตรวจ', val: queueStats.check, cls: 'text-sky-600' },
               { label: 'ผ่าน', val: queueStats.pass, cls: 'text-emerald-700' },
               { label: 'ไม่ผ่าน', val: queueStats.fail, cls: 'text-rose-700' },
             ].map((st) => (
@@ -1251,52 +1252,72 @@ export function OperationsPage({
       {activeTab === 'dlt' && (
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="saas-tabs flex-wrap">
-                {(
-                  [
-                    ['all', `ทั้งหมด (${dltCounts.all})`],
-                    ['received', `รับเรื่อง (${dltCounts.received})`],
-                    ['submitted', `ยื่นขนส่ง (${dltCounts.submitted})`],
-                    ['plate', `รอป้าย-เล่ม (${dltCounts.plate})`],
-                    ['done', `เสร็จสิ้น (${dltCounts.done})`],
-                  ] as const
-                ).map(([key, label]) => (
+            <div className="saas-tabs grid w-full grid-cols-3 sm:flex sm:w-auto sm:flex-wrap">
+              {(
+                [
+                  ['todo', `ต้องทำต่อ (${dltCounts.todo})`],
+                  ['received', `รับเรื่อง (${dltCounts.received})`],
+                  ['submitted', `ยื่นขนส่ง (${dltCounts.submitted})`],
+                  ['plate', `รอป้าย-เล่ม (${dltCounts.plate})`],
+                  ['done', `เสร็จสิ้น (${dltCounts.done})`],
+                ] as const
+              ).map(([key, label]) => {
+                const on = !effectiveSearch && dltStage === key;
+                return (
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setDltStage(key)}
-                    className={`saas-tab tabular-nums ${dltStage === key ? 'saas-tab-active' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => {
+                      setDltStage(key);
+                      setDltLateOnly(false);
+                      setLocalSearch('');
+                    }}
+                    className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-1 text-sm tabular-nums sm:px-3 ${on ? 'saas-tab-active' : ''}`}
                   >
                     {label}
                   </button>
-                ))}
+                );
+              })}
+            </div>
+            <div className="flex flex-1 items-center justify-end gap-2 sm:min-w-[260px]">
+              <div className="relative max-w-md flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={localSearch}
+                  onChange={(e) => setLocalSearch(e.target.value)}
+                  aria-label="ค้นหางานขนส่ง"
+                  placeholder="ค้นหาเลขบิล / ทะเบียน / ชื่อลูกค้า..."
+                  className="saas-input w-full pl-9"
+                />
               </div>
               <button
                 type="button"
-                onClick={() => setDltLateOnly((v) => !v)}
-                className={`inline-flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold tabular-nums transition-colors ${
-                  dltLateOnly
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : dltCounts.late > 0
-                      ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-100'
-                      : 'bg-slate-100 text-slate-500'
-                }`}
+                onClick={() => void loadBills()}
+                aria-label="รีเฟรช"
+                className="saas-btn-secondary w-11 shrink-0 px-0"
               >
-                <AlertTriangle className="h-3.5 w-3.5" />
-                ล่าช้า ({dltCounts.late})
+                <RefreshCw className={`h-4 w-4 ${billsLoading ? 'animate-spin' : ''}`} />
               </button>
             </div>
+          </div>
 
+          {(dltCounts.late > 0 || dltLateOnly) && !effectiveSearch && (
             <button
               type="button"
-              onClick={() => void loadBills()}
-              className="saas-btn-secondary min-h-[40px] px-3 text-xs"
+              aria-pressed={dltLateOnly}
+              onClick={() => {
+                setDltStage('todo');
+                setDltLateOnly((v) => !v);
+              }}
+              className="flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-left text-sm font-semibold text-rose-800 hover:bg-rose-100"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${billsLoading ? 'animate-spin' : ''}`} />
-              รีเฟรช
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="flex-1">ช้ากว่ากำหนด {dltCounts.late} คัน</span>
+              <span className="underline">{dltLateOnly ? 'ดูทั้งหมด' : 'ดูเฉพาะงานช้า'}</span>
             </button>
-          </div>
+          )}
 
           {selectedDltRows.length > 0 && (
             <div className="saas-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -1341,181 +1362,70 @@ export function OperationsPage({
             </div>
           )}
 
-          <div className="saas-table-wrap">
-            <table className="saas-table saas-table-stack md:min-w-[820px]">
-              <thead>
-                <tr>
-                  <th className="w-10 text-center">
+          <div className="saas-card overflow-hidden">
+            {filteredDltRows.length === 0 ? (
+              <p className="px-5 py-12 text-center text-sm text-slate-600">
+                {effectiveSearch
+                  ? 'ไม่พบงานขนส่งที่ค้นหา'
+                  : dltStage === 'todo'
+                    ? 'ไม่มีงานขนส่งค้าง'
+                    : 'ไม่มีงานขนส่งในขั้นนี้'}
+              </p>
+            ) : (
+              <>
+                {selectableDltRows.length > 0 && (
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 text-sm font-medium text-slate-700 sm:px-5">
                     <input
                       type="checkbox"
                       checked={allFilteredDltSelected}
                       onChange={toggleSelectAllDlt}
-                      aria-label="เลือกงานขนส่งทั้งหมด"
-                      className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                      className="h-5 w-5"
                     />
-                  </th>
-                  <th>บิล / วันที่</th>
-                  <th>ทะเบียน / ลูกค้า</th>
-                  <th>รายการขนส่ง</th>
-                  <th>สถานะ</th>
-                  <th>หมายเหตุ / เลขที่เอกสาร</th>
-                  <th className="text-right">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredDltRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
-                      ไม่พบงานขนส่งตามเงื่อนไขที่เลือก
-                    </td>
-                  </tr>
-                ) : (
-                  filteredDltRows.map(({ bill, job, status, late }) => {
-                    const meta = DLT_STAGE_META[status];
-                    const isBusy = busyId === `dlt-${bill.id}`;
-                    const held = isDltHeld(bill, status);
-                    const isSelected = !held && selectedDltIds.includes(bill.id);
-                    const { actualCost, cleanNote } = parseActualDltCost(job?.note);
-                    const billedDlt = calcBilledDltAmount(bill, settings);
-                    const variance =
-                      actualCost !== null ? round2(billedDlt - actualCost) : null;
-
-                    return (
-                      <tr key={bill.id} className={isSelected ? 'bg-sky-50/40' : ''}>
-                        <td className="w-10 text-center align-top">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            disabled={held}
-                            onChange={() => toggleSelectOneDlt(bill.id)}
-                            aria-label={`เลือกบิล ${bill.bill_no || bill.id}`}
-                            className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-600"
-                          />
-                        </td>
-                        <td className="align-top">
-                          <div className="font-semibold text-slate-900 tabular-nums">
-                            {bill.bill_no || `#${bill.id}`}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {formatDateThai(bill.bill_at)}
-                          </div>
-                          {late.isLate && (
-                            <span className="saas-badge saas-badge-rose mt-1.5 whitespace-nowrap">
-                              <Clock className="h-3 w-3 shrink-0" />
-                              ล่าช้า {late.days} วัน
-                            </span>
-                          )}
-                        </td>
-                        <td className="align-top">
-                          <div className="font-bold text-slate-900">
-                            {bill.snapshot?.plate || '–'}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {bill.snapshot?.name || 'ลูกค้าทั่วไป'}
-                            {bill.snapshot?.tel ? ` · ${bill.snapshot.tel}` : ''}
-                          </div>
-                        </td>
-                        <td className="align-top text-xs text-slate-600">
-                          {bill.items.map(([lbl]) => lbl).join(', ')}
-                        </td>
-                        <td className="align-top">
-                          <select
-                            disabled={isBusy || held}
-                            value={status}
-                            onChange={(e) =>
-                              void updateDltJob(bill, e.target.value as DltStatus)
-                            }
-                            aria-label={`เปลี่ยนสถานะงานขนส่ง ${bill.bill_no || bill.id}`}
-                            className="saas-select w-auto min-w-[116px] font-semibold"
-                          >
-                            <option value="received">รับเรื่อง</option>
-                            <option value="submitted">ยื่นขนส่ง</option>
-                            <option value="plate">รอป้าย-เล่ม</option>
-                            <option value="done">เสร็จสิ้น</option>
-                          </select>
-                          {held && (
-                            <span className="saas-badge saas-badge-rose mt-1.5 whitespace-nowrap">
-                              ตรวจไม่ผ่าน พักไว้
-                            </span>
-                          )}
-                          {job?.updated_at && (
-                            <div className="mt-1 text-[13px] text-slate-400">
-                              อัปเดต {formatDateTimeThai(job.updated_at)}
-                            </div>
-                          )}
-                        </td>
-                        <td className="align-top text-xs text-slate-600">
-                          {job?.cert_no && <div>เลขใบรับรอง: {job.cert_no}</div>}
-                          {job?.receipt_no && <div>เลขใบเสร็จขนส่ง: {job.receipt_no}</div>}
-                          {variance !== null && (
-                            <div className="mt-1">
-                              <span
-                                className={`saas-badge whitespace-nowrap ${
-                                  Math.abs(variance) < 0.005
-                                    ? 'saas-badge-slate'
-                                    : variance > 0
-                                      ? 'saas-badge-emerald'
-                                      : 'saas-badge-rose'
-                                }`}
-                              >
-                                {Math.abs(variance) < 0.005
-                                  ? 'พอดี 0 ฿'
-                                  : variance > 0
-                                    ? `เก็บเกิน +${money(variance).replace(/\.00$/, '')} ฿`
-                                    : `เก็บขาด -${money(Math.abs(variance)).replace(/\.00$/, '')} ฿`}
-                              </span>
-                            </div>
-                          )}
-                          {cleanNote && <div className="mt-0.5 text-slate-500">{cleanNote}</div>}
-                          {!job?.cert_no && !job?.receipt_no && !cleanNote && variance === null && (
-                            <span className="text-slate-300">–</span>
-                          )}
-                        </td>
-                        <td className="w-px whitespace-nowrap align-top text-right">
-                          <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                            {meta.next && !held && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void updateDltJob(bill, meta.next!)}
-                                className="saas-btn-primary min-h-[40px] whitespace-nowrap px-2.5 py-1 text-xs"
-                              >
-                                {meta.nextLabel}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const parsed = parseActualDltCost(job?.note);
-                                setDltModal({
-                                  bill,
-                                  status,
-                                  certNo: job?.cert_no || '',
-                                  receiptNo: job?.receipt_no || '',
-                                  actualCost:
-                                    parsed.actualCost !== null ? String(parsed.actualCost) : '',
-                                  note: parsed.cleanNote,
-                                });
-                              }}
-                              className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-2.5 py-1 text-xs"
-                            >
-                              รายละเอียด
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onOpenBill(bill.id)}
-                              className="saas-btn-ghost min-h-[40px] whitespace-nowrap px-2.5 py-1 text-xs text-sky-700 hover:bg-sky-50"
-                            >
-                              บิล
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
+                    เลือกทั้งหมด เพื่อพิมพ์ใบนำส่งหรือเปลี่ยนสถานะพร้อมกัน
+                  </label>
                 )}
-              </tbody>
-            </table>
+                <ul className="divide-y divide-slate-200">
+                  {filteredDltRows.map(({ bill, job, status, late }) => {
+                    const meta = DLT_STAGE_META[status];
+                    const held = isDltHeld(bill, status);
+                    const { actualCost, cleanNote } = parseActualDltCost(job?.note);
+                    return (
+                      <DltRow
+                        key={bill.id}
+                        bill={bill}
+                        job={job}
+                        label={meta.label}
+                        nextLabel={held ? '' : (meta.nextLabel ?? '')}
+                        done={status === 'done'}
+                        held={held}
+                        lateDays={late.isLate ? late.days : 0}
+                        variance={
+                          actualCost !== null
+                            ? round2(calcBilledDltAmount(bill, settings) - actualCost)
+                            : null
+                        }
+                        note={cleanNote}
+                        selected={!held && selectedDltIds.includes(bill.id)}
+                        busy={busyId === `dlt-${bill.id}`}
+                        onToggle={() => toggleSelectOneDlt(bill.id)}
+                        onNext={() => meta.next && void updateDltJob(bill, meta.next)}
+                        onEdit={() =>
+                          setDltModal({
+                            bill,
+                            status,
+                            certNo: job?.cert_no || '',
+                            receiptNo: job?.receipt_no || '',
+                            actualCost: actualCost !== null ? String(actualCost) : '',
+                            note: cleanNote,
+                          })
+                        }
+                        onOpenBill={() => onOpenBill(bill.id)}
+                      />
+                    );
+                  })}
+                </ul>
+              </>
+            )}
           </div>
         </div>
       )}

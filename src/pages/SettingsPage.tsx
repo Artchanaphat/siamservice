@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
   Building2,
   Database,
   Download,
@@ -29,7 +28,7 @@ import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
 import { SmsSettings } from '../components/SmsSettings.tsx';
 
-export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'system';
+export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'line' | 'system';
 
 export interface SettingsPageProps {
   user: AuthUser;
@@ -233,7 +232,7 @@ export function SettingsPage({
 
   useEffect(() => {
     if (activeTab === 'staff' && isOwner) void loadStaff();
-    if (activeTab === 'system') void loadSystemData();
+    if (activeTab === 'line' || activeTab === 'system') void loadSystemData();
   }, [activeTab, isOwner, loadStaff, loadSystemData, refreshKey]);
 
   // --- HANDLERS: BRANCH ---
@@ -486,11 +485,12 @@ export function SettingsPage({
   };
 
   const TABS: Array<{ key: SettingsTab; label: string; icon: typeof Settings; ownerOnly?: boolean }> = [
-    { key: 'branch', label: 'สาขา & ร้านค้า', icon: Building2 },
+    { key: 'branch', label: 'สาขา', icon: Building2 },
     { key: 'staff', label: 'พนักงาน', icon: Users, ownerOnly: true },
-    { key: 'rates', label: 'อัตราค่าบริการ & รายการ', icon: Sliders, ownerOnly: true },
+    { key: 'rates', label: 'ราคาและรายการ', icon: Sliders, ownerOnly: true },
     { key: 'sms', label: 'SMS', icon: Smartphone, ownerOnly: true },
-    { key: 'system', label: 'LINE & สำรองข้อมูล & สุขภาพระบบ', icon: Database },
+    { key: 'line', label: 'LINE', icon: MessageSquare, ownerOnly: true },
+    { key: 'system', label: 'สำรองข้อมูล', icon: Database },
   ];
 
   const visibleTabs = TABS.filter((t) => !t.ownerOnly || isOwner);
@@ -502,7 +502,7 @@ export function SettingsPage({
         <div>
           <h1 className="saas-page-title">ตั้งค่าระบบและร้านค้า</h1>
           <p className="saas-page-subtitle">
-            จัดการข้อมูลสาขา พนักงาน อัตราค่าบริการ SMS LINE และการสำรองข้อมูล
+            ข้อมูลสาขา พนักงาน ราคา ข้อความแจ้งลูกค้า และการสำรองข้อมูล
           </p>
         </div>
 
@@ -987,235 +987,221 @@ export function SettingsPage({
         />
       )}
 
-      {/* TAB 4: SYSTEM (LINE, BACKUP, HEALTH) */}
-      {activeTab === 'system' && (
-        <div className="space-y-4">
-          {/* Health Card (/api/ping) */}
-          <div className="saas-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/80">
-                  <Activity className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">สุขภาพระบบและการเชื่อมต่อ</h2>
-                  <p className="text-xs text-slate-500">ตรวจสอบความเร็วเซิร์ฟเวอร์และฐานข้อมูลแบบเรียลไทม์</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={pingLoading}
-                onClick={() => void runPing()}
-                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${pingLoading ? 'animate-spin' : ''}`} />
-                ทดสอบการเชื่อมต่อ
-              </button>
+      {/* TAB: LINE */}
+      {activeTab === 'line' && isOwner && (
+        <form onSubmit={handleSaveLine} className="saas-card max-w-3xl overflow-hidden">
+          <div className="saas-section-header">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-emerald-600" />
+              <h2 className="text-base font-bold text-slate-900">LINE ของร้าน</h2>
+            </div>
+          </div>
+
+          <div className="space-y-3.5 p-5">
+            <div>
+              <label className="saas-label">ชื่อ LINE ร้าน (แสดงบนใบเสร็จ)</label>
+              <input
+                type="text"
+                value={lineOa}
+                onChange={(e) => setLineOa(e.target.value)}
+                placeholder="@siamservice"
+                className="saas-input"
+              />
             </div>
 
-            {pingResult && (
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                <div className="saas-stat-card p-3.5">
-                  <div className="saas-kpi-label">สถานะ</div>
-                  <div className="mt-1 font-bold text-emerald-700">เชื่อมต่อปกติ ({pingResult.via})</div>
-                </div>
-                <div className="saas-stat-card p-3.5">
-                  <div className="saas-kpi-label">Edge / Region</div>
-                  <div className="mt-1 font-bold text-slate-900">
-                    {pingResult.edge || '–'} / {pingResult.db_region || 'D1'}
-                  </div>
-                </div>
-                <div className="saas-stat-card p-3.5">
-                  <div className="saas-kpi-label">DB Latency เฉลี่ย</div>
-                  <div className="mt-1 font-bold text-sky-700 tabular-nums">
-                    {pingResult.avg} ms
-                  </div>
-                </div>
-                <div className="saas-stat-card p-3.5">
-                  <div className="saas-kpi-label">ค่า Ping ล่าสุด</div>
-                  <div className="mt-1 whitespace-nowrap font-semibold text-slate-700 tabular-nums">
-                    {(pingResult.db_ms || []).map((n) => `${n}ms`).join(' / ') || '–'}
-                  </div>
-                </div>
+            <div>
+              <label className="saas-label">
+                กุญแจส่งข้อความ (Channel Access Token){lineStatus?.token ? ` ใส่แล้ว: ${lineStatus.token}` : ''}
+              </label>
+              <input
+                type="password"
+                value={lineToken}
+                onChange={(e) => setLineToken(e.target.value)}
+                placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
+                className="saas-input"
+              />
+            </div>
+
+            <div>
+              <label className="saas-label">
+                ส่งสรุปยอดถึงใคร (LINE User ID หลายคนคั่นด้วย ,)
+              </label>
+              <input
+                type="text"
+                value={lineTo}
+                onChange={(e) => setLineTo(e.target.value)}
+                placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                className="saas-input"
+              />
+            </div>
+
+            <div>
+              <label className="saas-label">
+                กุญแจรับข้อความ (Channel Secret){lineStatus?.secret ? ` ใส่แล้ว: ${lineStatus.secret}` : ''}
+              </label>
+              <input
+                type="password"
+                value={lineSecret}
+                onChange={(e) => setLineSecret(e.target.value)}
+                placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
+                className="saas-input"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="saas-label">เวลาส่งสรุปยอดประจำวัน</label>
+                <input
+                  type="time"
+                  value={lineSchedule.daily}
+                  onChange={(e) =>
+                    setLineSchedule({ ...lineSchedule, daily: e.target.value })
+                  }
+                  className="saas-input tabular-nums"
+                />
               </div>
+              <div>
+                <label className="saas-label">เวลาส่งเตือนลูกค้าหมดอายุ</label>
+                <input
+                  type="time"
+                  value={lineSchedule.remind}
+                  onChange={(e) =>
+                    setLineSchedule({ ...lineSchedule, remind: e.target.value })
+                  }
+                  className="saas-input tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button type="submit" disabled={savingLine} className="saas-btn-primary">
+                <Save className="h-4 w-4" />
+                {savingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า LINE'}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* TAB: BACKUP & CONNECTION */}
+      {activeTab === 'system' && (
+        <div className="space-y-4">
+          <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">การเชื่อมต่อ</h2>
+              <p
+                className={`text-sm font-medium ${
+                  !pingResult ? 'text-slate-600' : pingResult.avg < 1000 ? 'text-emerald-700' : 'text-amber-800'
+                }`}
+              >
+                {pingLoading
+                  ? 'กำลังตรวจ...'
+                  : !pingResult
+                    ? 'ยังตรวจไม่ได้ ลองกดตรวจอีกครั้ง'
+                    : pingResult.avg < 1000
+                      ? 'ระบบใช้งานได้ปกติ'
+                      : 'ใช้งานได้ แต่ตอบช้ากว่าปกติ'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={pingLoading}
+              onClick={() => void runPing()}
+              className="saas-btn-secondary"
+            >
+              <RefreshCw className={`h-4 w-4 ${pingLoading ? 'animate-spin' : ''}`} />
+              ตรวจอีกครั้ง
+            </button>
+            {pingResult && (
+              <details className="w-full text-sm text-slate-600">
+                <summary className="cursor-pointer py-1 font-medium">ข้อมูลสำหรับช่างดูแลระบบ</summary>
+                <p className="mt-1 tabular-nums [overflow-wrap:anywhere]">
+                  {pingResult.via} · Edge {pingResult.edge || '–'} · Region{' '}
+                  {pingResult.db_region || 'D1'} · DB เฉลี่ย {pingResult.avg} ms (
+                  {(pingResult.db_ms || []).join(' / ') || '–'})
+                </p>
+              </details>
             )}
           </div>
 
           {isOwner ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {/* LINE Settings & Schedule */}
-              <form onSubmit={handleSaveLine} className="saas-card overflow-hidden">
-                <div className="saas-section-header">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-5 w-5 text-emerald-600" />
-                    <h2 className="text-base font-bold text-slate-900">ตั้งค่า LINE & เวลาส่งอัตโนมัติ</h2>
-                  </div>
+            <div className="saas-card overflow-hidden">
+              <div className="saas-section-header">
+                <div className="flex items-center gap-2">
+                  <Database className="h-5 w-5 text-sky-600" />
+                  <h2 className="text-base font-bold text-slate-900">ข้อมูลสำรอง (เก็บ 7 ชุดล่าสุด)</h2>
                 </div>
-
-                <div className="space-y-3.5 p-5">
-                  <div>
-                    <label className="saas-label">LINE OA ID (แสดงบนใบเสร็จ)</label>
-                    <input
-                      type="text"
-                      value={lineOa}
-                      onChange={(e) => setLineOa(e.target.value)}
-                      placeholder="@siamservice"
-                      className="saas-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="saas-label">
-                      Channel Access Token {lineStatus?.token ? `(ตั้งค่าแล้ว: ${lineStatus.token})` : ''}
-                    </label>
-                    <input
-                      type="password"
-                      value={lineToken}
-                      onChange={(e) => setLineToken(e.target.value)}
-                      placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
-                      className="saas-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="saas-label">
-                      LINE User ID เจ้าของร้าน (หลายคนคั่นด้วย ,)
-                    </label>
-                    <input
-                      type="text"
-                      value={lineTo}
-                      onChange={(e) => setLineTo(e.target.value)}
-                      placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                      className="saas-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="saas-label">
-                      Channel Secret {lineStatus?.secret ? `(ตั้งค่าแล้ว: ${lineStatus.secret})` : ''}
-                    </label>
-                    <input
-                      type="password"
-                      value={lineSecret}
-                      onChange={(e) => setLineSecret(e.target.value)}
-                      placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
-                      className="saas-input"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="saas-label">เวลาส่งสรุปยอดประจำวัน</label>
-                      <input
-                        type="time"
-                        value={lineSchedule.daily}
-                        onChange={(e) =>
-                          setLineSchedule({ ...lineSchedule, daily: e.target.value })
-                        }
-                        className="saas-input tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="saas-label">เวลาส่งเตือนลูกค้าหมดอายุ</label>
-                      <input
-                        type="time"
-                        value={lineSchedule.remind}
-                        onChange={(e) =>
-                          setLineSchedule({ ...lineSchedule, remind: e.target.value })
-                        }
-                        className="saas-input tabular-nums"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end pt-1">
-                    <button type="submit" disabled={savingLine} className="saas-btn-success">
-                      <Save className="h-4 w-4" />
-                      {savingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า LINE'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-
-              {/* Backups */}
-              <div className="saas-card overflow-hidden">
-                <div className="saas-section-header">
-                  <div className="flex items-center gap-2">
-                    <Database className="h-5 w-5 text-sky-600" />
-                    <h2 className="text-base font-bold text-slate-900">สำรองข้อมูล (เก็บ 7 ชุดล่าสุด)</h2>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={runningBackup}
-                    onClick={() => void handleBackupNow()}
-                    className="saas-btn-primary min-h-[40px] px-3 text-xs"
-                  >
-                    <Database className="h-3.5 w-3.5" />
-                    {runningBackup ? 'กำลังสำรอง...' : 'สำรองข้อมูลทันที'}
-                  </button>
-                </div>
-
-                {backupLoading && backups.length === 0 ? (
-                  <div className="saas-empty text-xs">กำลังโหลดรายการสำรอง...</div>
-                ) : backups.length === 0 ? (
-                  <div className="saas-empty text-xs">
-                    ยังไม่มีชุดสำรองข้อมูล กด "สำรองข้อมูลทันที" เพื่อสร้างชุดแรก
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="saas-table text-xs">
-                      <thead>
-                        <tr>
-                          <th>วันเวลา / ประเภท</th>
-                          <th>ปริมาณข้อมูล</th>
-                          <th className="text-right">ดาวน์โหลด</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {backups.map((snap) => (
-                          <tr key={snap.id}>
-                            <td>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-semibold text-slate-900 tabular-nums">
-                                  {formatDateTimeThai(snap.created_at)}
-                                </span>
-                                <span
-                                  className={
-                                    snap.kind === 'manual'
-                                      ? 'saas-badge saas-badge-sky'
-                                      : 'saas-badge saas-badge-slate'
-                                  }
-                                >
-                                  {snap.kind === 'manual' ? 'กดเอง' : 'อัตโนมัติ'}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="text-slate-500 tabular-nums">
-                              {formatBytes(snap.size_bytes)} · บิล {snap.counts?.bills ?? 0} · รถ{' '}
-                              {snap.counts?.vehicles ?? 0} · ลูกค้า {snap.counts?.customers ?? 0}
-                            </td>
-                            <td className="w-px whitespace-nowrap text-right">
-                              <button
-                                type="button"
-                                disabled={downloadingId === snap.id}
-                                onClick={() => void handleDownloadBackup(snap)}
-                                className="saas-btn-secondary min-h-[40px] shrink-0 px-2.5 py-1 text-xs"
-                              >
-                                <Download className="h-3.5 w-3.5" />
-                                {downloadingId === snap.id ? 'กำลังโหลด...' : 'ดาวน์โหลด'}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  disabled={runningBackup}
+                  onClick={() => void handleBackupNow()}
+                  className="saas-btn-primary min-h-[40px] px-3 text-xs"
+                >
+                  <Database className="h-3.5 w-3.5" />
+                  {runningBackup ? 'กำลังสำรอง...' : 'สำรองตอนนี้'}
+                </button>
               </div>
+
+              {backupLoading && backups.length === 0 ? (
+                <div className="saas-empty text-xs">กำลังโหลดรายการสำรอง...</div>
+              ) : backups.length === 0 ? (
+                <div className="saas-empty text-xs">
+                  ยังไม่มีชุดสำรองข้อมูล กด "สำรองตอนนี้" เพื่อสร้างชุดแรก
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="saas-table saas-table-stack text-xs">
+                    <thead>
+                      <tr>
+                        <th>วันเวลา / ประเภท</th>
+                        <th>ปริมาณข้อมูล</th>
+                        <th className="text-right">ดาวน์โหลด</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {backups.map((snap) => (
+                        <tr key={snap.id}>
+                          <td>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-slate-900 tabular-nums">
+                                {formatDateTimeThai(snap.created_at)}
+                              </span>
+                              <span
+                                className={
+                                  snap.kind === 'manual'
+                                    ? 'saas-badge saas-badge-sky'
+                                    : 'saas-badge saas-badge-slate'
+                                }
+                              >
+                                {snap.kind === 'manual' ? 'กดเอง' : 'อัตโนมัติ'}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="text-slate-500 tabular-nums">
+                            {formatBytes(snap.size_bytes)} · บิล {snap.counts?.bills ?? 0} · รถ{' '}
+                            {snap.counts?.vehicles ?? 0} · ลูกค้า {snap.counts?.customers ?? 0}
+                          </td>
+                          <td className="w-px whitespace-nowrap text-right">
+                            <button
+                              type="button"
+                              disabled={downloadingId === snap.id}
+                              onClick={() => void handleDownloadBackup(snap)}
+                              className="saas-btn-secondary min-h-[40px] shrink-0 px-2.5 py-1 text-xs"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              {downloadingId === snap.id ? 'กำลังโหลด...' : 'ดาวน์โหลด'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="saas-card p-6 text-center text-sm text-slate-500">
-              การตั้งค่า LINE และการสำรองข้อมูลสงวนสิทธิ์เฉพาะเจ้าของร้าน
+            <div className="saas-card p-6 text-center text-sm text-slate-600">
+              การสำรองข้อมูลทำได้เฉพาะเจ้าของร้าน
             </div>
           )}
         </div>

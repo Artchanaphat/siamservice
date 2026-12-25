@@ -293,7 +293,7 @@ export function PaymentModal({
     >
       <div className="space-y-4">
         {/* Remaining Balance Summary */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold tracking-wide text-slate-600">
               ยอดค้างชำระคงเหลือ
@@ -451,18 +451,18 @@ export function PaymentModal({
                     aria-pressed={active}
                     className={`relative flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors duration-150 ${
                       active
-                        ? 'border-[#0369A1] bg-sky-50/70 text-[#075985] ring-1 ring-inset ring-[#0369A1]/20'
-                        : 'border-[#E2E8F0] bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'border-sky-600 bg-sky-50/70 text-sky-700 ring-1 ring-inset ring-sky-600/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
                     {active && (
-                      <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#0369A1] text-white">
+                      <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-sky-600 text-white">
                         <Check className="h-2.5 w-2.5" strokeWidth={3} />
                       </span>
                     )}
                     <span
                       className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                        active ? 'bg-[#0369A1] text-white' : 'bg-slate-100 text-slate-500'
+                        active ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-500'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -480,11 +480,11 @@ export function PaymentModal({
                 return (
                   <div
                     key={opt.key}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex min-w-[112px] items-center gap-2 text-sm font-semibold text-slate-800">
-                        <Icon className="h-4 w-4 text-[#0369A1]" />
+                        <Icon className="h-4 w-4 text-sky-600" />
                         {opt.display}
                       </span>
                       <div className="relative min-w-[130px] flex-1">
@@ -505,7 +505,7 @@ export function PaymentModal({
                       <button
                         type="button"
                         onClick={() => fillRemaining(opt.key)}
-                        className="saas-btn-secondary h-10 min-h-0 px-3 text-xs font-semibold text-[#0369A1] hover:border-sky-300 hover:bg-sky-50 hover:text-[#075985]"
+                        className="saas-btn-secondary h-10 min-h-0 px-3 text-xs font-semibold text-sky-600 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
                       >
                         เต็มยอด
                       </button>
@@ -515,8 +515,8 @@ export function PaymentModal({
                           onClick={() => setShowQr((s) => !s)}
                           className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                             showQr
-                              ? 'border-[#0369A1] bg-[#0369A1] text-white'
-                              : 'border-sky-200 bg-sky-50 text-[#0369A1] hover:bg-sky-100'
+                              ? 'border-sky-600 bg-sky-600 text-white'
+                              : 'border-sky-200 bg-sky-50 text-sky-600 hover:bg-sky-100'
                           }`}
                         >
                           <QrCode className="h-3.5 w-3.5" />
@@ -539,7 +539,7 @@ export function PaymentModal({
 
             {/* Inline PromptPay QR Preview */}
             {showQr && qrSvg && (
-              <div className="flex flex-col items-center rounded-xl border border-[#E2E8F0] bg-white p-5 text-center shadow-[var(--shadow-card)]">
+              <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-5 text-center shadow-[var(--shadow-card)]">
                 <span className="saas-badge saas-badge-sky">พร้อมเพย์ PromptPay</span>
                 <div
                   className="my-3 h-44 w-44 rounded-lg border border-slate-200/80 bg-white p-2"
