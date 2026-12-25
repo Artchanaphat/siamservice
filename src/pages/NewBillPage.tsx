@@ -203,7 +203,9 @@ export function NewBillPage({
   const [taxExp, setTaxExp] = useState('');
   const [prbExp, setPrbExp] = useState('');
   const [insExp, setInsExp] = useState('');
-  const [prbCompany, setPrbCompany] = useState(() => loadLastPrbCoMap().sedan || '');
+  // ไม่เติมบริษัทให้เอง แค่แนะนำบริษัทครั้งก่อน (ของรถคันนี้ หรือที่เลือกล่าสุดของประเภทรถนี้)
+  const [prbCompany, setPrbCompany] = useState('');
+  const [prbCoHint, setPrbCoHint] = useState(() => loadLastPrbCoMap().sedan || '');
   const [insCompany, setInsCompany] = useState('');
   const prbCoFromVehicleRef = useRef(false);
 
@@ -384,10 +386,11 @@ export function NewBillPage({
       if (v.ins_exp) setInsExp(toIsoDate(v.ins_exp));
       if (v.prb_company) {
         prbCoFromVehicleRef.current = true;
-        setPrbCompany(v.prb_company);
+        setPrbCoHint(v.prb_company);
       } else {
         prbCoFromVehicleRef.current = false;
       }
+      setPrbCompany('');
       if (v.ins_company) setInsCompany(v.ins_company);
     }
     if (c) {
@@ -502,16 +505,17 @@ export function NewBillPage({
       setTaxExp(v.tax_exp ? toIsoDate(v.tax_exp) : '');
       setPrbExp(v.prb_exp ? toIsoDate(v.prb_exp) : '');
       setInsExp(v.ins_exp ? toIsoDate(v.ins_exp) : '');
+      setPrbCompany('');
       if (v.prb_company) {
         prbCoFromVehicleRef.current = true;
-        setPrbCompany(v.prb_company);
+        setPrbCoHint(v.prb_company);
       } else {
         prbCoFromVehicleRef.current = false;
         const nextType =
           v.car_type && CAR_TYPES.some(([code]) => code === v.car_type)
             ? v.car_type
             : carType;
-        setPrbCompany(loadLastPrbCoMap()[nextType] || '');
+        setPrbCoHint(loadLastPrbCoMap()[nextType] || '');
       }
       setInsCompany(v.ins_company || '');
       setOverrides(new Set());
@@ -588,10 +592,7 @@ export function NewBillPage({
   // Remembered PRB insurer per vehicle type when carType changes (unless overridden by prefill/picked vehicle)
   useEffect(() => {
     if (prbCoFromVehicleRef.current) return;
-    const saved = loadLastPrbCoMap()[carType];
-    if (saved !== undefined) {
-      setPrbCompany(saved);
-    }
+    setPrbCoHint(loadLastPrbCoMap()[carType] || '');
   }, [carType]);
 
   const handlePrbCompanyChange = (val: string) => {
@@ -687,7 +688,8 @@ export function NewBillPage({
     setPrbExp('');
     setInsExp('');
     prbCoFromVehicleRef.current = false;
-    setPrbCompany(loadLastPrbCoMap().sedan || '');
+    setPrbCompany('');
+    setPrbCoHint(loadLastPrbCoMap().sedan || '');
     setInsCompany('');
     setPrefix('คุณ');
     setFirstName('');
@@ -758,7 +760,9 @@ export function NewBillPage({
   // ขาย พ.ร.บ. ต้องระบุบริษัท (ใช้คิดค่าคอมประกัน)
   const prbSold = summary.items.some(([label, amount]) => label === 'พ.ร.บ.' && amount > 0);
   const prbCoMissing = prbSold && !prbCompany.trim();
-  const prbCoChoices = [...new Set([...Object.keys(settings.comm?.co || {}), ...COMMON_PRB_COMPANIES])].slice(0, 6);
+  const prbCoChoices = [
+    ...new Set([...(prbCoHint ? [prbCoHint] : []), ...Object.keys(settings.comm?.co || {}), ...COMMON_PRB_COMPANIES]),
+  ].slice(0, 6);
 
   const handleSaveBill = async () => {
     setErrorMsg(null);
@@ -1641,6 +1645,7 @@ export function NewBillPage({
                               }`}
                             >
                               {co}
+                              {co === prbCoHint && <span className="ml-1 text-xs font-normal text-slate-500">(ครั้งก่อน)</span>}
                             </button>
                           );
                         })}
