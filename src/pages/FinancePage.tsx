@@ -28,6 +28,7 @@ import type {
 } from '../lib/types.ts';
 import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { activeStaff, closeDay, ownerOverview } from '../lib/queries.ts';
+import { downloadCsv } from '../lib/csv.ts';
 import {
   formatDateThai,
   formatDateTimeThai,
@@ -197,30 +198,6 @@ function MonthMoneyTable({ m }: { m: ReturnType<typeof monthMoney> }) {
       </section>
     </div>
   );
-}
-
-function downloadCsv(
-  filename: string,
-  headers: string[],
-  rows: Array<Array<string | number>>,
-): void {
-  const esc = (cell: string | number): string => {
-    const s = String(cell ?? '');
-    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-    return s;
-  };
-  const lines = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))];
-  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], {
-    type: 'text/csv;charset=utf-8;',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 const PAID_FROM_LABELS: Record<string, string> = {

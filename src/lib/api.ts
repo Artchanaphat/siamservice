@@ -14,6 +14,7 @@ const AUTH_STORAGE_KEY = 'siam-auth-cf';
 const API_BASE = '/api/';
 const READONLY_RPCS = new Set([
   'owner_overview',
+  'money_report',
   'backup_list',
   'line_secret_status',
   'line_schedule',

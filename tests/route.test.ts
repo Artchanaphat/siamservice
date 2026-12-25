@@ -30,3 +30,8 @@ test('พนักงานและหัวหน้าเปิดหน้�
     assert.equal(routeFromHash('#close', role).page, 'close');
   }
 });
+
+test('หน้ารายงานเปิดได้เฉพาะเจ้าของ', () => {
+  assert.equal(routeFromHash('#report', 'owner').page, 'report');
+  assert.equal(routeFromHash('#report', 'head').page, 'home');
+});

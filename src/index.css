@@ -97,7 +97,7 @@
 }
 
 /* ตารางบนมือถือ: แต่ละแถวเรียงเป็นรายการลงมา ไม่ต้องปัดข้าง */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .saas-table-stack,
   .saas-table-stack tbody,
   .saas-table-stack tr,
@@ -902,6 +902,10 @@
   top: 0;
 }
 
+.report-printed {
+  display: none;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -922,6 +926,42 @@
 
   .no-print {
     display: none !important;
+  }
+
+  .report-sheet {
+    padding: 0 !important;
+  }
+
+  .report-sheet .saas-card {
+    border: 0;
+    box-shadow: none;
+  }
+
+  .report-sheet .saas-table th,
+  .report-sheet .saas-table td {
+    padding: 0.9mm 2mm;
+    font-size: 10.5pt;
+    line-height: 1.35;
+  }
+
+  .report-sheet .saas-table tr {
+    break-inside: avoid;
+  }
+
+  .report-sheet .report-printed {
+    display: inline;
+  }
+
+  main:has(.report-sheet) {
+    padding: 10mm 12mm !important;
+  }
+
+  div:has(> main .report-sheet) {
+    padding-left: 0 !important;
+  }
+
+  div:has(.report-sheet) {
+    background: #ffffff !important;
   }
 
   body.printing-receipt > #root {

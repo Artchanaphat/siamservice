@@ -46,6 +46,7 @@ const CustomersPage = page(() => import('./pages/CustomersPage.tsx').then((m) =>
 const OperationsPage = page(() => import('./pages/OperationsPage.tsx').then((m) => m.OperationsPage));
 const FinancePage = page(() => import('./pages/FinancePage.tsx').then((m) => m.FinancePage));
 const SmsPage = page(() => import('./pages/SmsPage.tsx').then((m) => m.SmsPage));
+const ReportPage = page(() => import('./pages/ReportPage.tsx').then((m) => m.ReportPage));
 const SettingsPage = page(() => import('./pages/SettingsPage.tsx').then((m) => m.SettingsPage));
 
 const BRANCH_STORAGE_KEY = 'siam-branch-id';
@@ -421,6 +422,7 @@ export function App() {
       void FinancePage.preload();
       void SettingsPage.preload();
       void SmsPage.preload();
+      if (user.role === 'owner') void ReportPage.preload();
 
       const cfg = prefetchRef.current;
       void prefetchPages(branchId, {
@@ -851,6 +853,10 @@ export function App() {
           onNotify={notify}
         />
       );
+    }
+
+    if (activePage === 'report' && user.role === 'owner') {
+      return <ReportPage branches={branches} settings={settings} refreshKey={refreshKey} />;
     }
 
     if (activePage === 'bell') {

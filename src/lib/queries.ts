@@ -1,5 +1,6 @@
 import { api, type QueryBuilder } from './api.ts';
 import { DAY_MS, toIsoDate } from './format.ts';
+import { reportRange, type MoneyReport, type ReportUnit } from './report.ts';
 import type { OwnerOverviewData } from '../pages/FinancePage.tsx';
 import type {
   Bill,
@@ -129,6 +130,18 @@ export function closeDay(branchId: number, closeDate: string) {
 
 export function ownerOverview(day: string, passthru: string[], prefetch = false) {
   return api.rpc<OwnerOverviewData>('owner_overview', { p_day: day, p_pass: passthru }, prefetch);
+}
+
+/** ยอดรายวัน รายเดือน หรือรายปี (branchId ว่าง = ทุกสาขา) */
+export function moneyReport(unit: ReportUnit, ym: string, branchId: number | null, passthru: string[]) {
+  const [from, to] = reportRange(unit, ym, toIsoDate(new Date()));
+  return api.rpc<MoneyReport>('money_report', {
+    p_unit: unit,
+    p_from: from,
+    p_to: to,
+    p_branch: branchId,
+    p_pass: passthru,
+  });
 }
 
 /** โหลดชุดที่แต่ละหน้าใช้รอไว้เงียบๆ เปิดครั้งแรกก็ไม่ต้องรอ */

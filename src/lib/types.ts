@@ -19,6 +19,7 @@ export type CarTypeCode =
 export type NavPage =
   | 'home'
   | 'owner'
+  | 'report'
   | 'add'
   | 'queue'
   | 'track'

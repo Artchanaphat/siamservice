@@ -622,3 +622,33 @@ test('owner_overview: live drawer figures name staff who have not closed and sho
   assert.ok(c.rows[0].at);
   await assert.rejects(() => RPC.owner_overview(env, U_HEAD1, { p_day: day, p_pass: [] }));
 });
+
+test('money_report: day, month and year figures agree with owner_overview and use Thai dates', async () => {
+  const env = makeEnv();
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+  const bill = (id, br, at, total, items = [], status = 'paid', refund = 0) =>
+    ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,refund_total,status,snapshot) values (?,?,?,?,?,?,?,?,'{}')`, id, br, 'R-' + id, at, JSON.stringify(items), total, refund, status);
+  bill(801, 1, '2026-12-19T17:30:00.000Z', 1000, [['พ.ร.บ.', 645], ['ค่าตรวจสภาพ', 355]]); // 20 ธ.ค. เวลาไทย
+  bill(802, 1, '2026-12-20T05:00:00.000Z', 500, [], 'paid', 100);
+  bill(803, 1, '2026-12-20T06:00:00.000Z', 9999, [], 'void');
+  bill(804, 2, '2026-12-20T06:00:00.000Z', 200);
+  bill(805, 1, '2025-12-31T18:00:00.000Z', 70); // 1 ม.ค. 2026 เวลาไทย
+  ins(`insert into expenses (branch_id,exp_date,amount,paid_from) values (1,'2026-12-20',50,'drawer')`);
+  ins(`insert into expenses (branch_id,exp_date,amount,paid_from) values (1,'2025-03-02',30,'bank')`);
+  const get = (unit, from, to, branch = null) =>
+    RPC.money_report(env, U_OWNER, { p_unit: unit, p_from: from, p_to: to, p_branch: branch, p_pass: ['พ.ร.บ.'] });
+
+  const day = await get('day', '2026-12-01', '2026-12-31', 1);
+  assert.deepEqual(day.rows, [{ k: '2026-12-20', bills: 2, total: 1400, pass: 645, expense: 50 }]);
+  assert.equal(day.first, '2025-03-02');
+  const mtd = (await RPC.owner_overview(env, U_OWNER, { p_day: '2026-12-31', p_pass: ['พ.ร.บ.'] })).branches.find((b) => b.id === 1).mtd;
+  assert.deepEqual([mtd.bills, mtd.total, mtd.pass, mtd.expense], [2, 1400, 645, 50]);
+
+  assert.equal((await get('day', '2026-12-01', '2026-12-31')).rows[0].total, 1600);
+  assert.deepEqual((await get('month', '2026-01-01', '2026-12-31', 1)).rows.map((r) => [r.k, r.total]), [['2026-01', 70], ['2026-12', 1400]]);
+  assert.deepEqual((await get('year', '2000-01-01', '2026-12-31', 1)).rows.map((r) => [r.k, r.total, r.expense]), [['2025', 0, 30], ['2026', 1470, 50]]);
+
+  await assert.rejects(() => RPC.money_report(env, U_HEAD1, { p_unit: 'day', p_from: '2026-12-01', p_to: '2026-12-31' }));
+  await assert.rejects(() => get('week', '2026-12-01', '2026-12-31'));
+  await assert.rejects(() => get('day', 'x', '2026-12-31'));
+});

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bell,
+  BarChart3,
   Building2,
   Check,
   ChevronDown,
@@ -103,6 +104,14 @@ const NAV_ITEMS: NavDef[] = [
     ownerOnly: true,
     group: 'daily',
     matchPages: ['owner'],
+  },
+  {
+    page: 'report',
+    label: 'รายงาน',
+    icon: BarChart3,
+    ownerOnly: true,
+    group: 'daily',
+    matchPages: ['report'],
   },
   {
     page: 'income',

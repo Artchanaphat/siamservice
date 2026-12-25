@@ -141,6 +141,38 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
     return [...M.values()].sort((a, z) => a.ym.localeCompare(z.ym) || a.branch_id - z.branch_id);
   },
 
+  // รายงานรายวัน / รายเดือน / รายปี: นิยามยอดเดียวกับ monthPart ที่หน้าตรวจเงินใช้
+  async money_report(env, u, { p_unit, p_from, p_to, p_branch, p_pass }) {
+    owner(u);
+    const len = ({ day: 10, month: 7, year: 4 } as Record<string, number>)[p_unit];
+    const isDay = (d: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && !Number.isNaN(Date.parse(String(d)));
+    if (!len || !isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาของรายงานไม่ถูกต้อง');
+    const [t0] = dayRange(p_from);
+    const [, t1] = dayRange(p_to);
+    const br = p_branch == null ? null : +p_branch;
+    const [bills, exps, first] = await Promise.all([
+      all(
+        env,
+        `select substr(date(bi.bill_at,'+7 hours'),1,${len}) k,count(*) bills,sum(bi.total-bi.refund_total) total,sum(${PASS}) pass
+        from bills bi where bi.branch_id in (select id from branches where ? is null or id=?) and bi.status<>'void' and bi.bill_at>=? and bi.bill_at<? group by 1`,
+        pj(p_pass), br, br, t0, t1,
+      ),
+      all(
+        env,
+        `select substr(exp_date,1,${len}) k,sum(amount) expense from expenses where branch_id in (select id from branches where ? is null or id=?) and exp_date between ? and ? group by 1`,
+        br, br, p_from, p_to,
+      ),
+      one(
+        env,
+        `select min(d) d from (select date(min(bill_at),'+7 hours') d from bills where status<>'void' union all select min(exp_date) from expenses)`,
+      ),
+    ]);
+    const rows = new Map<string, { k: string; bills: number; total: number; pass: number; expense: number }>();
+    for (const b of bills) rows.set(b.k, { ...b, expense: 0 });
+    for (const e of exps) rows.set(e.k, { ...(rows.get(e.k) ?? { k: e.k, bills: 0, total: 0, pass: 0 }), expense: e.expense });
+    return { first: first?.d ?? null, rows: [...rows.values()].sort((a, z) => a.k.localeCompare(z.k)) };
+  },
+
   async owner_overview(env, u, { p_day, p_pass }) {
     owner(u);
     const d: string = p_day;
