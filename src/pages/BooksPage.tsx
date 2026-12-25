@@ -110,6 +110,8 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
           p_pto: pto,
           p_branch: branchId,
           p_pass: settings.passthru,
+          // สมุดรายการใหญ่สุด หน้าจอไม่ใช้ ขอแยกตอนกดดาวน์โหลด
+          p_ledger: false,
         }),
         comm(from, to),
         comm(pfrom, pto),
@@ -268,8 +270,24 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
     downloadCsv(`บัญชี-สรุป-${ym}.csv`, ['รายการ', 'ค่า 1', 'ค่า 2'], rows);
   };
 
-  const exportLedger = () => {
-    if (!data) return;
+  const [ledgerBusy, setLedgerBusy] = useState(false);
+  const exportLedger = async () => {
+    if (!data || ledgerBusy) return;
+    setLedgerBusy(true);
+    const res = await api.rpc<BooksData>('books', {
+      p_from: from,
+      p_to: to,
+      p_pfrom: pfrom,
+      p_pto: pto,
+      p_branch: branchId,
+      p_pass: settings.passthru,
+    });
+    setLedgerBusy(false);
+    if (res.error || !res.data) {
+      onNotify(friendlyErr(res.error, 'เตรียมไฟล์สมุดรายรับ-รายจ่ายไม่สำเร็จ'), 'error');
+      return;
+    }
+    const full = res.data;
     const typeText = (t: string) =>
       t
         .replace(/^นำส่ง: (\w+)/, (_, k: string) => `นำส่ง: ${REMIT_KIND_TEXT[k] ?? k}`)
@@ -277,7 +295,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
     downloadCsv(
       `บัญชี-สมุดรายรับรายจ่าย-${ym}.csv`,
       ['วันที่', 'สาขา', 'ประเภท', 'เลขที่บิล', 'รายละเอียด', 'รับ', 'จ่าย', 'ช่องทาง'],
-      data.ledger.map((l) => [
+      full.ledger.map((l) => [
         formatDateThai(l.d),
         brName(l.b),
         typeText(l.type),
@@ -288,7 +306,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
         SRC_LABEL[l.chan] ?? l.chan,
       ]),
     );
-    if (data.ledgerMore) onNotify('รายการเกิน 20,000 รายการ ไฟล์มีเฉพาะ 20,000 รายการแรก', 'info');
+    if (full.ledgerMore) onNotify('รายการเกิน 20,000 รายการ ไฟล์มีเฉพาะ 20,000 รายการแรก', 'info');
   };
 
   const exportDebt = () => {
@@ -419,9 +437,9 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
             <Download className="h-4 w-4" />
             สรุปบัญชี (Excel)
           </button>
-          <button type="button" disabled={!data} onClick={exportLedger} className="saas-btn-secondary">
+          <button type="button" disabled={!data || ledgerBusy} onClick={() => void exportLedger()} className="saas-btn-secondary">
             <Download className="h-4 w-4" />
-            สมุดรายรับ-รายจ่าย (Excel)
+            {ledgerBusy ? 'กำลังเตรียมไฟล์...' : 'สมุดรายรับ-รายจ่าย (Excel)'}
           </button>
         </div>
       </div>

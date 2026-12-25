@@ -20,6 +20,8 @@ const READONLY_RPCS = new Set([
   'line_schedule',
 ]);
 
+const READ_TIMEOUT_MS = 30_000;
+
 // อ่านอย่างเดียว แต่ต้องถามใหม่ทุกครั้ง และไม่ต้องล้างข้อมูลหน้าอื่น
 const LIVE_RPCS = new Set([
   'sms_recent',
@@ -189,6 +191,7 @@ async function postJson<T>(
   path: string,
   body?: unknown,
   rawContentType?: string,
+  timeoutMs = 0,
 ): Promise<ApiResponse<T>> {
   const headers: Record<string, string> = {
     'content-type': rawContentType || 'application/json',
@@ -199,13 +202,21 @@ async function postJson<T>(
   }
 
   let res: Response;
+  // คำขออ่านอย่างเดียว: ตัดที่ timeoutMs แล้วบอกให้ลองใหม่ ไม่ให้หน้าจอหมุนค้างไม่จบ
+  const ctl = timeoutMs > 0 ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
   try {
     res = await fetch(API_BASE + path, {
       method: 'POST',
       headers,
       body: rawContentType ? (body as BodyInit) : JSON.stringify(body ?? {}),
+      signal: ctl?.signal,
     });
   } catch {
+    clearTimeout(timer);
+    if (ctl?.signal.aborted) {
+      return { data: null, error: { message: 'ระบบตอบช้าเกินไป กรุณากดลองใหม่อีกครั้ง' } };
+    }
     return {
       data: null,
       error: { message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต' },
@@ -215,7 +226,12 @@ async function postJson<T>(
   let json: { data?: T; error?: ApiError } & Record<string, unknown>;
   try {
     json = (await res.json()) as { data?: T; error?: ApiError } & Record<string, unknown>;
+    clearTimeout(timer);
   } catch {
+    clearTimeout(timer);
+    if (ctl?.signal.aborted) {
+      return { data: null, error: { message: 'ระบบตอบช้าเกินไป กรุณากดลองใหม่อีกครั้ง' } };
+    }
     if (res.status === 401 && path !== 'auth/login') {
       handleUnauthorized();
     }
@@ -435,11 +451,12 @@ export const api = {
   ): Promise<ApiResponse<TRes>> {
     if (READONLY_RPCS.has(fn)) {
       const key = `rpc:${fn}:${JSON.stringify(args)}`;
-      return cache.get(key, () => postJson<unknown>(`rpc/${fn}`, args), { prefetch }) as Promise<
+      return cache.get(key, () => postJson<unknown>(`rpc/${fn}`, args, undefined, READ_TIMEOUT_MS), { prefetch }) as Promise<
         ApiResponse<TRes>
       >;
     }
-    const res = await postJson<TRes>(`rpc/${fn}`, args);
+    // อ่านอย่างเดียวตัดที่ 30 วินาที คำสั่งบันทึกไม่ตัด (ไม่ให้กดซ้ำแล้วบันทึกซ้อน)
+    const res = await postJson<TRes>(`rpc/${fn}`, args, undefined, LIVE_RPCS.has(fn) && fn !== 'backup_get' ? READ_TIMEOUT_MS : 0);
     if (!res.error && !LIVE_RPCS.has(fn)) cache.afterWrite();
     return res;
   },

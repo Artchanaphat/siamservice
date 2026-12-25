@@ -237,7 +237,8 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
   },
 
   // หน้าบัญชี: กำไรขาดทุน เงินเข้าออก/คงเหลือ ยอดค้างนำส่ง ลูกหนี้ ตรวจยอดรายวัน และสมุดรายการให้นักบัญชี
-  async books(env, u, { p_from, p_to, p_pfrom, p_pto, p_branch, p_pass }) {
+  // p_ledger=false: ไม่ส่งสมุดรายการ (หน้าจอไม่ใช้ ขอแยกตอนกดดาวน์โหลด) ข้อมูลจะเล็กและเร็วขึ้น
+  async books(env, u, { p_from, p_to, p_pfrom, p_pto, p_branch, p_pass, p_ledger }) {
     viewer(u);
     if (![p_from, p_to, p_pfrom, p_pto].every(isDay) || p_from > p_to) fail('ช่วงเวลาไม่ถูกต้อง');
     const [t0] = dayRange(p_from);
@@ -285,7 +286,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
           sum(counted_cash is null) uncounted from cash_closes where ${BR} and close_date between ? and ? group by 1,2`, br, br, p_from, p_to),
         all(env, `select close_date d,branch_id b,ack_by from close_acks where ${BR} and close_date between ? and ?`, br, br, p_from, p_to),
         // สมุดรายการเงินเข้าออกของงวด (ส่งนักบัญชี)
-        all(env, `select * from (
+        p_ledger === false ? Promise.resolve([]) : all(env, `select * from (
           select date(p.paid_at,'+7 hours') d,p.paid_at t,p.branch_id b,case when p.kind='refund' then 'คืนเงินลูกค้า' else 'รับเงินค่าบริการ' end type,coalesce(bi.bill_no,'') doc,
             trim(coalesce(json_extract(bi.snapshot,'$.plate'),'')||' '||coalesce(json_extract(bi.snapshot,'$.name'),'')) memo,
             case when p.kind='refund' then 0 else p.amount end inn,case when p.kind='refund' then p.amount else 0 end outt,p.method chan

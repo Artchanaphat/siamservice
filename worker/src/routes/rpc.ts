@@ -91,7 +91,9 @@ rpcRoute.post('/:fn', async (c) => {
   const fn = RPC[fnName];
   if (!fn) fail('could not find the function ' + fnName, 404);
   const args = await c.req.json().catch(() => ({}));
+  const t0 = Date.now();
   const d = await fn(c.env, u, args || {}, c.req.raw);
   if (/staff/.test(fnName)) forget();
-  return c.json({ data: d });
+  // เวลาที่หลังบ้านใช้ ดูได้ใน DevTools (Network › Timing) ใช้หาว่าช้าที่ไหน
+  return c.json({ data: d }, 200, { 'server-timing': `app;dur=${Date.now() - t0}` });
 });

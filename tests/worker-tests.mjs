@@ -800,6 +800,13 @@ test('books: income split, balances, owed remits, debt and daily check', async (
   assert.equal(r.debtSum.amt, 200);
   assert.equal(r.recv[0].amt, 2346);
   assert.equal(r.ledger.length, 4);
+  // หน้าจอขอแบบไม่เอาสมุดรายการ ตัวเลขอื่นต้องเหมือนเดิม
+  const lite = await RPC.books(env, U_OWNER, {
+    p_from: today, p_to: today, p_pfrom: '2000-01-01', p_pto: '2000-01-31', p_branch: null, p_pass: ['ค่าภาษีรถ', 'พ.ร.บ.'], p_ledger: false,
+  });
+  assert.equal(lite.ledger.length, 0);
+  assert.deepEqual(lite.items, r.items);
+  assert.deepEqual(lite.debtSum, r.debtSum);
   await assert.rejects(() => RPC.books(env, U_HEAD1, { p_from: today, p_to: today, p_pfrom: today, p_pto: today }), /เจ้าของ/);
   await assert.rejects(() => RPC.books(env, U_OWNER, { p_from: 'x', p_to: today, p_pfrom: today, p_pto: today }), /ช่วงเวลา/);
 });
