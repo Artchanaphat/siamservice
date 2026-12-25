@@ -30,6 +30,7 @@ import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
 import { SmsSettings } from '../components/SmsSettings.tsx';
 import { BackupRestore, type RestoreRequest } from '../components/BackupRestore.tsx';
+import { ExpiryFix } from '../components/ExpiryFix.tsx';
 
 export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'line' | 'system';
 
@@ -1098,6 +1099,7 @@ export function SettingsPage({
       {/* TAB: BACKUP & CONNECTION */}
       {activeTab === 'system' && (
         <div className="space-y-4">
+          {isOwner && <ExpiryFix onNotify={onNotify} />}
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
             <div>
               <h2 className="text-base font-bold text-slate-900">การเชื่อมต่อ</h2>

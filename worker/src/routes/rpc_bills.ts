@@ -4,6 +4,7 @@ import type { AuthUser, Env } from '../env.ts';
 import { canSee, fail, isMgr, now } from '../lib/auth.ts';
 import { decode, type Row } from '../lib/db.ts';
 import { bkkDate, log } from '../lib/hooks.ts';
+import { expiryFixes, rollbackStmt } from '../lib/expiry.ts';
 
 export const money = (n: unknown): string =>
   (+(n as number) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -609,6 +610,9 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
         ),
       );
       st.push(env.DB.prepare('update insp_queue set billed=0,bill_id=null where bill_id=?').bind(b.id));
+      // ยกเลิกบิลภาษี/พ.ร.บ.: วันหมดอายุของรถกลับเป็นวันเดิม
+      const back = await rollbackStmt(env, b);
+      if (back) st.push(back);
     } else {
       st.push(env.DB.prepare('update bills set refund_total=refund_total+? where id=?').bind(amt, b.id));
       st.push(env.DB.prepare(statusSql).bind(b.id));
@@ -635,5 +639,21 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
       ['bills', 'update', b, await getBill(env, b.id as number)],
     ]);
     return { id: p_id, status: 'approved', amount: amt };
+  },
+
+  /** เจ้าของ: เลื่อนวันหมดอายุของรถที่ต่อภาษี/พ.ร.บ. ไปแล้วก่อนระบบเลื่อนให้เอง (p_apply=false ดูรายการก่อน) */
+  async fix_expiry(env, u, { p_apply }) {
+    if (u.role !== 'owner') fail('เฉพาะเจ้าของร้าน', 403);
+    const list = await expiryFixes(env);
+    if (!p_apply) return { n: list.length, list: list.slice(0, 50) };
+    const at = now();
+    const st = list.map((f) =>
+      env.DB.prepare(
+        `update vehicles set tax_exp=case when ? then ? else tax_exp end,prb_exp=case when ? then ? else prb_exp end,updated_at=? where id=?`,
+      ).bind(f.tax ? 1 : 0, f.tax?.[1] ?? null, f.prb ? 1 : 0, f.prb?.[1] ?? null, at, f.id),
+    );
+    for (let i = 0; i < st.length; i += 50) await env.DB.batch(st.slice(i, i + 50));
+    await logRows(env, u, [['vehicles', 'update', null, { id: 0, note: `เลื่อนวันหมดอายุตามบิลเดิม ${list.length} คัน` } as Row]]);
+    return { n: list.length };
   },
 };

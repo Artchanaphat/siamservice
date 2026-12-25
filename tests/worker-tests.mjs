@@ -889,3 +889,47 @@ test('edit_bill: pick_date changes only when sent', async () => {
   await RPC.edit_bill(env, U_HEAD1, { p: { bill_id: b.id, what: 'วันนัดรับ', pick_date: null } });
   assert.equal(pd(), null);
 });
+
+test('expiry: void puts tax/prb dates back; fix_expiry rolls old sales once', async () => {
+  const env = makeEnv();
+  const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const plusDays = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
+  const taxOld = plusDays(30);
+  const b = await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'exp-1',
+      branch_id: 1,
+      cust: { first_name: 'สมชาย' },
+      veh: { plate: 'ขข 1', province: 'นราธิวาส', tax_exp: taxOld, prb_exp: plusDays(10) },
+      bill: { items: [['ค่าภาษีรถ', 600], ['พ.ร.บ.', 646]], discount: 0, total: 1246 },
+      pays: [{ amount: 1246, method: 'เงินสด' }],
+    },
+  });
+  const veh = () => env.db.prepare(`select tax_exp,prb_exp from vehicles where plate='ขข 1'`).get();
+  const y = (iso, n) => `${+iso.slice(0, 4) + n}${iso.slice(4)}`;
+  assert.equal(veh().tax_exp, y(taxOld, 1));
+  // หน้าเจ้าของ: ขายหลังมีระบบเลื่อนวันแล้ว ไม่ต้องเลื่อนซ้ำ
+  assert.equal((await RPC.fix_expiry(env, U_OWNER, { p_apply: false })).n, 0);
+  const rv = await RPC.request_bill_action(env, U_STAFF1, { p_bill: b.id, p_kind: 'void', p_reason: 'เปิดผิด' });
+  await RPC.decide_bill_action(env, U_HEAD1, { p_id: rv.id, p_approve: true });
+  assert.deepEqual({ ...veh() }, { tax_exp: taxOld, prb_exp: plusDays(10) });
+
+  // บิลเก่า (ก่อนมีระบบเลื่อนวัน): วันยังเป็นของเดิม
+  await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'exp-2',
+      branch_id: 1,
+      cust: { first_name: 'สมศรี' },
+      veh: { plate: 'ขข 2', province: 'นราธิวาส' },
+      bill: { items: [['ค่าภาษีรถ', 600]], discount: 0, total: 600 },
+    },
+  });
+  env.db.prepare(`update vehicles set tax_exp=? where plate='ขข 2'`).run(plusDays(20));
+  await assert.rejects(() => RPC.fix_expiry(env, U_HEAD1, { p_apply: false }), /เจ้าของ/);
+  const pre = await RPC.fix_expiry(env, U_OWNER, { p_apply: false });
+  assert.equal(pre.n, 1);
+  assert.equal(pre.list[0].plate, 'ขข 2 นราธิวาส');
+  await RPC.fix_expiry(env, U_OWNER, { p_apply: true });
+  assert.equal(env.db.prepare(`select tax_exp from vehicles where plate='ขข 2'`).get().tax_exp, y(plusDays(20), 1));
+  assert.equal((await RPC.fix_expiry(env, U_OWNER, { p_apply: false })).n, 0);
+});

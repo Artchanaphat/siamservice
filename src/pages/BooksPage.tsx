@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Landmark, Printer, RefreshCw, Wallet } from 'lucide-react';
 import { api, friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
@@ -94,9 +94,32 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
   const pfrom = `${pym}-01`;
   const pto = lastDay(pym);
 
+  // เปิดซ้ำ: แสดงตัวเลขครั้งก่อนทันที แล้วค่อยอัปเดตเบื้องหลัง
+  const cacheKey = `siam-books-v1:${branchId ?? 'all'}:${from}:${to}`;
+
+  const shownKey = useRef('');
+  const [stale, setStale] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    // อัปเดตตามรอบ (เดือน/สาขาเดิม): ตัวเลขบนจอยังถูก ไม่ต้องดึงของเก่ามาแสดง
+    if (shownKey.current !== cacheKey) try {
+      shownKey.current = cacheKey;
+      const hit = JSON.parse(window.sessionStorage.getItem(cacheKey) || 'null') as
+        | { data: BooksData; c1: number; c0: number }
+        | null;
+      if (hit) {
+        setData(hit.data);
+        setCommCur(hit.c1);
+        setCommPrev(hit.c0);
+      } else {
+        setData(null);
+      }
+      setStale(Boolean(hit));
+    } catch {
+      setData(null);
+    }
     const rates = normRates(settings.comm);
     const comm = async (a: string, z: string) => {
       const r = await api.rpc<{ rows: CommBill[] }>('ins_commission', { p_from: a, p_to: z, p_branch: branchId });
@@ -119,14 +142,20 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
       ]);
       if (res.error || !res.data) throw new Error(res.error?.message || 'โหลดข้อมูลบัญชีไม่สำเร็จ');
       setData(res.data);
+      setStale(false);
       setCommCur(c1);
       setCommPrev(c0);
+      try {
+        window.sessionStorage.setItem(cacheKey, JSON.stringify({ data: res.data, c1, c0 }));
+      } catch {
+        // เต็มก็ไม่เป็นไร ครั้งหน้าโหลดใหม่
+      }
     } catch (err) {
       setError(friendlyErr(err, 'โหลดข้อมูลบัญชีไม่สำเร็จ'));
     } finally {
       setLoading(false);
     }
-  }, [from, to, pfrom, pto, branchId, settings.passthru, settings.comm]);
+  }, [cacheKey, from, to, pfrom, pto, branchId, settings.passthru, settings.comm]);
 
   useEffect(() => {
     void load();
@@ -445,7 +474,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
         </div>
       </div>
 
-      {error ? (
+      {error && !data ? (
         <div role="alert" className="saas-card saas-empty">
           <p>{error}</p>
           <button type="button" onClick={() => void load()} className="saas-btn-primary mt-3">
@@ -456,6 +485,21 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
         <div className="saas-card saas-empty">กำลังโหลดข้อมูลบัญชี...</div>
       ) : (
         <>
+          {((loading && stale) || error) && (
+            <div
+              role={error ? 'alert' : 'status'}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
+                error ? 'bg-rose-50 text-rose-800' : 'bg-sky-50 text-sky-800'
+              }`}
+            >
+              <span>{error ? `${stale ? 'แสดงตัวเลขครั้งก่อน · ' : ''}${error}` : 'แสดงตัวเลขครั้งก่อน กำลังอัปเดตตัวเลขล่าสุด...'}</span>
+              {error && (
+                <button type="button" onClick={() => void load()} className="saas-btn-secondary min-h-[36px] text-xs">
+                  ลองใหม่
+                </button>
+              )}
+            </div>
+          )}
           <p className="text-sm text-slate-600">
             {ymLabel(ym)} · {scopeName}
             {to !== lastDay(ym) && ` · ถึงวันที่ ${formatDateThai(to)}`} · หน่วยเป็นบาท
