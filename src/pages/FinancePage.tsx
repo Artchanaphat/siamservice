@@ -329,7 +329,7 @@ export function FinancePage({
         if (!res.error && res.data) {
           setBranchStaff(
             res.data.filter(
-              (s) => s.branch_id === branch.id || s.role === 'owner',
+              (s) => s.perm !== 'acct' && (s.branch_id === branch.id || s.role === 'owner'),
             ),
           );
         }

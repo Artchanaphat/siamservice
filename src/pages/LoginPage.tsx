@@ -11,7 +11,7 @@ import {
   User,
   Wallet,
 } from 'lucide-react';
-import type { AuthUser, StaffMember } from '../lib/types.ts';
+import { userRole, type AuthUser, type StaffMember } from '../lib/types.ts';
 import { api, friendlyErr } from '../lib/api.ts';
 
 export interface LoginPageProps {
@@ -98,7 +98,7 @@ export function LoginPage({ onLoggedIn, initialMessage }: LoginPageProps) {
         uid: st.user_id,
         username: st.username,
         name: st.full_name || st.username,
-        role: st.role,
+        role: userRole(st),
         branchId: st.branch_id ?? null,
         avatarPath: st.avatar_path ?? null,
       });

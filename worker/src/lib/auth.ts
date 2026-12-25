@@ -70,6 +70,7 @@ interface SessionRow {
   full_name: string;
   role: Role;
   branch_id: number | null;
+  perm?: string;
   active: number;
 }
 
@@ -107,8 +108,8 @@ export async function who(env: Env, req: Request): Promise<AuthUser | null> {
     uid: r.user_id,
     username: r.username,
     name: r.full_name || r.username,
-    role: r.role,
-    branch: r.branch_id,
+    role: r.perm === 'acct' ? 'acct' : r.role,
+    branch: r.perm === 'acct' ? null : r.branch_id,
     token_hash: th,
   };
   if (WHO.size > 500) WHO.clear();
@@ -123,6 +124,9 @@ export const need = (u: AuthUser | null): AuthUser => {
 
 export const canSee = (u: AuthUser | null, b: number | string | null | undefined): boolean =>
   !!u && (u.role === 'owner' || (b != null && u.branch != null && +b === +u.branch));
+
+/** เจ้าของ หรือฝ่ายบัญชี (อ่านอย่างเดียว) */
+export const canAudit = (u: AuthUser | null): boolean => !!u && (u.role === 'owner' || u.role === 'acct');
 
 export const isMgr = (u: AuthUser | null): boolean => !!u && (u.role === 'owner' || u.role === 'head');
 

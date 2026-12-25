@@ -72,7 +72,7 @@ export function vehicleList(): Q<Vehicle[]> {
 export function activeStaff(): Q<StaffMember[]> {
   return api
     .from<StaffMember>('staff')
-    .select('user_id,username,full_name,role,branch_id,active')
+    .select('*')
     .eq('active', 1)
     .order('full_name');
 }

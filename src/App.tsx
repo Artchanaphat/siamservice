@@ -31,6 +31,7 @@ import type {
   StaffMember,
   Vehicle,
 } from './lib/types.ts';
+import { userRole } from './lib/types.ts';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { page } from './lib/page.tsx';
 import { hashFor, routeFromHash } from './lib/route.ts';
@@ -273,7 +274,7 @@ export function App() {
         const [stRes, brRes, setRes] = await Promise.all([
           api
             .from<StaffMember>('staff')
-            .select('user_id,username,full_name,role,branch_id,active,avatar_path')
+            .select('*')
             .eq('user_id', uid)
             .maybeSingle(),
           api.from<Branch>('branches').select('*').order('id', { ascending: true }),
@@ -290,7 +291,7 @@ export function App() {
             uid: st.user_id,
             username: st.username,
             name: st.full_name || st.username,
-            role: st.role,
+            role: userRole(st),
             branchId: st.branch_id,
             avatarPath: st.avatar_path,
           };
@@ -413,7 +414,7 @@ export function App() {
 
   // Silent background prefetch of lazy route chunks + core queries for 0ms menu switching
   useEffect(() => {
-    if (!user || !currentBranch?.id) return;
+    if (!user || !currentBranch?.id || user.role === 'acct') return;
     const branchId = currentBranch.id;
     const timer = window.setTimeout(() => {
       void NewBillPage.preload();
@@ -437,7 +438,7 @@ export function App() {
 
   // Sidebar today summary & alerts
   useEffect(() => {
-    if (!user || !currentBranch) return;
+    if (!user || !currentBranch || user.role === 'acct') return;
     let alive = true;
     async function loadSummary() {
       if (!currentBranch) return;
@@ -736,6 +737,11 @@ export function App() {
     }
   };
 
+  // ฝ่ายบัญชีเปิดได้เฉพาะหน้าบัญชีและรายงาน กดไปหน้าอื่นจะกลับมาหน้าบัญชี (ที่อยู่เว็บตรงกับหน้าที่เห็น)
+  useEffect(() => {
+    if (user?.role === 'acct' && activePage !== 'books' && activePage !== 'report') setActivePage('books');
+  }, [user?.role, activePage]);
+
   if (booting) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -757,7 +763,7 @@ export function App() {
           setLoginMessage(undefined);
           setCurrentUserRole(loggedInUser.role);
           setUser(loggedInUser);
-          setActivePage('home');
+          setActivePage(loggedInUser.role === 'acct' ? 'books' : 'home');
           void loadBranchesAndSettings(loggedInUser);
         }}
       />
@@ -771,6 +777,21 @@ export function App() {
   );
 
   const renderPage = () => {
+    // ฝ่ายบัญชีเปิดได้เฉพาะหน้าบัญชีและรายงาน
+    if (user.role === 'acct' && activePage !== 'report' && activePage !== 'books') {
+      return (
+        <BooksPage
+          branches={branches}
+          settings={settings}
+          refreshKey={refreshKey}
+          userName={user.name}
+          readOnly
+          onSettingsUpdated={() => undefined}
+          onNotify={notify}
+        />
+      );
+    }
+
     if (activePage === 'home' || activePage === 'dash') {
       return (
         <DashboardPage
@@ -856,13 +877,14 @@ export function App() {
       );
     }
 
-    if (activePage === 'report' && user.role === 'owner') {
+    if (activePage === 'report' && (user.role === 'owner' || user.role === 'acct')) {
       return (
         <ReportPage
           branches={branches}
           settings={settings}
           refreshKey={refreshKey}
           userName={user.name}
+          readOnly={user.role === 'acct'}
           onSettingsUpdated={(next) => {
             setSettings(next);
             writeBootCache({ user, branches, settings: next });
@@ -871,13 +893,14 @@ export function App() {
       );
     }
 
-    if (activePage === 'books' && user.role === 'owner') {
+    if (activePage === 'books' && (user.role === 'owner' || user.role === 'acct')) {
       return (
         <BooksPage
           branches={branches}
           settings={settings}
           refreshKey={refreshKey}
           userName={user.name}
+          readOnly={user.role === 'acct'}
           onSettingsUpdated={(next) => {
             setSettings(next);
             writeBootCache({ user, branches, settings: next });

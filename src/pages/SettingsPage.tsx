@@ -24,6 +24,7 @@ import type {
   StaffMember,
   UserRole,
 } from '../lib/types.ts';
+import { userRole } from '../lib/types.ts';
 import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
@@ -69,6 +70,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   owner: 'เจ้าของร้าน',
   head: 'หัวหน้าสาขา',
   staff: 'พนักงาน',
+  acct: 'ฝ่ายบัญชี (ดูอย่างเดียว)',
 };
 
 function formatBytes(bytes: number): string {
@@ -187,7 +189,7 @@ export function SettingsPage({
     try {
       const res = await api
         .from<StaffMember>('staff')
-        .select('user_id,username,full_name,role,branch_id,active,created_at')
+        .select('*')
         .order('created_at', { ascending: true });
       if (res.error) throw new Error(res.error.message);
       setStaffList(res.data || []);
@@ -307,7 +309,7 @@ export function SettingsPage({
         p_password: newStaff.password,
         p_full_name: newStaff.full_name.trim(),
         p_role: newStaff.role,
-        p_branch: newStaff.role === 'owner' ? null : Number(newStaff.branch_id) || null,
+        p_branch: newStaff.role === 'owner' || newStaff.role === 'acct' ? null : Number(newStaff.branch_id) || null,
       });
       if (res.error) throw new Error(res.error.message);
       setAddStaffOpen(false);
@@ -349,7 +351,7 @@ export function SettingsPage({
 
   const handleUpdateStaffField = async (
     s: StaffMember,
-    patch: Partial<{ role: UserRole; active: number; branch_id: number | null }>,
+    patch: Partial<{ role: UserRole; active: number; branch_id: number | null; perm: string }>,
   ) => {
     if (!isOwner) return;
     try {
@@ -734,11 +736,13 @@ export function SettingsPage({
                       <td>
                         <select
                           disabled={isSelf}
-                          value={s.role}
+                          value={userRole(s)}
                           onChange={(e) => {
                             const role = e.target.value as UserRole;
+                            // ฝ่ายบัญชีเก็บเป็น staff + perm='acct'
                             void handleUpdateStaffField(s, {
-                              role,
+                              role: role === 'acct' ? 'staff' : role,
+                              perm: role === 'acct' ? 'acct' : '',
                               branch_id: role === 'owner' ? null : s.branch_id || branches[0]?.id || 1,
                             });
                           }}
@@ -747,10 +751,11 @@ export function SettingsPage({
                           <option value="owner">{ROLE_LABELS.owner}</option>
                           <option value="head">{ROLE_LABELS.head}</option>
                           <option value="staff">{ROLE_LABELS.staff}</option>
+                          <option value="acct">{ROLE_LABELS.acct}</option>
                         </select>
                       </td>
                       <td>
-                        {s.role === 'owner' ? (
+                        {s.role === 'owner' || userRole(s) === 'acct' ? (
                           <span className="inline-block px-2.5 text-xs font-medium text-slate-500">
                             ทุกสาขา
                           </span>
@@ -1409,9 +1414,10 @@ export function SettingsPage({
                 <option value="staff">พนักงาน</option>
                 <option value="head">หัวหน้าสาขา</option>
                 <option value="owner">เจ้าของร้าน</option>
+                <option value="acct">ฝ่ายบัญชี (ดูหน้าบัญชีและรายงาน แก้ไขไม่ได้)</option>
               </select>
             </div>
-            {newStaff.role !== 'owner' && (
+            {newStaff.role !== 'owner' && newStaff.role !== 'acct' && (
               <div>
                 <label className="saas-label">สาขา *</label>
                 <select

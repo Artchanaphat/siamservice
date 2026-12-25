@@ -24,7 +24,10 @@ export function hashFor(page: NavPage, tab: SettingsTab): string {
 export function routeFromHash(hash: string, role: AuthUser['role'] | undefined): Route {
   const [name, sub] = hash.replace(/^#/, '').split('/');
   const known = PAGES.find((p) => p === name) ?? 'home';
-  const page = OWNER_PAGES.includes(known) && role !== 'owner' ? 'home' : known;
+  const page =
+    role === 'acct'
+      ? known === 'report' ? 'report' : 'books'
+      : OWNER_PAGES.includes(known) && role !== 'owner' ? 'home' : known;
   const tab = (page === 'settings' && TABS.find((t) => t === sub)) || 'branch';
   return { page, tab };
 }

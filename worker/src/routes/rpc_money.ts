@@ -27,6 +27,10 @@ const all = async <T = any>(env: Env, sql: string, ...a: unknown[]): Promise<T[]
 const owner = (u: AuthUser): void => {
   if (u.role !== 'owner') fail('ใช้ได้เฉพาะเจ้าของร้าน', 403);
 };
+// รายงานที่ฝ่ายบัญชีเปิดดูได้ด้วย (อ่านอย่างเดียว)
+const viewer = (u: AuthUser): void => {
+  if (u.role !== 'owner' && u.role !== 'acct') fail('ใช้ได้เฉพาะเจ้าของร้านหรือฝ่ายบัญชี', 403);
+};
 const isDay = (d: unknown): boolean => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && !Number.isNaN(Date.parse(String(d)));
 const pj = (a: unknown): string => JSON.stringify(Array.isArray(a) ? a : []);
 
@@ -144,7 +148,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
 
   // รายงานรายวัน / รายเดือน / รายปี: นิยามยอดเดียวกับ monthPart ที่หน้าตรวจเงินใช้
   async money_report(env, u, { p_unit, p_from, p_to, p_branch, p_pass }) {
-    owner(u);
+    viewer(u);
     const len = ({ day: 10, month: 7, year: 4 } as Record<string, number>)[p_unit];
     if (!len || !isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาของรายงานไม่ถูกต้อง');
     const [t0] = dayRange(p_from);
@@ -175,7 +179,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
 
   // รายจ่ายแยกหมวด เทียบช่วงก่อน + รายการทีละรายการ (ไม่ส่งรูปมาด้วย)
   async expense_breakdown(env, u, { p_from, p_to, p_pfrom, p_pto, p_branch }) {
-    owner(u);
+    viewer(u);
     const hasPrev = p_pfrom != null && p_pto != null;
     if (![p_from, p_to, ...(hasPrev ? [p_pfrom, p_pto] : [])].every(isDay)) fail('ช่วงเวลาไม่ถูกต้อง');
     const br = p_branch == null ? null : +p_branch;
@@ -212,7 +216,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
 
   // เบี้ย พ.ร.บ./ประกันของแต่ละบิล พร้อมชื่อบริษัท (หน้าเว็บคิดค่าคอมตามอัตราในตั้งค่า)
   async ins_commission(env, u, { p_from, p_to, p_branch }) {
-    owner(u);
+    viewer(u);
     if (!isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาไม่ถูกต้อง');
     const [t0] = dayRange(p_from);
     const [, t1] = dayRange(p_to);
@@ -234,7 +238,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
 
   // หน้าบัญชี: กำไรขาดทุน เงินเข้าออก/คงเหลือ ยอดค้างนำส่ง ลูกหนี้ ตรวจยอดรายวัน และสมุดรายการให้นักบัญชี
   async books(env, u, { p_from, p_to, p_pfrom, p_pto, p_branch, p_pass }) {
-    owner(u);
+    viewer(u);
     if (![p_from, p_to, p_pfrom, p_pto].every(isDay) || p_from > p_to) fail('ช่วงเวลาไม่ถูกต้อง');
     const [t0] = dayRange(p_from);
     const [, t1] = dayRange(p_to);
@@ -305,7 +309,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
 
   // รายการเงินที่ควรตรวจ: ยกเลิกบิล ส่วนลด คืนเงิน เงินสดนับไม่ตรง
   async money_alerts(env, u, { p_from, p_to, p_branch }) {
-    owner(u);
+    viewer(u);
     if (!isDay(p_from) || !isDay(p_to)) fail('ช่วงเวลาไม่ถูกต้อง');
     const [t0] = dayRange(p_from);
     const [, t1] = dayRange(p_to);

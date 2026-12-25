@@ -18,8 +18,8 @@ export const RPC: Record<string, RpcHandler> = {
     const role = a.p_role;
     if (!/^[a-z0-9._-]{3,30}$/.test(un)) fail('ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษหรือตัวเลข 3-30 ตัว');
     if (pw.length < 6) fail('รหัสผ่านต้องมีอย่างน้อย 6 ตัว');
-    if (!['owner', 'head', 'staff'].includes(role)) fail('ตำแหน่งไม่ถูกต้อง');
-    if (role !== 'owner' && a.p_branch == null) fail('กรุณาเลือกสาขา');
+    if (!['owner', 'head', 'staff', 'acct'].includes(role)) fail('ตำแหน่งไม่ถูกต้อง');
+    if (role !== 'owner' && role !== 'acct' && a.p_branch == null) fail('กรุณาเลือกสาขา');
     if (await env.DB.prepare('select 1 from staff where lower(username)=?').bind(un).first()) fail('ชื่อผู้ใช้นี้มีอยู่แล้ว');
 
     const uid = crypto.randomUUID();
@@ -27,12 +27,19 @@ export const RPC: Record<string, RpcHandler> = {
       user_id: uid,
       username: un,
       full_name: String(a.p_full_name || '').trim() || un,
-      role,
-      branch_id: role === 'owner' ? null : +a.p_branch,
+      // ฝ่ายบัญชีเก็บเป็น staff + perm='acct' สาขาใช้แค่ให้ผ่านเงื่อนไขของตาราง (เห็นทุกสาขาอยู่แล้ว)
+      role: role === 'acct' ? 'staff' : role,
+      perm: role === 'acct' ? 'acct' : '',
+      branch_id:
+        role === 'owner'
+          ? null
+          : role === 'acct'
+            ? +(a.p_branch ?? (await env.DB.prepare('select min(id) id from branches').first<{ id: number }>('id')) ?? 1)
+            : +a.p_branch,
       active: 1,
     };
-    await env.DB.prepare('insert into staff (user_id,username,full_name,role,branch_id,active,pw_hash) values (?,?,?,?,?,1,?)')
-      .bind(uid, un, row.full_name, role, row.branch_id, await hashPw(pw))
+    await env.DB.prepare('insert into staff (user_id,username,full_name,role,branch_id,active,pw_hash,perm) values (?,?,?,?,?,1,?,?)')
+      .bind(uid, un, row.full_name, row.role, row.branch_id, await hashPw(pw), row.perm)
       .run();
     await log(env, u, 'staff', 'insert', null, row);
     return uid;

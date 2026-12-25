@@ -160,10 +160,13 @@ const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'close
 /** เจ้าของดูเงินจากมือถือเป็นหลัก ปิดยอดรายคนยังเข้าได้จากหน้าหลักและแท็บในหน้าตรวจเงิน */
 const OWNER_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'owner'];
 
+const ACCT_BOTTOM_PAGES: NavPage[] = ['books', 'report'];
+
 const ROLE_LABELS: Record<AuthUser['role'], string> = {
   owner: 'เจ้าของกิจการ',
   head: 'หัวหน้าสาขา',
   staff: 'พนักงาน',
+  acct: 'ฝ่ายบัญชี',
 };
 
 function thaiInitial(name: string): string {
@@ -236,6 +239,7 @@ export function Layout({
 
   const isOwner = user.role === 'owner';
   const visibleItems = NAV_ITEMS.filter((item) => {
+    if (user.role === 'acct') return item.page === 'books' || item.page === 'report';
     if (item.ownerOnly && !isOwner) return false;
     return true;
   });
@@ -340,8 +344,8 @@ export function Layout({
         </button>
       </div>
 
-      {/* Branch Switcher */}
-      {branches.length > 0 && (
+      {/* Branch Switcher (ฝ่ายบัญชีเห็นทุกสาขาในหน้าบัญชีอยู่แล้ว) */}
+      {branches.length > 0 && user.role !== 'acct' && (
         <div className="border-b border-slate-200 px-3 py-3">
           {isOwner && branches.length > 1 && onSelectBranch ? (
             <div className="relative" data-branch-switcher="">
@@ -456,7 +460,8 @@ export function Layout({
             <Menu className="h-5 w-5" />
           </button>
 
-          {/* Search */}
+          {/* Search (ฝ่ายบัญชีไม่มีหน้าค้นหาบิล) */}
+          {user.role === 'acct' ? <div className="flex-1" /> : (
           <form
             className="relative flex-1 max-w-md"
             onSubmit={(e) => {
@@ -495,10 +500,11 @@ export function Layout({
               </kbd>
             )}
           </form>
+          )}
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             {/* ชื่อสาขา เฉพาะจอที่เมนูซ้ายซ่อนอยู่ จอใหญ่เห็นในเมนูซ้ายแล้ว */}
-            {currentBranch && (
+            {currentBranch && user.role !== 'acct' && (
               <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 md:inline-flex lg:hidden">
                 <Building2 className="h-3.5 w-3.5 text-sky-600" />
                 <span className="max-w-[140px] truncate">{currentBranch.name}</span>
@@ -610,7 +616,7 @@ export function Layout({
                   <div className="border-b border-slate-200/80 bg-slate-50 px-4 py-3">
                     <div className="text-sm font-semibold text-slate-900">{user.name}</div>
                     <div className="mt-0.5 text-xs text-slate-500">
-                      {ROLE_LABELS[user.role]} · {currentBranch?.name || 'ทุกสาขา'}
+                      {ROLE_LABELS[user.role]} · {user.role === 'acct' ? 'ทุกสาขา' : currentBranch?.name || 'ทุกสาขา'}
                     </div>
                   </div>
                   <div className="p-1.5">
@@ -670,7 +676,7 @@ export function Layout({
         aria-label="เมนูหลักมือถือ"
         className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
       >
-        {(isOwner ? OWNER_BOTTOM_PAGES : MOBILE_BOTTOM_PAGES).map((page) => {
+        {(user.role === 'acct' ? ACCT_BOTTOM_PAGES : isOwner ? OWNER_BOTTOM_PAGES : MOBILE_BOTTOM_PAGES).map((page) => {
           const item = NAV_ITEMS.find((n) => n.page === page);
           if (!item) return null;
           const Icon = item.icon;

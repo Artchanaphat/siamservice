@@ -32,6 +32,7 @@ export function InsCommission({
   refreshKey,
   rates: rawRates,
   onSaveRates,
+  readOnly = false,
 }: {
   from: string;
   to: string;
@@ -41,6 +42,7 @@ export function InsCommission({
   refreshKey: number;
   rates: unknown;
   onSaveRates: (next: CommRates) => Promise<void>;
+  readOnly?: boolean;
 }) {
   const rates = useMemo(() => normRates(rawRates), [rawRates]);
   const [data, setData] = useState<{ key: string; rows: CommBill[]; more: boolean } | null>(null);
@@ -144,10 +146,12 @@ export function InsCommission({
             <Download className="h-3.5 w-3.5" />
             ไฟล์ Excel
           </button>
-          <button type="button" disabled={!rows} onClick={openRates} className="saas-btn-primary min-h-[40px] px-3 text-xs">
-            <Percent className="h-3.5 w-3.5" />
-            ตั้งอัตราค่าคอม
-          </button>
+          {!readOnly && (
+            <button type="button" disabled={!rows} onClick={openRates} className="saas-btn-primary min-h-[40px] px-3 text-xs">
+              <Percent className="h-3.5 w-3.5" />
+              ตั้งอัตราค่าคอม
+            </button>
+          )}
         </div>
       </div>
 
@@ -164,7 +168,9 @@ export function InsCommission({
         <div className="space-y-4 p-4">
           {noRates && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 กดปุ่ม "ตั้งอัตราค่าคอม" แล้วกรอก % ที่ได้จากแต่ละบริษัท
+              {readOnly
+                ? 'ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 เจ้าของร้านตั้งอัตราได้ที่หน้านี้'
+                : 'ยังไม่ได้ตั้งอัตราค่าคอม ค่าคอมจึงเป็น 0 กดปุ่ม "ตั้งอัตราค่าคอม" แล้วกรอก % ที่ได้จากแต่ละบริษัท'}
             </p>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

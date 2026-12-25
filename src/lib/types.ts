@@ -1,4 +1,7 @@
-export type UserRole = 'owner' | 'head' | 'staff';
+/** acct = ฝ่ายบัญชี ดูหน้าบัญชีและรายงานได้อย่างเดียว (ในฐานข้อมูลเก็บเป็น staff.perm = 'acct') */
+export type UserRole = 'owner' | 'head' | 'staff' | 'acct';
+
+export const userRole = (st: { role: UserRole; perm?: string | null }): UserRole => (st.perm === 'acct' ? 'acct' : st.role);
 
 export type CarTypeCode =
   | 'sedan'
@@ -64,6 +67,7 @@ export interface StaffMember {
   active: boolean | number;
   avatar_path?: string | null;
   created_at?: string;
+  perm?: string | null;
 }
 
 export interface Branch {

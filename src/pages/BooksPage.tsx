@@ -29,6 +29,8 @@ export interface BooksPageProps {
   userName: string;
   onSettingsUpdated: (next: AppSettings) => void;
   onNotify: (msg: string, tone?: 'success' | 'error' | 'info') => void;
+  /** ฝ่ายบัญชี: ดูและส่งออกได้ แต่บันทึกอะไรไม่ได้ */
+  readOnly?: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -68,7 +70,7 @@ interface RemitDraft {
   note: string;
 }
 
-export function BooksPage({ branches, settings, refreshKey, userName, onSettingsUpdated, onNotify }: BooksPageProps) {
+export function BooksPage({ branches, settings, refreshKey, userName, onSettingsUpdated, onNotify, readOnly = false }: BooksPageProps) {
   const today = toIsoDate(new Date());
   const [ym, setYm] = useState(today.slice(0, 7));
   const [branchId, setBranchId] = useState<number | null>(null);
@@ -196,7 +198,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
   };
 
   const remitStaff = useMemo(
-    () => (remit ? staff.filter((s) => s.branch_id === remit.b || s.role === 'owner').map((s) => s.full_name) : []),
+    () => (remit ? staff.filter((s) => s.perm !== 'acct' && (s.branch_id === remit.b || s.role === 'owner')).map((s) => s.full_name) : []),
     [remit, staff],
   );
 
@@ -576,6 +578,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                 </h2>
                 <p className="text-xs text-slate-500">ยอดที่ควรมี ณ {formatDateThai(to)} = ยอดยกมา + เงินเข้า − เงินออกทั้งหมดที่บันทึกในระบบ</p>
               </div>
+              {!readOnly && (
               <button
                 type="button"
                 className="saas-btn-secondary no-print"
@@ -592,6 +595,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
               >
                 ตั้งยอดยกมา
               </button>
+              )}
             </div>
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
               {view.bal.map((b) => (
@@ -676,7 +680,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                     <th className="text-right">รับไว้เดือนนี้</th>
                     <th className="text-right">นำส่งเดือนนี้</th>
                     <th className="text-right">คงค้างสะสม</th>
-                    <th className="no-print">บันทึก</th>
+                    {!readOnly && <th className="no-print">บันทึก</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -691,6 +695,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                       <td data-label="คงค้าง" className={`text-right font-semibold tabular-nums ${o.left > 0.004 ? 'text-amber-700' : 'text-emerald-700'}`}>
                         <span>{money(o.left)}</span>
                       </td>
+                      {!readOnly && (
                       <td data-label="" className="no-print">
                         <button
                           type="button"
@@ -711,6 +716,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                           บันทึกนำส่ง
                         </button>
                       </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

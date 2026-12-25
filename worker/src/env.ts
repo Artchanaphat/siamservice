@@ -1,4 +1,5 @@
-export type Role = 'owner' | 'head' | 'staff';
+/** acct = ฝ่ายบัญชี: ดูหน้าบัญชีและรายงานทุกสาขา แก้อะไรไม่ได้ (ในฐานข้อมูลเก็บเป็น staff.perm='acct') */
+export type Role = 'owner' | 'head' | 'staff' | 'acct';
 
 export interface Env {
   DB: D1Database;

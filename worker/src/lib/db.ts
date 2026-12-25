@@ -131,7 +131,7 @@ function readScope(u: AuthUser, t: string): [string, unknown[]] {
     if (u.role === 'head') return ['(user_id=? or branch_id=?)', [u.uid, u.branch]];
     return ['user_id=?', [u.uid]];
   }
-  if (u.role === 'owner') return ['1=1', []];
+  if (u.role === 'owner' || u.role === 'acct') return ['1=1', []];
   if (t === 'bill_edits') return ['bill_id in (select id from bills where branch_id=?)', [u.branch]];
   if (BR.includes(t)) return ['branch_id=?', [u.branch]];
   return ['0=1', []];
@@ -141,6 +141,7 @@ function readScope(u: AuthUser, t: string): [string, unknown[]] {
 const anyRole = (u: AuthUser): boolean => !!u.role;
 
 function canWrite(u: AuthUser, t: string, op: string, row: Row): boolean {
+  if (u.role === 'acct') return false;
   const b = row && (row.branch_id as number | string | null | undefined);
   const own = u.role === 'owner';
   const br = canSee(u, b);

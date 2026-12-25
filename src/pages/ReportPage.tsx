@@ -27,6 +27,8 @@ export interface ReportPageProps {
   refreshKey: number;
   userName: string;
   onSettingsUpdated: (next: AppSettings) => void;
+  /** ฝ่ายบัญชี: ดูอย่างเดียว */
+  readOnly?: boolean;
 }
 
 const UNITS: Array<{ key: ReportUnit; label: string }> = [
@@ -36,7 +38,7 @@ const UNITS: Array<{ key: ReportUnit; label: string }> = [
 ];
 const UNIT_HEAD: Record<ReportUnit, string> = { day: 'วันที่', month: 'เดือน', year: 'ปี' };
 
-export function ReportPage({ branches, settings, refreshKey, userName, onSettingsUpdated }: ReportPageProps) {
+export function ReportPage({ branches, settings, refreshKey, userName, onSettingsUpdated, readOnly = false }: ReportPageProps) {
   const today = toIsoDate(new Date());
   const [unit, setUnit] = useState<ReportUnit>('day');
   const [ym, setYm] = useState(today.slice(0, 7));
@@ -381,6 +383,7 @@ export function ReportPage({ branches, settings, refreshKey, userName, onSetting
             refreshKey={refreshKey}
             rates={settings.comm}
             onSaveRates={saveCommRates}
+            readOnly={readOnly}
           />
         </>
       )}

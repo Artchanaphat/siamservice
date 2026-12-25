@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
 import worker, { app } from '../worker/src/index.ts';
-import { SCHEMA, resetMigrate } from '../worker/src/lib/schema.ts';
+import { MIGRATIONS, SCHEMA, VERSION, migrate, resetMigrate } from '../worker/src/lib/schema.ts';
 import { hashPw, forget } from '../worker/src/lib/auth.ts';
 import { runSelect, runWrite } from '../worker/src/lib/db.ts';
 import { RPC } from '../worker/src/routes/rpc.ts';
@@ -25,7 +25,8 @@ function makeEnv() {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   for (const sql of stmts(SCHEMA)) db.exec(sql);
-  db.prepare(`insert into secrets (name,value) values ('schema_v','1')`).run();
+  for (const m of MIGRATIONS) for (const sql of stmts(m)) db.exec(sql);
+  db.prepare(`insert into secrets (name,value) values ('schema_v',?)`).run(String(VERSION));
 
   const makeStmt = (sql, args = []) => ({
     sql,
@@ -801,4 +802,36 @@ test('books: income split, balances, owed remits, debt and daily check', async (
   assert.equal(r.ledger.length, 4);
   await assert.rejects(() => RPC.books(env, U_HEAD1, { p_from: today, p_to: today, p_pfrom: today, p_pto: today }), /เจ้าของ/);
   await assert.rejects(() => RPC.books(env, U_OWNER, { p_from: 'x', p_to: today, p_pfrom: today, p_pto: today }), /ช่วงเวลา/);
+});
+
+test('acct role: read-only books and reports, no writes, created via create_staff', async () => {
+  const env = makeEnv();
+  const id = await RPC.create_staff(env, U_OWNER, { p_username: 'acct1', p_password: '123456', p_full_name: 'บัญชี', p_role: 'acct' });
+  const row = env.db.prepare('select role,perm,branch_id from staff where user_id=?').get(id);
+  assert.deepEqual([row.role, row.perm, row.branch_id != null], ['staff', 'acct', true]);
+  const U_ACCT = { uid: id, username: 'acct1', name: 'บัญชี', role: 'acct', branch: null };
+  const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  await RPC.books(env, U_ACCT, { p_from: today, p_to: today, p_pfrom: today, p_pto: today, p_branch: null, p_pass: [] });
+  await RPC.money_report(env, U_ACCT, { p_unit: 'day', p_from: today, p_to: today, p_branch: null, p_pass: [] });
+  await assert.rejects(() => RPC.owner_overview(env, U_ACCT, { p_day: today, p_pass: [] }), /เจ้าของ/);
+  await assert.rejects(
+    () => RPC.create_bill(env, U_ACCT, { p: { client_key: 'x', branch_id: 1, cust: {}, veh: { plate: 'ก 1' }, bill: { items: [], total: 0 }, pays: [] } }),
+  );
+  await assert.rejects(() => runWrite(env, U_ACCT, { op: 'insert', t: 'remits', vals: { branch_id: 1, remit_date: today, amount: 1 } }), /ไม่มีสิทธิ์/);
+  await assert.rejects(() => runWrite(env, U_ACCT, { op: 'insert', t: 'customers', vals: { first_name: 'x' } }), /ไม่มีสิทธิ์/);
+  env.db.prepare(`insert into expenses (branch_id,exp_date,amount) values (2,?,10)`).run(today);
+  const ex = await runSelect(env, U_ACCT, { t: 'expenses', sel: 'id' });
+  assert.equal(ex.length, 1);
+  const st = await runSelect(env, U_ACCT, { t: 'staff', sel: 'user_id' });
+  assert.deepEqual(st.map((x) => x.user_id), [id]);
+});
+
+test('migration v2 adds staff.perm to an existing v1 database', async () => {
+  const env = makeEnv();
+  env.db.exec('alter table staff drop column perm');
+  env.db.prepare(`update secrets set value='1' where name='schema_v'`).run();
+  resetMigrate();
+  await migrate(env);
+  const cols = env.db.prepare('pragma table_info(staff)').all().map((c) => c.name);
+  assert.ok(cols.includes('perm'));
 });

@@ -27,6 +27,6 @@ queryRoute.all('/changes', async (c) => {
   const r = await c.env.DB.prepare('select seq,tbl,row_id,branch_id,bill_id from changes where seq>? order by seq limit 500')
     .bind(since)
     .all<{ seq: number; tbl: string; row_id: string; branch_id: number | null; bill_id: number | null }>();
-  const rows = r.results.filter((x) => u.role === 'owner' || x.branch_id == null || +x.branch_id === Number(u.branch));
+  const rows = r.results.filter((x) => u.role === 'owner' || u.role === 'acct' || x.branch_id == null || +x.branch_id === Number(u.branch));
   return c.json({ seq: r.results.length ? r.results[r.results.length - 1].seq : since, rows });
 });
