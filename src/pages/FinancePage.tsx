@@ -38,7 +38,6 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { closeChanged, keepTyped, lastFloats, needsCount } from '../lib/daily.ts';
-import { monthMoney } from '../lib/owner-money.ts';
 import type { CloseRow, LiveRow } from '../lib/owner-check.ts';
 import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { OwnerDayCheck, type PendingTransfer } from '../components/OwnerDayCheck.tsx';
@@ -153,51 +152,6 @@ export interface OwnerOverviewData {
   prev_from: string;
   prev_to: string;
   branches: OwnerBranchOverview[];
-}
-
-/** สรุปเดือนนี้: แยกเงินของร้านกับเงินที่เก็บแทนลูกค้าแล้วต้องนำส่ง */
-function MonthMoneyTable({ m }: { m: ReturnType<typeof monthMoney> }) {
-  const row = (label: string, value: number, strong = false) => (
-    <div
-      className={`flex items-baseline justify-between gap-4 px-4 py-2.5 ${
-        strong ? 'bg-slate-50 font-bold text-slate-900' : 'text-slate-700'
-      }`}
-    >
-      <dt>{label}</dt>
-      <dd className="shrink-0 tabular-nums">{money(value)}</dd>
-    </div>
-  );
-  return (
-    <div className="mt-4 grid grid-cols-1 gap-4 text-sm lg:grid-cols-2">
-      <section className="overflow-hidden rounded-lg border border-slate-200">
-        <h4 className="border-b border-slate-200 px-4 py-2.5 font-semibold text-slate-900">
-          รายได้ของร้าน เดือนนี้ (บาท)
-        </h4>
-        <dl className="divide-y divide-slate-100">
-          {row('ยอดบิลทั้งหมด', m.total)}
-          {row('หัก เงินที่เก็บแทนลูกค้า', m.held ? -m.held : 0)}
-          {row('รายได้ของร้าน', m.shop, true)}
-          {row('หัก รายจ่าย', m.expense ? -m.expense : 0)}
-          {row('คงเหลือหลังหักรายจ่าย', m.left, true)}
-        </dl>
-      </section>
-      <section className="overflow-hidden rounded-lg border border-slate-200">
-        <h4 className="border-b border-slate-200 px-4 py-2.5 font-semibold text-slate-900">
-          เงินที่ต้องนำส่ง เดือนนี้ (บาท)
-        </h4>
-        <dl className="divide-y divide-slate-100">
-          {row('เก็บแทนลูกค้า (ภาษี พ.ร.บ. ประกัน)', m.held)}
-          {row('นำส่งแล้ว', m.remitted ? -m.remitted : 0)}
-          {row('ยังไม่ได้นำส่ง', m.toRemit, true)}
-        </dl>
-        <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">
-          {m.overRemit > 0
-            ? `นำส่งมากกว่าที่เก็บเดือนนี้ ${money(m.overRemit)} บาท อาจเป็นยอดของเดือนก่อน`
-            : 'คิดจากบิลที่เปิดเดือนนี้ รวมบิลที่ลูกค้ายังค้างชำระ'}
-        </p>
-      </section>
-    </div>
-  );
 }
 
 const PAID_FROM_LABELS: Record<string, string> = {
@@ -876,33 +830,6 @@ export function FinancePage({
 
   const visibleTabs = TABS.filter((t) => !t.ownerOnly || isOwner);
   const pendingExpReqs = expRequests.filter((r) => r.status === 'pending');
-
-  // Owner totals
-  const ownerTotals = useMemo(() => {
-    if (!ownerData) return null;
-    const brs = ownerData.branches;
-    return {
-      bills: brs.reduce((s, b) => s + b.today.bills, 0),
-      cash: brs.reduce((s, b) => s + b.today.cash, 0),
-      tr: brs.reduce((s, b) => s + b.today.tr, 0),
-      card: brs.reduce((s, b) => s + b.today.card, 0),
-      confirmed: brs.reduce((s, b) => s + b.today.cash + b.today.tr + b.today.card + b.today.other, 0),
-      pendN: brs.reduce((s, b) => s + b.today.pend_n, 0),
-      pendSum: brs.reduce((s, b) => s + b.today.pend_sum, 0),
-      drawerOut: brs.reduce((s, b) => s + b.out.drawer, 0),
-      exp: brs.reduce((s, b) => s + b.out.exp, 0),
-      mtdRecv: brs.reduce((s, b) => s + b.mtd.recv, 0),
-      month: monthMoney(
-        {
-          total: brs.reduce((s, b) => s + b.mtd.total, 0),
-          pass: brs.reduce((s, b) => s + b.mtd.pass, 0),
-          expense: brs.reduce((s, b) => s + b.mtd.expense, 0),
-        },
-        brs.reduce((s, b) => s + b.follow.remit_paid_mtd, 0),
-      ),
-      prevRecv: brs.reduce((s, b) => s + b.prev.recv, 0),
-    };
-  }, [ownerData]);
 
   const closeScope = `${branch?.id}|${closeDate}`;
   const waitingDrawers = drawerDrafts.filter((d) => !d.closedRow);
@@ -1755,7 +1682,7 @@ export function FinancePage({
 
           {ownerLoading && !ownerData ? (
             <div className="saas-card saas-empty">กำลังโหลดข้อมูลทุกสาขา...</div>
-          ) : ownerTotals && ownerData ? (
+          ) : ownerData ? (
             <>
               {/* ตรวจเงินของวัน: อยู่บนสุดเพราะเป็นงานที่เจ้าของต้องทำทุกวัน */}
               {ownerData.branches.map((b) => (
@@ -1777,115 +1704,18 @@ export function FinancePage({
                 />
               ))}
 
-              <div className="pt-4">
-                <h2 className="text-base font-bold text-slate-900">ยอดวันนี้และเดือนนี้</h2>
-                <p className="mt-0.5 text-sm text-slate-600">
-                  เทียบช่วงเดือนก่อน {formatDateThai(ownerData.prev_from)} –{' '}
-                  {formatDateThai(ownerData.prev_to)}
-                </p>
-              </div>
-
-              {/* Aggregate KPIs */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="saas-stat-card">
-                  <div className="saas-kpi-label">รับชำระยืนยันแล้ววันนี้</div>
-                  <div className="saas-kpi-value mt-1.5 text-emerald-700">
-                    {money(ownerTotals.confirmed)} ฿
-                  </div>
-                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
-                    สด {money(ownerTotals.cash)} · โอน {money(ownerTotals.tr)} · บัตร{' '}
-                    {money(ownerTotals.card)}
-                  </div>
-                </div>
-
-                <div className="saas-stat-card">
-                  <div className="saas-kpi-label">เงินโอนรอตรวจสอบ</div>
-                  <div
-                    className={`saas-kpi-value mt-1.5 ${
-                      ownerTotals.pendN > 0 ? 'text-amber-600' : 'text-slate-900'
-                    }`}
-                  >
-                    {money(ownerTotals.pendSum)} ฿
-                  </div>
-                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
-                    {ownerTotals.pendN} รายการรอตรวจสลิป
-                  </div>
-                </div>
-
-                <div className="saas-stat-card">
-                  <div className="saas-kpi-label">รายจ่าย / นำออกจากลิ้นชัก</div>
-                  <div className="saas-kpi-value mt-1.5 text-rose-600">
-                    {money(ownerTotals.exp)} ฿
-                  </div>
-                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
-                    เงินสดออกจากลิ้นชักรวม {money(ownerTotals.drawerOut)} ฿
-                  </div>
-                </div>
-
-                <div className="saas-stat-card">
-                  <div className="saas-kpi-label whitespace-nowrap">รับชำระเดือนนี้</div>
-                  <div className="saas-kpi-value mt-1.5 text-sky-700">
-                    {money(ownerTotals.mtdRecv)} ฿
-                  </div>
-                  <div className="mt-1.5 text-xs text-slate-500 tabular-nums">
-                    เดือนก่อนช่วงเดียวกัน {money(ownerTotals.prevRecv)} ฿
-                  </div>
-                  <div className="mt-1 text-xs text-slate-500 tabular-nums">
-                    เงินของร้านหลังหักรายจ่าย {money(ownerTotals.month.left)} ฿
-                  </div>
-                </div>
-              </div>
-
-              {/* Per-Branch Cards */}
-              <div className="space-y-3">
+              {/* ยอดวันนี้อยู่ที่หน้าหลัก ยอดเดือนอยู่ที่บัญชีและรายงาน ที่นี่เหลือเฉพาะเรื่องที่ต้องตามต่อ */}
+              {ownerData.branches.some(
+                (b) => b.todo.exp_reqs.length || b.todo.bill_reqs.length || b.follow.dlt_late || b.follow.debt_n,
+              ) && (
+                <div className="saas-card p-4">
+                  <h2 className="text-base font-bold text-slate-900">เรื่องที่ต้องตามต่อ</h2>
+                  <div className="mt-2 space-y-2">
                 {ownerData.branches.map((b) => {
-                  const confirmed = b.today.cash + b.today.tr + b.today.card + b.today.other;
-                  const cashInDrawer = round2(b.today.cash + b.close.float - b.out.drawer);
+                  if (!(b.todo.exp_reqs.length || b.todo.bill_reqs.length || b.follow.dlt_late || b.follow.debt_n)) return null;
                   return (
-                    <div key={b.id} className="saas-card overflow-hidden">
-                      <div className="saas-section-header">
-                        <div>
-                          <h3 className="text-base font-bold tracking-tight text-slate-900">
-                            สาขา {b.name} ({b.code})
-                          </h3>
-                          <p className="text-xs text-slate-500 tabular-nums">
-                            บิลวันนี้ {b.today.bills} บิล · รถยนต์ {b.today.car} · จยย. {b.today.moto} · ตรวจสภาพ {b.today.insp}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="p-5">
-                        <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                          <div className="saas-stat-card p-3">
-                            <div className="saas-kpi-label">รับยืนยันวันนี้</div>
-                            <div className="mt-1 text-sm font-bold text-emerald-700 tabular-nums">
-                              {money(confirmed)} ฿
-                            </div>
-                          </div>
-                          <div className="saas-stat-card p-3">
-                            <div className="saas-kpi-label">โอนรอตรวจ</div>
-                            <div className="mt-1 text-sm font-bold text-amber-700 tabular-nums">
-                              {money(b.today.pend_sum)} ฿ ({b.today.pend_n})
-                            </div>
-                          </div>
-                          <div className="saas-stat-card p-3">
-                            <div className="saas-kpi-label">เงินสดคงเหลือลิ้นชัก</div>
-                            <div className="mt-1 text-sm font-bold text-slate-900 tabular-nums">
-                              {money(cashInDrawer)} ฿
-                            </div>
-                          </div>
-                          <div className="saas-stat-card p-3">
-                            <div className="saas-kpi-label">รายจ่ายวันนี้</div>
-                            <div className="mt-1 text-sm font-bold text-rose-600 tabular-nums">
-                              {money(b.out.exp)} ฿ ({b.out.exp_n})
-                            </div>
-                          </div>
-                        </div>
-
-                        <MonthMoneyTable m={monthMoney(b.mtd, b.follow.remit_paid_mtd)} />
-
-                        {/* Follow-ups / Alerts */}
-                        <div className="mt-3.5 flex flex-wrap gap-2">
+                    <div key={b.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-semibold text-slate-700">สาขา {b.name}</span>
                           {b.todo.exp_reqs.length > 0 && (
                             <span className="saas-badge saas-badge-amber">
                               คำขอเบิกรายจ่าย {b.todo.exp_reqs.length} รายการ
@@ -1906,12 +1736,12 @@ export function FinancePage({
                               ลูกหนี้ค้างชำระ {b.follow.debt_n} บิล ({money(b.follow.debt)} ฿)
                             </span>
                           )}
-                        </div>
-                      </div>
                     </div>
                   );
                 })}
-              </div>
+                  </div>
+                </div>
+              )}
             </>
           ) : null}
         </div>
