@@ -479,9 +479,9 @@ export function Layout({
           </form>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            {/* Branch Context Indicator */}
+            {/* ชื่อสาขา เฉพาะจอที่เมนูซ้ายซ่อนอยู่ จอใหญ่เห็นในเมนูซ้ายแล้ว */}
             {currentBranch && (
-              <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 md:inline-flex">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 md:inline-flex lg:hidden">
                 <Building2 className="h-3.5 w-3.5 text-sky-600" />
                 <span className="max-w-[140px] truncate">{currentBranch.name}</span>
               </span>
