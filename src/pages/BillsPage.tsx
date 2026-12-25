@@ -88,7 +88,10 @@ export function BillsPage({
   // Filters
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [dateRange, setDateRange] = useState<DateRangeFilter>('30d');
+  // วาดทีละ 50 แถว: วาด 400 แถวพร้อมกันทำให้เครื่องช้าค้างไป 1-2 วินาที
+  const [billLimit, setBillLimit] = useState(50);
   const [localSearch, setLocalSearch] = useState(searchQuery);
+  useEffect(() => setBillLimit(50), [dateRange, statusFilter, localSearch]);
   const userPickedDateRangeRef = useRef(false);
 
   // Active modals
@@ -727,7 +730,7 @@ export function BillsPage({
               </tr>
             </thead>
             <tbody>
-              {filteredBills.map((b) => {
+              {filteredBills.slice(0, billLimit).map((b) => {
                 const split = billSplit(b);
                 const snap = b.snapshot || {};
                 const itemsSummary = (b.items || [])
@@ -830,6 +833,13 @@ export function BillsPage({
               })}
             </tbody>
           </table>
+        )}
+        {filteredBills.length > billLimit && (
+          <div className="flex justify-center border-t border-slate-100 p-3">
+            <button type="button" onClick={() => setBillLimit((n) => n + 50)} className="saas-btn-secondary px-6">
+              แสดงเพิ่มเติม ({filteredBills.length - billLimit} รายการที่เหลือ)
+            </button>
+          </div>
         )}
       </div>
 

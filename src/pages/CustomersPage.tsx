@@ -89,6 +89,8 @@ export function CustomersPage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<VehicleTab>('all');
+  // วาดทีละ 50 แถว ไม่ให้เครื่องช้าค้างตอนเปิดหน้า
+  const [vehLimit, setVehLimit] = useState(50);
   const [localSearch, setLocalSearch] = useState(searchQuery);
 
   // Vehicle bill history modal
@@ -164,6 +166,7 @@ export function CustomersPage({
   }, [vehicles]);
 
   const trimmedSearch = localSearch.trim().toLowerCase();
+  useEffect(() => setVehLimit(50), [activeTab, trimmedSearch]);
 
   // When searching, ALWAYS search ALL vehicles regardless of activeTab!
   const displayedVehicles = useMemo(() => {
@@ -311,7 +314,7 @@ export function CustomersPage({
               </tr>
             </thead>
             <tbody>
-              {displayedVehicles.map((v) => {
+              {displayedVehicles.slice(0, vehLimit).map((v) => {
                 const c = v.customers ?? undefined;
                 const custName = c
                   ? `${c.prefix || 'คุณ'}${c.first_name || ''} ${c.last_name || ''}`.trim()
@@ -396,6 +399,13 @@ export function CustomersPage({
               })}
             </tbody>
           </table>
+        )}
+        {displayedVehicles.length > vehLimit && (
+          <div className="flex justify-center border-t border-slate-100 p-3">
+            <button type="button" onClick={() => setVehLimit((n) => n + 50)} className="saas-btn-secondary px-6">
+              แสดงเพิ่มเติม ({displayedVehicles.length - vehLimit} รายการที่เหลือ)
+            </button>
+          </div>
         )}
       </div>
 

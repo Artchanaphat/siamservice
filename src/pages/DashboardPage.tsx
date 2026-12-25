@@ -241,6 +241,8 @@ export function DashboardPage({
 
   const loadData = useCallback(
     async (silent = false) => {
+      // ยังไม่รู้สาขา (เพิ่งเข้าระบบ): ไม่โหลดบิลทุกสาขาทิ้ง รอสาขามาก่อน
+      if (!branch) return;
       if (!silent) setRefreshing(true);
       setErrorMsg(null);
       try {
