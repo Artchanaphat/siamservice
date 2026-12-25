@@ -53,6 +53,8 @@ export interface BillsPageProps {
   settings: AppSettings;
   searchQuery: string;
   initialBillId?: number | null;
+  /** มาจากปุ่มในหน้าหลัก: เปิดที่ตัวกรองนี้ */
+  initialStatusFilter?: 'open' | 'pending_transfer' | null;
   onCopyToNewBill: (bill: Bill) => void;
   refreshKey: number;
   onDataChanged: () => void;
@@ -77,6 +79,7 @@ export function BillsPage({
   settings,
   searchQuery,
   initialBillId,
+  initialStatusFilter,
   onCopyToNewBill,
   refreshKey,
   onDataChanged,
@@ -86,7 +89,10 @@ export function BillsPage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter || 'all');
+  useEffect(() => {
+    if (initialStatusFilter) setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
   const [dateRange, setDateRange] = useState<DateRangeFilter>('30d');
   // วาดทีละ 50 แถว: วาด 400 แถวพร้อมกันทำให้เครื่องช้าค้างไป 1-2 วินาที
   const [billLimit, setBillLimit] = useState(50);

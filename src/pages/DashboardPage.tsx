@@ -9,18 +9,19 @@ import {
   Wallet,
 } from 'lucide-react';
 import type {
+  AppSettings,
   AuthUser,
   Bill,
   Branch,
   Customer,
-  DltJob,
   InspQueueItem,
   NavPage,
   Vehicle,
 } from '../lib/types.ts';
 import { clearQueryCache, friendlyErr } from '../lib/api.ts';
 import { billList, queueOfDay } from '../lib/queries.ts';
-import { isPickDue } from '../lib/track.ts';
+import { isPickDue, trackGroup, trackNext, type TrackGroup } from '../lib/track.ts';
+import { isDltOpen, trackFactsOf } from '../lib/trackRows.ts';
 import {
   activePayments,
   billNetTotal,
@@ -48,15 +49,12 @@ export interface DashboardPageProps {
       prefillVehicle?: Partial<Vehicle>;
       prefillCustomer?: Partial<Customer>;
       queueId?: number;
-      trackFilter?: 'pick';
+      trackFilter?: 'pick' | TrackGroup;
+      billStatus?: 'open' | 'pending_transfer';
     },
   ) => void;
   refreshKey: number;
-}
-
-function normalizeDlt(dlt: Bill['dlt_jobs']): DltJob | null {
-  if (!dlt) return null;
-  return Array.isArray(dlt) ? (dlt[0] ?? null) : dlt;
+  settings: AppSettings;
 }
 
 interface DashboardStats {
@@ -71,7 +69,8 @@ interface DashboardStats {
   openDebtCount: number;
   openDebtAmt: number;
   dltPendingCount: number;
-  undeliveredCount: number;
+  /** งานครบแล้ว รอส่งมอบ (เท่ากับ "รอส่งมอบ" ในหน้าติดตามงาน) */
+  deliverCount: number;
   /** นัดรับเอกสารวันนี้หรือเลยนัด ที่ยังไม่ส่งมอบ */
   pickDueCount?: number;
   pickLateCount?: number;
@@ -89,11 +88,11 @@ const EMPTY_STATS: DashboardStats = {
   openDebtCount: 0,
   openDebtAmt: 0,
   dltPendingCount: 0,
-  undeliveredCount: 0,
+  deliverCount: 0,
 };
 
 function dashCacheKey(branchId: number | null | undefined): string {
-  return `siam-dash-v1:${branchId ?? 'all'}`;
+  return `siam-dash-v2:${branchId ?? 'all'}`;
 }
 
 function readDashCache(branchId: number | null | undefined, todayIso: string): DashboardStats | null {
@@ -131,6 +130,7 @@ function computeDashboardStats(
   bills: Bill[],
   todayQueue: InspQueueItem[],
   todayIso: string,
+  settings: AppSettings,
 ): DashboardStats {
   const validBills = bills.filter((b) => b.status !== 'void');
   const todayBills = validBills.filter((b) => toIsoDate(b.bill_at) === todayIso);
@@ -146,7 +146,7 @@ function computeDashboardStats(
   let openDebtCount = 0;
   let openDebtAmt = 0;
   let dltPendingCount = 0;
-  let undeliveredCount = 0;
+  let deliverCount = 0;
   let pickDueCount = 0;
   let pickLateCount = 0;
   const inspBillIds = new Set<number>();
@@ -165,19 +165,11 @@ function computeDashboardStats(
       openDebtCount++;
       openDebtAmt = round2(openDebtAmt + split.debt);
     }
-    const dlt = normalizeDlt(b.dlt_jobs);
-    if (dlt && dlt.status !== 'done') {
-      dltPendingCount++;
-    }
+    if (isDltOpen(b, settings)) dltPendingCount++;
+    if (trackGroup(trackNext(trackFactsOf(b, settings, false))) === 'deliver') deliverCount++;
     if (isPickDue(b.pick_date, Boolean(b.delivered_at), todayIso)) {
       pickDueCount++;
       if (String(b.pick_date).slice(0, 10) < todayIso) pickLateCount++;
-    }
-    if (
-      !b.delivered_at &&
-      (dlt || (b.items || []).some(([lbl]) => /ภาษี|พ\.ร\.บ\.|โอน|ย้าย/.test(lbl)))
-    ) {
-      undeliveredCount++;
     }
     if (
       toIsoDate(b.bill_at) === todayIso &&
@@ -204,7 +196,7 @@ function computeDashboardStats(
     openDebtCount,
     openDebtAmt,
     dltPendingCount,
-    undeliveredCount,
+    deliverCount,
     pickDueCount,
     pickLateCount,
   };
@@ -217,6 +209,7 @@ export function DashboardPage({
   queueEnabled,
   onNavigate,
   refreshKey,
+  settings,
 }: DashboardPageProps) {
   const todayIso = useMemo(() => toIsoDate(new Date()), []);
   const initialCached = useMemo(() => readDashCache(branch?.id, todayIso), [branch?.id, todayIso]);
@@ -258,6 +251,7 @@ export function DashboardPage({
           billRes.data || [],
           queueRes.error ? [] : queueRes.data || [],
           todayIso,
+          settings,
         );
         setStats(computed);
         setHasData(true);
@@ -268,7 +262,7 @@ export function DashboardPage({
         setRefreshing(false);
       }
     },
-    [branch?.id, todayIso],
+    [branch?.id, todayIso, settings],
   );
 
   useEffect(() => {
@@ -282,14 +276,15 @@ export function DashboardPage({
     return m;
   }, [branches]);
 
-  const pendingRows: Array<{ label: string; sub: string; count: number; unit: string; page: NavPage; pick?: boolean }> = [
+  type Go = Parameters<DashboardPageProps['onNavigate']>[1];
+  const pendingRows: Array<{ label: string; sub: string; count: number; unit: string; page: NavPage; go?: Go }> = [
     {
       label: 'นัดรับเอกสารวันนี้',
       sub: stats.pickLateCount ? `เลยนัดแล้ว ${stats.pickLateCount} รายการ` : '',
       count: stats.pickDueCount ?? 0,
       unit: 'รายการ',
       page: 'track',
-      pick: true,
+      go: { trackFilter: 'pick' },
     },
     {
       label: 'เงินโอนรอตรวจสอบ',
@@ -297,6 +292,7 @@ export function DashboardPage({
       count: stats.pendingTransferCount,
       unit: 'รายการ',
       page: 'income',
+      go: { billStatus: 'pending_transfer' },
     },
     {
       label: 'บิลค้างชำระ',
@@ -304,9 +300,10 @@ export function DashboardPage({
       count: stats.openDebtCount,
       unit: 'บิล',
       page: 'income',
+      go: { billStatus: 'open' },
     },
-    { label: 'งานขนส่งค้าง', sub: '', count: stats.dltPendingCount, unit: 'งาน', page: 'dlt' },
-    { label: 'เอกสารรอส่งลูกค้า', sub: '', count: stats.undeliveredCount, unit: 'รายการ', page: 'docs' },
+    { label: 'งานขนส่งที่ยังไม่เสร็จ', sub: '', count: stats.dltPendingCount, unit: 'คัน', page: 'dlt' },
+    { label: 'งานครบแล้ว รอส่งมอบลูกค้า', sub: '', count: stats.deliverCount ?? 0, unit: 'คัน', page: 'track', go: { trackFilter: 'deliver' } },
   ];
 
   const loading = refreshing && !hasData;
@@ -400,7 +397,7 @@ export function DashboardPage({
               <button
                 key={row.label}
                 type="button"
-                onClick={() => (row.pick ? onNavigate(row.page, { trackFilter: 'pick' }) : onNavigate(row.page))}
+                onClick={() => onNavigate(row.page, row.go)}
                 className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-2 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
               >
                 <span className="min-w-0 text-slate-700">

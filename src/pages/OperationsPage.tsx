@@ -31,18 +31,17 @@ import {
   CAR_TYPES,
   DAY_MS,
   carTypeLabel,
-  confirmedDebt,
   formatDateFullBE,
   formatDateThai,
   formatTimeHM,
   money,
-  pendingTransferTotal,
   round2,
   toIsoDate,
 } from '../lib/format.ts';
 import { splitQueue } from '../lib/daily.ts';
-import { isPickDue, trackGroup, trackNext, type TrackFacts, type TrackGroup } from '../lib/track.ts';
-import { failedInspectionDue, isInspectionFailed, latestQueue } from '../lib/pay.ts';
+import { isPickDue, trackGroup, trackNext, type TrackGroup } from '../lib/track.ts';
+import { getDltJob, isDltBill, trackFactsOf } from '../lib/trackRows.ts';
+import { isInspectionFailed, latestQueue } from '../lib/pay.ts';
 import { Modal } from '../components/Modal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
 import { DltRow } from '../components/DltRow.tsx';
@@ -59,7 +58,7 @@ export interface OperationsPageProps {
   settings: AppSettings;
   activeTab: OperationsTab;
   /** เปิดมาที่ตัวกรองนี้ (ปุ่มนัดรับในหน้าหลัก) */
-  initialTrackFilter?: 'pick' | null;
+  initialTrackFilter?: 'pick' | TrackGroup | null;
   queueEnabled: boolean;
   onTabChange: (tab: OperationsTab) => void;
   searchQuery: string;
@@ -112,33 +111,11 @@ const DLT_STAGE_META: Record<
   },
 };
 
-function getDltJob(bill: Bill): DltJob | null {
-  if (!bill.dlt_jobs) return null;
-  return Array.isArray(bill.dlt_jobs) ? (bill.dlt_jobs[0] ?? null) : bill.dlt_jobs;
-}
-
 const getQueueLink = latestQueue;
 
 /** ตรวจไม่ผ่าน: งานขนส่งพักไว้จนตรวจซ้ำผ่าน (งานที่ยื่นจนได้ป้าย/เสร็จไปแล้วไม่นับ) */
 function isDltHeld(bill: Bill, status: DltStatus): boolean {
   return status !== 'plate' && status !== 'done' && isInspectionFailed(bill);
-}
-
-function isDltBill(bill: Bill, settings: AppSettings): boolean {
-  if (getDltJob(bill)) return true;
-  const dltNames = new Set([
-    ...(settings.dlt_items_tax || []),
-    ...(settings.dlt_items_tr || []),
-  ]);
-  return (bill.items || []).some(([label]) => dltNames.has(label));
-}
-
-function hasInspectionItem(bill: Bill): boolean {
-  return (
-    (bill.items || []).some(([label]) => /ตรวจสภาพ/.test(label)) ||
-    Boolean(bill.insp_result) ||
-    Boolean(getQueueLink(bill))
-  );
 }
 
 function getDltLateDays(
@@ -776,20 +753,8 @@ export function OperationsPage({
   const trackRows = useMemo(
     () =>
       bills.map((bill) => {
-        const q = getQueueLink(bill);
         const job = getDltJob(bill);
-        const facts: TrackFacts = {
-          needInsp: hasInspectionItem(bill),
-          insp:
-            q?.status === 'pass' || q?.status === 'fail' ? q.status : bill.insp_result || '',
-          debt: confirmedDebt(bill),
-          pending: pendingTransferTotal(bill),
-          failDue: failedInspectionDue(bill).now,
-          needDlt: isDltBill(bill, settings),
-          dlt: job?.status || 'received',
-          delivered: Boolean(bill.delivered_at),
-          canRetest: isMgr,
-        };
+        const facts = trackFactsOf(bill, settings, isMgr);
         const step = trackNext(facts);
         return { bill, job, facts, step, group: trackGroup(step) };
       }),
@@ -1007,6 +972,19 @@ export function OperationsPage({
             ) : filteredQueue.length === 0 ? (
               <div className="saas-empty">
                 ยังไม่มีรถในคิวตรวจสภาพสำหรับวันที่ {formatDateThai(queueDate)}
+                <p className="mt-2 text-sm text-slate-500">
+                  คิวนี้สำหรับรถที่มารอตรวจก่อนเปิดบิล รถที่เปิดบิลแล้วดูได้ที่แท็บ "รถทุกคัน"
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrackFilter('insp');
+                    onTabChange('track');
+                  }}
+                  className="saas-btn-secondary mt-3"
+                >
+                  ดูรถที่เปิดบิลแล้ว รอผลตรวจ
+                </button>
               </div>
             ) : (
               queueGroups.map((group) => (
@@ -1131,9 +1109,9 @@ export function OperationsPage({
                   ['todo', `ต้องทำต่อ (${trackCounts.todo})`],
                   // มือถือใช้คำสั้น ปุ่มจะได้ไม่เบียดกัน
                   ['pick', <><span className="sm:hidden">นัดรับ</span><span className="hidden sm:inline">นัดรับวันนี้</span> ({pickDueCount})</>],
-                  ['insp', `ตรวจสภาพ (${trackCounts.insp})`],
-                  ['pay', `รับเงิน (${trackCounts.pay})`],
-                  ['dlt', `งานขนส่ง (${trackCounts.dlt})`],
+                  ['insp', `รอผลตรวจ (${trackCounts.insp})`],
+                  ['pay', `รอรับเงิน (${trackCounts.pay})`],
+                  ['dlt', `รองานขนส่ง (${trackCounts.dlt})`],
                   ['deliver', `รอส่งมอบ (${trackCounts.deliver})`],
                   ['done', `เสร็จแล้ว (${trackCounts.done})`],
                 ] as const
@@ -1263,7 +1241,7 @@ export function OperationsPage({
             <div className="saas-tabs grid w-full grid-cols-3 sm:flex sm:w-auto sm:flex-wrap">
               {(
                 [
-                  ['todo', `ต้องทำต่อ (${dltCounts.todo})`],
+                  ['todo', `ยังไม่เสร็จ (${dltCounts.todo})`],
                   ['received', `รับเรื่อง (${dltCounts.received})`],
                   ['submitted', `ยื่นขนส่ง (${dltCounts.submitted})`],
                   ['plate', `รอป้าย-เล่ม (${dltCounts.plate})`],

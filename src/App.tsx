@@ -40,6 +40,7 @@ import { prefetchPages } from './lib/queries.ts';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import type { OperationsTab } from './pages/OperationsPage.tsx';
 import type { FinanceTab } from './pages/FinancePage.tsx';
+import type { TrackGroup } from './lib/track.ts';
 import type { SettingsTab } from './pages/SettingsPage.tsx';
 
 const NewBillPage = page(() => import('./pages/NewBillPage.tsx').then((m) => m.NewBillPage));
@@ -202,7 +203,8 @@ export function App() {
   // Navigation handoff state
   const [billPrefill, setBillPrefill] = useState<BillPrefill | null>(null);
   const [initialBillId, setInitialBillId] = useState<number | null>(null);
-  const [trackPreset, setTrackPreset] = useState<'pick' | null>(null);
+  const [trackPreset, setTrackPreset] = useState<'pick' | TrackGroup | null>(null);
+  const [billsPreset, setBillsPreset] = useState<'open' | 'pending_transfer' | null>(null);
 
   // Sidebar live summary
   const [billDraft, setBillDraft] = useState<string | null>(null);
@@ -585,11 +587,13 @@ export function App() {
         prefillVehicle?: Partial<Vehicle>;
         prefillCustomer?: Partial<Customer>;
         queueId?: number;
-        trackFilter?: 'pick';
+        trackFilter?: 'pick' | TrackGroup;
+        billStatus?: 'open' | 'pending_transfer';
       },
     ) => {
-      // ปุ่มนัดรับในหน้าหลัก: เปิดติดตามงานที่ตัวกรองนัดรับ
+      // ปุ่มในหน้าหลัก: เปิดหน้าปลายทางที่ตัวกรองตรงกับตัวเลขที่กด
       setTrackPreset(opts?.trackFilter ?? null);
+      setBillsPreset(opts?.billStatus ?? null);
       if (opts?.billId) setInitialBillId(opts.billId);
       else if (page !== 'income' && page !== 'docs' && page !== 'inst') {
         setInitialBillId(null);
@@ -825,6 +829,7 @@ export function App() {
           branches={branches}
           onNavigate={handleNavigate}
           refreshKey={refreshKey}
+          settings={settings}
         />
       );
     }
@@ -838,6 +843,7 @@ export function App() {
           settings={settings}
           searchQuery={searchQuery}
           initialBillId={initialBillId}
+          initialStatusFilter={billsPreset}
           onCopyToNewBill={handleCopyToNewBill}
           refreshKey={refreshKey}
           onDataChanged={bumpRefresh}

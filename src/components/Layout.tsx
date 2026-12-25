@@ -403,7 +403,7 @@ export function Layout({
         className="sidebar-scroll flex-1 overflow-y-auto px-3 py-3"
         aria-label="เมนูหลัก"
       >
-        {renderGroup('งานประจำวัน', 'daily')}
+        {renderGroup(user.role === 'acct' ? 'ฝ่ายบัญชี' : 'งานประจำวัน', 'daily')}
         {renderGroup('ค้นหาและอื่นๆ', 'other', true)}
       </nav>
 
