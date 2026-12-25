@@ -38,8 +38,10 @@ import type {
 import { api, createIdempotencyKey, friendlyErr } from '../lib/api.ts';
 import {
   CAR_TYPES,
+  TH_DAYS,
   buildPromptPayPayload,
   carTypeLabel,
+  formatDateThai,
   formatShopInfo,
   money,
   round2,
@@ -996,6 +998,19 @@ export function NewBillPage({
     insFull, insDeposit, extra1Amt, extra2Amt, discountAmt,
   ].some((v) => numVal(v) > 0) || Boolean(note.trim());
   const moreOpen = showMore || hasMoreValues || activePreset === 'custom';
+  // วันนัดรับ: ปุ่มเลือกวันที่ใช้บ่อย (ยังเลือกวันอื่นจากช่องวันที่ได้)
+  const pickChoices = (() => {
+    const at = (n: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return { iso: toIsoDate(d), sub: `${TH_DAYS[d.getDay()]} ${formatDateThai(d)}` };
+    };
+    const days = [...new Set([0, 1, 3, Math.max(0, settings.pick_days || 3), 7])].sort((a, z) => a - z);
+    return [
+      ...days.map((n) => ({ label: n === 0 ? 'วันนี้' : n === 1 ? 'พรุ่งนี้' : `อีก ${n} วัน`, ...at(n) })),
+      { label: 'ไม่นัดรับ', iso: '', sub: '' },
+    ];
+  })();
   const inspMissing = activePreset === 'tax_prb' && Boolean(regDate) && autoInspNeeded;
 
   return (
@@ -1823,7 +1838,7 @@ export function NewBillPage({
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                               <label className="saas-label">ส่วนลด (บาท)</label>
                               <input
@@ -1836,15 +1851,6 @@ export function NewBillPage({
                               />
                             </div>
                             <div>
-                              <label className="saas-label">วันนัดรับเอกสาร</label>
-                              <ThaiDateInput
-                                value={pickDate}
-                                onChange={setPickDate}
-                                showToday
-                                clearable
-                              />
-                            </div>
-                            <div>
                               <label className="saas-label">หมายเหตุบิล</label>
                               <input
                                 type="text"
@@ -1853,6 +1859,35 @@ export function NewBillPage({
                                 placeholder="หมายเหตุเพิ่มเติม"
                                 className="saas-input"
                               />
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="saas-label" id="nb-pick-label">วันนัดรับเอกสาร</span>
+                            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="nb-pick-label">
+                              {pickChoices.map((c) => {
+                                const on = pickDate === c.iso;
+                                return (
+                                  <button
+                                    key={c.label}
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() => setPickDate(c.iso)}
+                                    className={`flex min-h-[48px] flex-col items-start justify-center rounded-lg border px-3 py-1 text-left text-sm ${
+                                      on
+                                        ? 'border-sky-500 bg-sky-50 font-semibold text-sky-800'
+                                        : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+                                    }`}
+                                  >
+                                    <span>{c.label}</span>
+                                    {c.iso && <span className="text-xs font-normal text-slate-500">{c.sub}</span>}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                              <span>หรือเลือกวันอื่น</span>
+                              <ThaiDateInput value={pickDate} onChange={setPickDate} clearable />
                             </div>
                           </div>
                         </div>
