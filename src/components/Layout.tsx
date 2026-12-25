@@ -14,12 +14,13 @@ import {
   Receipt,
   Search,
   Settings,
+  ShieldCheck,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
 import type { AuthUser, Branch, NavPage } from '../lib/types.ts';
-import { TH_DAYS, TH_MONTHS_FULL, formatTimeHM, money } from '../lib/format.ts';
+import { TH_DAYS, TH_MONTHS_FULL, formatTimeHM } from '../lib/format.ts';
 
 export interface NavAlertItem {
   key: string;
@@ -27,14 +28,6 @@ export interface NavAlertItem {
   count: number;
   tone?: 'sky' | 'amber' | 'rose' | 'violet';
   onClick?: () => void;
-}
-
-export interface TodaySummary {
-  billCount: number;
-  paidToday: number;
-  debtCount: number;
-  dltWaiting: number;
-  pendingTransfers?: number;
 }
 
 export interface LayoutProps {
@@ -45,10 +38,13 @@ export interface LayoutProps {
   activePage: NavPage;
   onNavigate: (page: NavPage) => void;
   onSearch?: (query: string) => void;
+  /** กด Enter ในช่องค้นหา */
+  onSearchSubmit?: (query: string) => void;
   searchValue?: string;
   badges?: Partial<Record<NavPage, number>>;
   alerts?: NavAlertItem[];
-  todaySummary?: TodaySummary;
+  /** ทะเบียนของบิลที่กรอกค้างไว้ (null = ไม่มี) */
+  draftName?: string | null;
   onChangePassword?: () => void;
   onLogout: () => void;
   children: ReactNode;
@@ -60,7 +56,7 @@ interface NavDef {
   shortLabel?: string;
   icon: typeof Home;
   ownerOnly?: boolean;
-  group: 'ops' | 'finance';
+  group: 'daily' | 'other';
   matchPages: NavPage[];
   badgePages?: NavPage[];
   shortcut?: string;
@@ -70,9 +66,8 @@ const NAV_ITEMS: NavDef[] = [
   {
     page: 'home',
     label: 'หน้าหลัก',
-    shortLabel: 'หน้าหลัก',
     icon: Home,
-    group: 'ops',
+    group: 'daily',
     matchPages: ['home', 'dash'],
   },
   {
@@ -80,16 +75,40 @@ const NAV_ITEMS: NavDef[] = [
     label: 'เปิดบิลใหม่',
     shortLabel: 'เปิดบิล',
     icon: PlusCircle,
-    group: 'ops',
+    group: 'daily',
     matchPages: ['add', 'calc'],
     shortcut: 'F2',
   },
   {
+    page: 'track',
+    label: 'ติดตามงาน',
+    icon: ClipboardList,
+    group: 'daily',
+    matchPages: ['queue', 'track', 'dlt'],
+    badgePages: ['queue', 'track', 'dlt'],
+  },
+  {
+    page: 'close',
+    label: 'ปิดยอดและการเงิน',
+    shortLabel: 'ปิดยอด',
+    icon: Wallet,
+    group: 'daily',
+    matchPages: ['close', 'expense', 'remit'],
+    badgePages: ['close', 'expense', 'remit'],
+  },
+  {
+    page: 'owner',
+    label: 'ตรวจเงิน',
+    icon: ShieldCheck,
+    ownerOnly: true,
+    group: 'daily',
+    matchPages: ['owner'],
+  },
+  {
     page: 'income',
     label: 'รายการบิล',
-    shortLabel: 'รายการบิล',
     icon: Receipt,
-    group: 'ops',
+    group: 'other',
     matchPages: ['income', 'docs', 'inst'],
   },
   {
@@ -97,7 +116,7 @@ const NAV_ITEMS: NavDef[] = [
     label: 'ลูกค้าและรถ',
     shortLabel: 'ลูกค้า',
     icon: Users,
-    group: 'ops',
+    group: 'other',
     matchPages: ['cust'],
   },
   {
@@ -105,26 +124,8 @@ const NAV_ITEMS: NavDef[] = [
     label: 'ส่ง SMS แจ้งเตือน',
     shortLabel: 'SMS',
     icon: MessageSquare,
-    group: 'ops',
+    group: 'other',
     matchPages: ['bell'],
-  },
-  {
-    page: 'track',
-    label: 'งานหน้าร้าน & ขนส่ง',
-    shortLabel: 'ติดตาม',
-    icon: ClipboardList,
-    group: 'ops',
-    matchPages: ['queue', 'track', 'dlt'],
-    badgePages: ['queue', 'track', 'dlt'],
-  },
-  {
-    page: 'close',
-    label: 'การเงิน & ปิดยอด',
-    shortLabel: 'ปิดยอด',
-    icon: Wallet,
-    group: 'finance',
-    matchPages: ['close', 'expense', 'remit', 'owner'],
-    badgePages: ['close', 'expense', 'remit'],
   },
   {
     page: 'settings',
@@ -132,12 +133,14 @@ const NAV_ITEMS: NavDef[] = [
     shortLabel: 'ตั้งค่า',
     icon: Settings,
     ownerOnly: true,
-    group: 'finance',
+    group: 'other',
     matchPages: ['settings', 'backup', 'audit'],
   },
 ];
 
-const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'income', 'track', 'close'];
+const MOBILE_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'close'];
+/** เจ้าของดูเงินจากมือถือเป็นหลัก ปิดยอดรายคนยังเข้าได้จากหน้าหลักและแท็บในหน้าตรวจเงิน */
+const OWNER_BOTTOM_PAGES: NavPage[] = ['home', 'add', 'track', 'income', 'owner'];
 
 const ROLE_LABELS: Record<AuthUser['role'], string> = {
   owner: 'เจ้าของกิจการ',
@@ -160,10 +163,11 @@ export function Layout({
   activePage,
   onNavigate,
   onSearch,
+  onSearchSubmit,
   searchValue = '',
   badges = {},
   alerts = [],
-  todaySummary,
+  draftName = null,
   onChangePassword,
   onLogout,
   children,
@@ -265,7 +269,12 @@ export function Layout({
                 }`}
               />
               <span className="flex-1 truncate">{item.label}</span>
-              {item.shortcut && badge === 0 && (
+              {item.page === 'add' && draftName && !isActive && (
+                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[13px] font-semibold text-amber-900">
+                  กรอกค้าง
+                </span>
+              )}
+              {item.shortcut && badge === 0 && !(item.page === 'add' && draftName) && (
                 <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[13px] font-semibold text-slate-500 lg:inline-block">
                   {item.shortcut}
                 </kbd>
@@ -385,80 +394,10 @@ export function Layout({
         className="sidebar-scroll flex-1 overflow-y-auto px-3 py-3"
         aria-label="เมนูหลัก"
       >
-        {renderGroup('งานหน้าร้าน', 'ops')}
-        {renderGroup('การเงิน & ระบบ', 'finance', true)}
+        {renderGroup('งานประจำวัน', 'daily')}
+        {renderGroup('ค้นหาและอื่นๆ', 'other', true)}
       </nav>
 
-      {/* Today's Mini-Summary */}
-      {todaySummary && (
-        <div className="border-t border-slate-200 p-3">
-          <div className="rounded-xl bg-slate-50 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-slate-700">
-                สรุปงานวันนี้
-              </span>
-            </div>
-            <div className="space-y-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => go('income')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
-              >
-                <span>บิลวันนี้</span>
-                <span className="font-semibold text-slate-900 tabular-nums">
-                  {todaySummary.billCount} บิล
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => go('income')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
-              >
-                <span>รับชำระวันนี้</span>
-                <span className="font-semibold text-emerald-700 tabular-nums">
-                  {money(todaySummary.paidToday).replace(/\.00$/, '')} ฿
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => go('income')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
-              >
-                <span>ค้างชำระวันนี้</span>
-                <span
-                  className={`font-semibold tabular-nums ${
-                    todaySummary.debtCount > 0 ? 'text-rose-700' : 'text-slate-900'
-                  }`}
-                >
-                  {todaySummary.debtCount} บิล
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => go('dlt')}
-                className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md px-1.5 py-1 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
-              >
-                <span>ขนส่งรอยื่น</span>
-                <span className="font-semibold text-sky-700 tabular-nums">
-                  {todaySummary.dltWaiting} คัน
-                </span>
-              </button>
-              {(todaySummary.pendingTransfers ?? 0) > 0 && (
-                <button
-                  type="button"
-                  onClick={() => go('close')}
-                  className="-mx-1.5 mt-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between rounded-md bg-amber-50 px-1.5 py-1.5 text-amber-800 ring-1 ring-inset ring-amber-200 transition-colors hover:bg-amber-100"
-                >
-                  <span className="font-medium">โอนรอตรวจ</span>
-                  <span className="font-bold tabular-nums">
-                    {todaySummary.pendingTransfers} รายการ
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 
@@ -505,6 +444,7 @@ export function Layout({
             onSubmit={(e) => {
               e.preventDefault();
               onSearch?.(localSearch);
+              onSearchSubmit?.(localSearch);
             }}
           >
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -712,7 +652,7 @@ export function Layout({
         aria-label="เมนูหลักมือถือ"
         className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
       >
-        {MOBILE_BOTTOM_PAGES.map((page) => {
+        {(isOwner ? OWNER_BOTTOM_PAGES : MOBILE_BOTTOM_PAGES).map((page) => {
           const item = NAV_ITEMS.find((n) => n.page === page);
           if (!item) return null;
           const Icon = item.icon;
@@ -734,7 +674,9 @@ export function Layout({
               >
                 <Icon className="h-4 w-4" />
               </span>
-              <span>{item.shortLabel || item.label}</span>
+              <span>
+                {page === 'add' && draftName && !isActive ? 'กรอกค้าง' : item.shortLabel || item.label}
+              </span>
             </button>
           );
         })}

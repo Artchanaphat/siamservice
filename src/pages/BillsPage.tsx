@@ -40,7 +40,7 @@ import {
   receiptNumber,
   toIsoDate,
 } from '../lib/format.ts';
-import { Modal } from '../components/Modal.tsx';
+import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { EditBillModal } from '../components/EditBillModal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
 import { ReceiptPrintModal } from '../components/ReceiptPrint.tsx';
@@ -109,6 +109,8 @@ export function BillsPage({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Void / Refund request form
+  /** คำขอที่กำลังจะอนุมัติ ต้องยืนยันก่อนเพราะย้อนกลับไม่ได้ */
+  const [approving, setApproving] = useState<BillRequest | null>(null);
   const [reqFormKind, setReqFormKind] = useState<'void' | 'refund' | null>(null);
   const [reqAmount, setReqAmount] = useState('');
   const [reqMethod, setReqMethod] = useState('เงินสด');
@@ -450,6 +452,7 @@ export function BillsPage({
       setReqReason('');
       setReqAmount('');
       await reloadSelectedBill(selectedBill.id);
+      onDataChanged();
     } catch (err) {
       setDetailError(friendlyErr(err));
     } finally {
@@ -468,6 +471,7 @@ export function BillsPage({
         return;
       }
       await reloadSelectedBill(selectedBill.id);
+      onDataChanged();
     } catch (err) {
       setDetailError(friendlyErr(err));
     } finally {
@@ -476,6 +480,14 @@ export function BillsPage({
   };
 
   const isManager = user.role === 'owner' || user.role === 'head';
+  const waitingRequests = bills.flatMap((bill) =>
+    (bill.bill_requests || [])
+      .filter((req) => req.status === 'pending')
+      .map((req) => ({ bill, req })),
+  );
+  /** หัวหน้าอนุมัติคำขอของตัวเองไม่ได้ (เซิร์ฟเวอร์บังคับไว้เหมือนกัน) */
+  const canDecide = (req: BillRequest) =>
+    user.role === 'owner' || (user.role === 'head' && req.requested_uid !== user.uid);
   const selectedSplit = selectedBill ? billSplit(selectedBill) : null;
   const selectedBranch = selectedBill ? branchById.get(selectedBill.branch_id) ?? branch : branch;
 
@@ -569,6 +581,39 @@ export function BillsPage({
           </button>
         </div>
       </div>
+
+      {isManager && waitingRequests.length > 0 && (
+        <section className="saas-card overflow-hidden" aria-label="คำขอรออนุมัติ">
+          <h2 className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 sm:px-5">
+            คำขอรออนุมัติ {waitingRequests.length} รายการ
+          </h2>
+          <ul className="divide-y divide-slate-200">
+            {waitingRequests.map(({ bill, req }) => (
+              <li
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-5"
+              >
+                <div className="min-w-0 flex-1 basis-56">
+                  <div className="font-bold text-slate-900 [overflow-wrap:anywhere]">
+                    {req.kind === 'void' ? 'ขอยกเลิกบิล' : `ขอคืนเงิน ${money(req.amount)} บาท`} ·{' '}
+                    {bill.snapshot?.plate || bill.bill_no}
+                  </div>
+                  <div className="text-slate-600 [overflow-wrap:anywhere]">
+                    {bill.bill_no} · เหตุผล: {req.reason} · โดย {req.requested_by}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBill(bill)}
+                  className="saas-btn-secondary"
+                >
+                  ตรวจคำขอ
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Filter Toolbar */}
       <div className="saas-card space-y-3 p-4">
@@ -1189,7 +1234,9 @@ export function BillsPage({
                 <h3 className="text-sm font-semibold text-slate-900">
                   คำขอยกเลิกบิล / คืนเงิน
                 </h3>
-                {selectedBill.status !== 'void' && !reqFormKind && (
+                {selectedBill.status !== 'void' &&
+                  !reqFormKind &&
+                  !(selectedBill.bill_requests || []).some((r) => r.status === 'pending') && (
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -1317,12 +1364,17 @@ export function BillsPage({
                           </div>
                         </div>
 
-                        {req.status === 'pending' && isManager && (
+                        {req.status === 'pending' && isManager && !canDecide(req) && (
+                          <span className="text-slate-600">
+                            อนุมัติคำขอของตัวเองไม่ได้ รอเจ้าของร้านอนุมัติ
+                          </span>
+                        )}
+                        {req.status === 'pending' && canDecide(req) && (
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => handleDecideRequest(req, true)}
+                              onClick={() => setApproving(req)}
                               className="saas-btn-success min-h-[40px] px-3 text-xs"
                             >
                               อนุมัติ
@@ -1358,6 +1410,42 @@ export function BillsPage({
           if (payBill) await reloadSelectedBill(payBill.id);
           await loadBills();
         }}
+      />
+
+      <ConfirmModal
+        open={Boolean(approving)}
+        onClose={() => setApproving(null)}
+        onConfirm={async () => {
+          if (!approving) return;
+          await handleDecideRequest(approving, true);
+          setApproving(null);
+        }}
+        title={approving?.kind === 'void' ? 'อนุมัติยกเลิกบิลนี้หรือไม่' : 'อนุมัติคืนเงินหรือไม่'}
+        message={
+          <>
+            <p className="font-semibold text-slate-900">
+              บิล {selectedBill?.bill_no}
+              {approving?.kind === 'refund'
+                ? ` คืน ${money(approving.amount)} บาท (${approving.method})`
+                : ''}
+            </p>
+            <p className="mt-1 [overflow-wrap:anywhere]">เหตุผล: {approving?.reason}</p>
+            {approving?.kind === 'void' && selectedSplit && selectedSplit.confirmedPaid > 0.004 && (
+              <p className="mt-1">
+                ระบบจะบันทึกคืนเงินลูกค้า {money(selectedSplit.confirmedPaid)} บาท ({approving.method})
+              </p>
+            )}
+            {approving?.method === 'เงินสด' &&
+              (approving.kind === 'refund' || (selectedSplit?.confirmedPaid ?? 0) > 0.004) && (
+                <p className="mt-1">เงินสดออกจากลิ้นชักของ {approving.requested_by}</p>
+              )}
+            <p className="mt-1">อนุมัติแล้วย้อนกลับไม่ได้</p>
+          </>
+        }
+        confirmLabel={approving?.kind === 'void' ? 'ยกเลิกบิลนี้' : 'อนุมัติคืนเงิน'}
+        cancelLabel="กลับ"
+        danger
+        loading={Boolean(approving) && busyAction === `decide-${approving?.id}`}
       />
 
       {/* Receipt Print Modal */}

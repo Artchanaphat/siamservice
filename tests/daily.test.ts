@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lastFloats, needsCount, splitQueue, queueOn, visiblePage, keepTyped } from '../src/lib/daily.ts';
+import { closeChanged, lastFloats, needsCount, splitQueue, queueOn, visiblePage, keepTyped } from '../src/lib/daily.ts';
 
 test('เงินทอนตั้งต้นใช้ค่าจากวันปิดยอดล่าสุดของพนักงานคนนั้น', () => {
   const m = lastFloats([
@@ -82,4 +82,12 @@ test('มีคนอื่นบันทึกปิดยอดนี้ไ�
 test('ลิ้นชักที่เพิ่มเองและพิมพ์ยอดแล้วไม่หายไป', () => {
   const out = keepTyped([draft('ค', { countedCash: '10', typedFor: '1|d' }), draft('ง')], [draft('ก')], '1|d');
   assert.deepEqual(out.map((d) => d.staffName), ['ก', 'ค']);
+});
+
+test('เงินสดเข้าหรือออกหลังปิดยอด ต้องบอกให้นับใหม่ ไม่ใช่บอกว่าเงินขาด', () => {
+  const closed = { cash: 1000, cash_out: 200 };
+  assert.equal(closeChanged(closed, 1000, 200), false);
+  assert.equal(closeChanged(closed, 1660, 200), true);
+  assert.equal(closeChanged(closed, 1000, 350), true);
+  assert.equal(closeChanged({ cash: 0.3, cash_out: 0 }, 0.1 + 0.2, 0), false);
 });

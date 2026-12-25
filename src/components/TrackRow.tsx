@@ -107,7 +107,7 @@ export function TrackRow({
 
   return (
     <li className="px-4 py-3 sm:px-5">
-      <div className="grid gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_auto] lg:items-center">
+      <div className="grid gap-x-5 gap-y-2.5 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)_auto] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-base font-bold text-slate-900">

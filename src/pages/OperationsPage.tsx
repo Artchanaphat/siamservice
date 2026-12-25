@@ -904,7 +904,7 @@ export function OperationsPage({
 
   const TABS: Array<{ key: OperationsTab; label: string; icon: typeof ClipboardCheck }> = [
     { key: 'queue', label: 'คิวตรวจสภาพ', icon: ClipboardCheck },
-    { key: 'track', label: 'ติดตามงาน', icon: ClipboardList },
+    { key: 'track', label: 'รถทุกคัน', icon: ClipboardList },
     { key: 'dlt', label: 'งานขนส่ง', icon: Truck },
   ];
   const visibleTabs = TABS.filter((t) => t.key !== 'queue' || queueEnabled);
@@ -914,11 +914,13 @@ export function OperationsPage({
       {/* Header & Tabs */}
       <div className="saas-page-header">
         <div>
-          <h1 className="saas-page-title">งานหน้าร้านและขนส่ง</h1>
+          <h1 className="saas-page-title">ติดตามงาน</h1>
           <p className="saas-page-subtitle">
-            {queueEnabled
-              ? 'คิวตรวจสภาพ ติดตามงาน และงานยื่นขนส่ง'
-              : 'ติดตามงาน ลงผลตรวจสภาพ และงานยื่นขนส่ง'}
+            {activeTab === 'queue'
+              ? 'รถที่รอตรวจวันนี้ ตรวจเสร็จแล้วกดลงผล'
+              : activeTab === 'track'
+                ? 'กดปุ่มสีฟ้าของรถแต่ละคันเพื่อทำขั้นต่อไป'
+                : 'รถที่ต้องยื่นเรื่องกับขนส่งและรอรับป้ายหรือเล่ม'}
           </p>
         </div>
 

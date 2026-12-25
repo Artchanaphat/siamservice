@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
-import { Layout, type NavAlertItem, type TodaySummary } from './components/Layout.tsx';
+import { Layout, type NavAlertItem } from './components/Layout.tsx';
 import { Modal } from './components/Modal.tsx';
 import { DEFAULT_RECEIPT_OPTIONS } from './components/ReceiptPrint.tsx';
 import {
@@ -14,7 +14,6 @@ import {
 import {
   DAY_MS,
   confirmedDebt,
-  confirmedPaid,
   isPaymentPending,
   toIsoDate,
 } from './lib/format.ts';
@@ -209,7 +208,8 @@ export function App() {
   const [initialBillId, setInitialBillId] = useState<number | null>(null);
 
   // Sidebar live summary
-  const [todaySummary, setTodaySummary] = useState<TodaySummary | undefined>(undefined);
+  const [billDraft, setBillDraft] = useState<string | null>(null);
+  const [pendingPrefill, setPendingPrefill] = useState<BillPrefill | null>(null);
   const [alerts, setAlerts] = useState<NavAlertItem[]>([]);
   const [badges, setBadges] = useState<Partial<Record<NavPage, number>>>({});
 
@@ -438,7 +438,8 @@ export function App() {
         const todayIso = toIsoDate(new Date());
         const t0 = new Date(`${todayIso}T00:00:00+07:00`).toISOString();
         const t1 = new Date(new Date(t0).getTime() + DAY_MS).toISOString();
-        const [billsRes, dltRes] = await Promise.all([
+        const isMgr = user!.role === 'owner' || user!.role === 'head';
+        const [billsRes, dltRes, billReqRes, expReqRes] = await Promise.all([
           api
             .from<Bill>('bills')
             .select('id,total,refund_total,status,payments(*)')
@@ -453,29 +454,55 @@ export function App() {
             .eq('branch_id', currentBranch.id)
             .neq('status', 'done')
             .limit(200),
+          isMgr
+            ? api
+                .from<{ id: number }>('bill_requests')
+                .select('id')
+                .eq('branch_id', currentBranch.id)
+                .eq('status', 'pending')
+                .limit(200)
+            : null,
+          isMgr
+            ? api
+                .from<{ id: number }>('exp_requests')
+                .select('id')
+                .eq('branch_id', currentBranch.id)
+                .eq('status', 'pending')
+                .limit(200)
+            : null,
         ]);
         if (!alive) return;
         const todayBills = billsRes.data || [];
-        const paidToday = todayBills.reduce((s, b) => s + confirmedPaid(b), 0);
         const debtCount = todayBills.filter((b) => confirmedDebt(b) > 0.004).length;
         const pendingTransfers = todayBills.reduce(
           (s, b) => s + (b.payments || []).filter(isPaymentPending).length,
           0,
         );
         const dltWaiting = (dltRes.data || []).length;
+        const billReqs = (billReqRes?.data || []).length;
+        const expReqs = (expReqRes?.data || []).length;
 
-        setTodaySummary({
-          billCount: todayBills.length,
-          paidToday,
-          debtCount,
-          dltWaiting,
-          pendingTransfers,
-        });
         setBadges({
           dlt: dltWaiting,
           close: pendingTransfers,
+          income: billReqs,
+          expense: expReqs,
         });
         setAlerts([
+          {
+            key: 'bill-req',
+            label: 'คำขอยกเลิกบิล / คืนเงิน รออนุมัติ',
+            count: billReqs,
+            tone: 'rose',
+            onClick: () => setActivePage('income'),
+          },
+          {
+            key: 'exp-req',
+            label: 'คำขอเบิกรายจ่าย รออนุมัติ',
+            count: expReqs,
+            tone: 'amber',
+            onClick: () => setActivePage('expense'),
+          },
           {
             key: 'pend-tr',
             label: 'เงินโอนรอตรวจสอบ',
@@ -508,6 +535,19 @@ export function App() {
     };
   }, [user, currentBranch, refreshKey]);
 
+  // มีบิลกรอกค้างอยู่ ต้องถามก่อนเปิดบิลให้รถคันอื่น ไม่ทับของเดิมเงียบๆ
+  const startBill = useCallback(
+    (next: BillPrefill) => {
+      if (billDraft) {
+        setPendingPrefill(next);
+        return;
+      }
+      setBillPrefill(next);
+      setActivePage('add');
+    },
+    [billDraft],
+  );
+
   const handleNavigate = useCallback(
     (
       page: NavPage,
@@ -524,11 +564,12 @@ export function App() {
       }
 
       if (opts?.prefillVehicle || opts?.prefillCustomer || opts?.queueId) {
-        setBillPrefill({
+        startBill({
           vehicle: opts.prefillVehicle,
           customer: opts.prefillCustomer,
           queueId: opts.queueId,
         });
+        return;
       }
       if (page === 'backup') {
         setSettingsTab('system');
@@ -537,7 +578,7 @@ export function App() {
       }
       setActivePage(page);
     },
-    [],
+    [startBill],
   );
 
   // Global keyboard shortcuts: F2 -> New Bill, / -> Focus global search
@@ -578,7 +619,7 @@ export function App() {
   }, [user, handleNavigate]);
 
   const handleCopyToNewBill = useCallback((bill: Bill) => {
-    setBillPrefill({
+    startBill({
       vehicle: {
         plate: bill.snapshot?.plate || '',
         province: bill.snapshot?.prov || '',
@@ -593,20 +634,17 @@ export function App() {
         address: bill.snapshot?.addr || '',
       },
     });
-    setActivePage('add');
-  }, []);
+  }, [startBill]);
 
   const handleNewBillForVehicle = useCallback((vehicle: Vehicle, customer?: Customer) => {
-    setBillPrefill({ vehicle, customer });
-    setActivePage('add');
-  }, []);
+    startBill({ vehicle, customer });
+  }, [startBill]);
 
   const handleOpenBillFromQueue = useCallback(
     (vehicle: Partial<Vehicle>, customer?: Partial<Customer>, queueId?: number) => {
-      setBillPrefill({ vehicle, customer, queueId });
-      setActivePage('add');
+      startBill({ vehicle, customer, queueId });
     },
-    [],
+    [startBill],
   );
 
   const handleLogout = async () => {
@@ -615,6 +653,9 @@ export function App() {
     setUser(null);
     setCurrentUserRole(null);
     setLoginMessage(undefined);
+    setBillPrefill(null);
+    setBillDraft(null);
+    setSearchQuery('');
     lastSeqRef.current = 0;
   };
 
@@ -687,22 +728,6 @@ export function App() {
           branches={branches}
           onNavigate={handleNavigate}
           refreshKey={refreshKey}
-        />
-      );
-    }
-
-    if (activePage === 'add' || activePage === 'calc') {
-      return (
-        <NewBillPage
-          user={user}
-          branch={currentBranch}
-          settings={settings}
-          prefill={billPrefill}
-          onClearPrefill={() => setBillPrefill(null)}
-          onBillCreated={() => {
-            bumpRefresh();
-          }}
-          onNavigate={(p) => handleNavigate(p)}
         />
       );
     }
@@ -815,6 +840,8 @@ export function App() {
     );
   };
 
+  const onBillPage = activePage === 'add' || activePage === 'calc';
+
   return (
     <>
       <Layout
@@ -823,12 +850,20 @@ export function App() {
         currentBranch={currentBranch}
         onSelectBranch={user.role === 'owner' ? handleSelectBranch : undefined}
         activePage={activePage}
-        onNavigate={(p) => handleNavigate(p)}
+        onNavigate={(p) => {
+          // คำค้นของหน้าเดิมจะทำให้หน้าใหม่ดูเหมือนข้อมูลหาย
+          setSearchQuery('');
+          handleNavigate(p);
+        }}
         searchValue={searchQuery}
         onSearch={setSearchQuery}
+        onSearchSubmit={(q) => {
+          const searchable = ['income', 'docs', 'inst', 'cust', 'queue', 'track', 'dlt'];
+          if (q.trim() && !searchable.includes(activePage)) setActivePage('cust');
+        }}
         badges={badges}
         alerts={alerts}
-        todaySummary={todaySummary}
+        draftName={billDraft}
         onChangePassword={() => {
           setPwNew('');
           setPwConfirm('');
@@ -843,9 +878,62 @@ export function App() {
             </div>
           }
         >
-          {renderPage()}
+          {/* บิลที่กรอกค้างไว้ยังอยู่เมื่อไปดูหน้าอื่นแล้วกลับมา */}
+          {(onBillPage || billDraft) && (
+            <div hidden={!onBillPage}>
+              <NewBillPage
+                user={user}
+                branch={currentBranch}
+                settings={settings}
+                prefill={billPrefill}
+                onClearPrefill={() => setBillPrefill(null)}
+                onDraftChange={setBillDraft}
+                onBillCreated={() => {
+                  bumpRefresh();
+                }}
+                onNavigate={(p) => handleNavigate(p)}
+              />
+            </div>
+          )}
+          {!onBillPage && renderPage()}
         </Suspense>
       </Layout>
+
+      <Modal
+        open={Boolean(pendingPrefill)}
+        onClose={() => setPendingPrefill(null)}
+        title="มีบิลที่กรอกค้างอยู่"
+        size="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              className="saas-btn-secondary"
+              onClick={() => {
+                setBillPrefill(pendingPrefill);
+                setPendingPrefill(null);
+                setActivePage('add');
+              }}
+            >
+              ทิ้งบิลค้าง เปิดบิลใหม่
+            </button>
+            <button
+              type="button"
+              className="saas-btn-primary"
+              onClick={() => {
+                setPendingPrefill(null);
+                setActivePage('add');
+              }}
+            >
+              กลับไปกรอกบิลค้าง
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-700">
+          บิลของ <b>{billDraft}</b> ยังไม่ได้บันทึก ถ้าเปิดบิลใหม่ตอนนี้ ข้อมูลที่กรอกค้างไว้จะหายไป
+        </p>
+      </Modal>
 
       {/* Change Password Modal */}
       <Modal

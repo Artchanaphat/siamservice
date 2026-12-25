@@ -44,6 +44,7 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
+import { splitTitle } from '../lib/name.ts';
 import { buildPayments, followDue } from '../lib/pay.ts';
 import { calculateTaxBreakdown, recalcBillSummary } from '../lib/tax.ts';
 import { ReceiptPrintModal, makeQrSvg } from '../components/ReceiptPrint.tsx';
@@ -59,6 +60,8 @@ export interface NewBillPageProps {
     queueId?: number;
   } | null;
   onClearPrefill: () => void;
+  /** ชื่อบิลที่กรอกค้าง (null = ฟอร์มว่าง) */
+  onDraftChange?: (name: string | null) => void;
   onBillCreated: (billId: number) => void;
   onNavigate: (page: NavPage) => void;
 }
@@ -171,6 +174,7 @@ export function NewBillPage({
   settings,
   prefill,
   onClearPrefill,
+  onDraftChange,
   onBillCreated,
   onNavigate,
 }: NewBillPageProps) {
@@ -284,6 +288,7 @@ export function NewBillPage({
     () => CAR_TYPES.find(([code]) => code === carType),
     [carType],
   );
+  const [clearArmed, setClearArmed] = useState(false);
   const sizeKind = carTypeMeta?.[2] ?? 'none';
 
   // Live tax breakdown from src/lib/tax.ts
@@ -343,9 +348,22 @@ export function NewBillPage({
     if (!overrides.has('prbFee')) setPrbFeeAmt(fmtInput(taxBreakdown.prbFee));
   }, [taxBreakdown, overrides]);
 
+  // แจ้งว่ามีบิลกรอกค้าง หน้าอื่นจะได้ไม่ทำข้อมูลหาย
+  const draftName =
+    plate.trim() ||
+    firstName.trim() ||
+    ([lastName, tel, cc, weightKg, regDate, taxExp, idCard, address, brand, model, color, note].some((v) => v.trim())
+      ? 'รถที่ยังไม่ใส่ทะเบียน'
+      : null);
+  useEffect(() => {
+    onDraftChange?.(draftName);
+  }, [draftName, onDraftChange]);
+
   // Apply prefill when provided
   useEffect(() => {
     if (!prefill) return;
+    // เริ่มจากฟอร์มว่าง ไม่ให้ข้อมูลรถหรือลูกค้าคนก่อนปนมา
+    resetForm();
     const v = prefill.vehicle;
     const c = prefill.customer;
     if (v) {
@@ -706,12 +724,36 @@ export function NewBillPage({
     idempotencyKeyRef.current = createIdempotencyKey();
   }, [settings.pick_days]);
 
+  const clearForm = () => {
+    if (!clearArmed) {
+      setClearArmed(true);
+      return;
+    }
+    setClearArmed(false);
+    if (prefill) onClearPrefill();
+    resetForm();
+  };
+
   const failAt = (msg: string, fieldId: string) => {
     setErrorMsg(msg);
     const el = document.getElementById(fieldId);
     el?.scrollIntoView({ block: 'center' });
     el?.focus({ preventScroll: true });
   };
+
+  // ช่องที่ระบบต้องใช้คิดยอด ขาดช่องไหนให้บอกชื่อช่อง (รถแต่ละประเภทใช้ไม่เหมือนกัน)
+  const byWeight = sizeKind === 'kg' || sizeKind === 'ev';
+  const sizeLabel = byWeight ? 'น้ำหนักรถ' : 'ขนาดเครื่อง (CC)';
+  const taxAuto = mode === 'full' && wantTax && !overrides.has('tax');
+  const motoPrbAuto = mode === 'full' && wantPrb && isMotoType(carType) && !overrides.has('prb');
+  const needsSizeForAmount =
+    motoPrbAuto || (taxAuto && taxBreakdown.supported && !isMotoType(carType));
+  const missingForTax = [
+    needsSizeForAmount && !(byWeight ? weightKg : cc).trim() ? sizeLabel : '',
+    taxAuto && carType === 'sedan' && !regDate ? 'วันจดทะเบียน' : '',
+    taxAuto && taxBreakdown.supported && !taxExp ? 'วันสิ้นอายุภาษีเดิม' : '',
+  ].filter(Boolean);
+  const taxMissing = taxAuto && numVal(taxAmt) <= 0;
 
   const handleSaveBill = async () => {
     setErrorMsg(null);
@@ -726,6 +768,15 @@ export function NewBillPage({
     }
     if (!firstName.trim()) {
       failAt('กรุณาระบุชื่อลูกค้า', 'nb-name');
+      return;
+    }
+    if (taxMissing) {
+      failAt(
+        missingForTax.length
+          ? `ยังไม่มีค่าภาษี กรุณากรอก${missingForTax.join(', ')} หรือพิมพ์ค่าภาษีเอง ถ้าไม่มีค่าภาษีให้พิมพ์ 0`
+          : 'ยังไม่มีค่าภาษี กรุณาพิมพ์ค่าภาษีเอง ถ้าไม่มีค่าภาษีให้พิมพ์ 0',
+        missingForTax.includes(sizeLabel) ? 'nb-size' : 'nb-tax',
+      );
       return;
     }
     if (summary.total <= 0) {
@@ -744,15 +795,16 @@ export function NewBillPage({
     }
     const pays = built.payments.map((p) => ({ ...p, by_name: user.name }));
 
-    const fullName = `${firstName.trim()}${lastName.trim() ? ` ${lastName.trim()}` : ''}`;
+    const who = splitTitle(prefix.trim() || 'คุณ', firstName.trim());
+    const fullName = `${who.name}${lastName.trim() ? ` ${lastName.trim()}` : ''}`;
     const payload: Record<string, unknown> = {
       client_key: idempotencyKeyRef.current,
       branch_id: branch.id,
       cust_id: customerId,
       queue_id: queueId,
       cust: {
-        prefix: prefix.trim() || 'คุณ',
-        first_name: firstName.trim(),
+        prefix: who.prefix,
+        first_name: who.name,
         last_name: lastName.trim(),
         tel: tel.trim(),
         id_card: idCard.trim(),
@@ -788,7 +840,7 @@ export function NewBillPage({
         snapshot: {
           plate: plate.trim(),
           prov: province.trim() || 'นราธิวาส',
-          prefix: prefix.trim() || 'คุณ',
+          prefix: who.prefix,
           name: fullName,
           tel: tel.trim(),
           addr: address.trim(),
@@ -967,7 +1019,10 @@ export function NewBillPage({
       {/* เลือกงาน: ช่องกรอกด้านล่างจะเหลือเฉพาะที่งานนั้นใช้ */}
       <fieldset className="saas-card mb-3 p-4">
         <legend className="sr-only">เลือกงาน</legend>
-        <div aria-hidden="true" className="saas-label">ลูกค้ามาทำอะไร</div>
+        <div aria-hidden="true" className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-slate-900">
+          <span className="saas-step-badge">1</span>
+          ลูกค้ามาทำอะไร
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
           {JOBS.map((job) => {
             const Icon = job.icon;
@@ -992,73 +1047,6 @@ export function NewBillPage({
         </div>
       </fieldset>
 
-      {/* Smart Autocomplete Search Box */}
-      <div className="relative mb-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchText}
-            onFocus={() => setSearchOpen(true)}
-            onBlur={() => window.setTimeout(() => setSearchOpen(false), 180)}
-            onChange={(e) => {
-              setSearchText(e.target.value);
-              setSearchOpen(true);
-            }}
-            placeholder="ลูกค้าเดิม: พิมพ์ทะเบียน ชื่อ หรือเบอร์โทร"
-            aria-label="ค้นหาลูกค้าเดิม"
-            className="saas-input pl-10 pr-10 shadow-[var(--shadow-card)]"
-          />
-          {searchText && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchText('');
-                setSearchResults([]);
-              }}
-              aria-label="ล้างคำค้นหา"
-              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {searchOpen && searchText.trim().length >= 2 && (
-          <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
-            {searching ? (
-              <div className="px-4 py-3 text-xs text-slate-400">กำลังค้นหา...</div>
-            ) : searchResults.length === 0 ? (
-              <div className="px-4 py-3 text-xs text-slate-500">
-                ไม่พบข้อมูลเดิม — สามารถกรอกข้อมูลลูกค้า/รถใหม่ด้านล่างได้เลย
-              </div>
-            ) : (
-              <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                {searchResults.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      applySearchPick(item);
-                    }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50/70"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold text-slate-900">
-                        {item.label}
-                      </div>
-                      <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
-                    </div>
-                    <span className="saas-badge saas-badge-sky shrink-0">เลือกใช้</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
       {/* Main 2-Column POS Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px]">
         {/* Left: Form Sections */}
@@ -1067,7 +1055,7 @@ export function NewBillPage({
           <section className="saas-card overflow-hidden">
             <div className="saas-section-header">
               <div className="flex items-center gap-2.5">
-                <span className="saas-step-badge">1</span>
+                <span className="saas-step-badge">2</span>
                 <h2 className="text-sm font-semibold text-slate-900">ข้อมูลรถและลูกค้า</h2>
               </div>
               {customerId && (
@@ -1079,6 +1067,74 @@ export function NewBillPage({
             </div>
 
             <div className="p-4 sm:p-5">
+              {/* ลูกค้าเดิม: เลือกแล้วเติมช่องด้านล่างให้ครบ */}
+              <div className="relative mb-4 border-b border-slate-100 pb-4">
+                <label htmlFor="nb-find" className="saas-label">เคยมาแล้ว ค้นหาได้เลย</label>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="nb-find"
+                    type="text"
+                    value={searchText}
+                    onFocus={() => setSearchOpen(true)}
+                    onBlur={() => window.setTimeout(() => setSearchOpen(false), 180)}
+                    onChange={(e) => {
+                      setSearchText(e.target.value);
+                      setSearchOpen(true);
+                    }}
+                    placeholder="พิมพ์ทะเบียน ชื่อ หรือเบอร์โทร"
+                    className="saas-input pl-10 pr-10"
+                  />
+                  {searchText && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchText('');
+                        setSearchResults([]);
+                      }}
+                      aria-label="ล้างคำค้นหา"
+                      className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {searchOpen && searchText.trim().length >= 2 && (
+                  <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
+                    {searching ? (
+                      <div className="px-4 py-3 text-xs text-slate-400">กำลังค้นหา...</div>
+                    ) : searchResults.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-slate-500">
+                        ไม่พบข้อมูลเดิม — สามารถกรอกข้อมูลลูกค้า/รถใหม่ด้านล่างได้เลย
+                      </div>
+                    ) : (
+                      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                        {searchResults.map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              applySearchPick(item);
+                            }}
+                            className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50/70"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-semibold text-slate-900">
+                                {item.label}
+                              </div>
+                              <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
+                            </div>
+                            <span className="saas-badge saas-badge-sky shrink-0">เลือกใช้</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 sm:gap-3.5 2xl:grid-cols-4">
                 <div>
                   <label className="saas-label">
@@ -1158,6 +1214,11 @@ export function NewBillPage({
                       type="text"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
+                      onBlur={() => {
+                        const fixed = splitTitle(prefix, firstName);
+                        setPrefix(fixed.prefix);
+                        setFirstName(fixed.name);
+                      }}
                       id="nb-name"
                       aria-label="ชื่อ"
                       placeholder="ชื่อ"
@@ -1174,7 +1235,7 @@ export function NewBillPage({
                   </div>
                 </div>
 
-                <div className="col-span-2 sm:col-span-1">
+                <div className={mode === 'full' && needSize && sizeKind !== 'none' ? '' : 'col-span-2 sm:col-span-1'}>
                   <label className="saas-label">เบอร์โทร</label>
                   <input
                     type="tel"
@@ -1184,16 +1245,16 @@ export function NewBillPage({
                     className="saas-input"
                   />
                 </div>
-              </div>
 
               {/* Full mode: CC/Weight + Reg Date + Tax Exp inline */}
               {mode === 'full' && (needSize || needRegDate) && (
-                <div className="mt-4 grid grid-cols-1 gap-3.5 border-t border-slate-100 pt-4 sm:grid-cols-2 2xl:grid-cols-3">
+                <>
                   {needSize && (sizeKind === 'cc' || sizeKind === 'moto' || sizeKind === 'evmoto') && (
                     <div>
-                      <label className="saas-label">ขนาดเครื่องยนต์ (CC)</label>
+                      <label className="saas-label">ขนาดเครื่อง (CC)</label>
                       <input
                         type="number"
+                        id="nb-size"
                         inputMode="numeric"
                         value={cc}
                         onChange={(e) => setCc(e.target.value)}
@@ -1208,6 +1269,7 @@ export function NewBillPage({
                       <label className="saas-label">น้ำหนักรถ (กก.)</label>
                       <input
                         type="number"
+                        id="nb-size"
                         inputMode="numeric"
                         value={weightKg}
                         onChange={(e) => setWeightKg(e.target.value)}
@@ -1218,20 +1280,21 @@ export function NewBillPage({
                   )}
 
                   {needRegDate && (
-                    <div>
+                    <div className="col-span-2 sm:col-span-1">
                       <label className="saas-label">วันจดทะเบียน</label>
                       <ThaiDateInput value={regDate} onChange={setRegDate} clearable />
                     </div>
                   )}
 
                   {wantTax && (
-                    <div>
+                    <div className="col-span-2 sm:col-span-1">
                       <label className="saas-label">วันสิ้นอายุภาษีเดิม</label>
                       <ThaiDateInput value={taxExp} onChange={setTaxExp} clearable />
                     </div>
                   )}
-                </div>
+                </>
               )}
+              </div>
 
               {/* Collapsible Optional Details Drawer */}
               <div className="mt-4 border-t border-slate-100 pt-3">
@@ -1316,11 +1379,11 @@ export function NewBillPage({
           <section className="saas-card overflow-hidden">
             <div className="saas-section-header">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="saas-step-badge">2</span>
+                <span className="saas-step-badge">3</span>
                 <h2 className="text-sm font-semibold text-slate-900">
-                  {mode === 'insp' ? 'ค่าตรวจสภาพรถ (ตรอ.)' : 'บริการและคำนวณภาษี'}
+                  {mode === 'insp' ? 'ค่าบริการ' : 'ค่าบริการ'}
                 </h2>
-                {taxBreakdown.note && (
+                {taxBreakdown.note && missingForTax.length === 0 && (
                   <span className="inline-flex items-start gap-1.5 text-xs text-slate-600">
                     <Calculator className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
                     {taxBreakdown.note}
@@ -1441,6 +1504,12 @@ export function NewBillPage({
                     </div>
                   )}
 
+                  {missingForTax.length > 0 && (
+                    <p className="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">
+                      กรอก{missingForTax.join(', ')} ในข้อ 2 แล้วระบบจะคิดยอดให้ถูกต้อง
+                    </p>
+                  )}
+
                   {/* Primary Fee Grid */}
                   <div className="grid grid-cols-2 gap-3 empty:hidden sm:grid-cols-3">
                     {showTaxFees && (
@@ -1449,6 +1518,7 @@ export function NewBillPage({
                       <label className="saas-label">ค่าภาษีรถ</label>
                       <input
                         type="text"
+                        id="nb-tax"
                         inputMode="decimal"
                         value={taxAmt}
                         onChange={(e) => setManualField('tax', setTaxAmt, e.target.value)}
@@ -1754,7 +1824,7 @@ export function NewBillPage({
           <section className="saas-card overflow-hidden">
             <div className="saas-section-header">
               <div className="flex items-center gap-2.5">
-                <span className="saas-step-badge">3</span>
+                <span className="saas-step-badge">4</span>
                 <h2 className="text-sm font-semibold text-slate-900">รับชำระเงิน</h2>
               </div>
             </div>
@@ -2011,10 +2081,11 @@ export function NewBillPage({
                   <button
                     type="button"
                     disabled={submitting}
-                    onClick={resetForm}
-                    className="saas-btn-secondary min-h-[40px] flex-1 text-xs"
+                    onClick={clearForm}
+                    onBlur={() => setClearArmed(false)}
+                    className={`saas-btn-secondary min-h-[44px] flex-1 text-xs ${clearArmed ? 'border-rose-300 text-rose-700' : ''}`}
                   >
-                    ล้างฟอร์ม
+                    {clearArmed ? 'กดอีกครั้งเพื่อล้าง' : 'ล้างฟอร์ม'}
                   </button>
                   <button
                     type="button"

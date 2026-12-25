@@ -17,6 +17,18 @@ export function needsCount(expectedCash: number, counted: string): boolean {
   return Math.abs(expectedCash) > 0.004 && counted.trim() === '';
 }
 
+/** มีเงินสดเข้าหรือออกหลังปิดยอดไปแล้ว ยอดที่นับไว้จึงเทียบกับยอดปัจจุบันไม่ได้ */
+export function closeChanged(
+  closed: { cash: number; cash_out: number },
+  cashNow: number,
+  outNow: number,
+): boolean {
+  return (
+    Math.abs((Number(closed.cash) || 0) - cashNow) > 0.004 ||
+    Math.abs((Number(closed.cash_out) || 0) - outNow) > 0.004
+  );
+}
+
 /** แยกคิวเป็นคันที่ต้องทำต่อ กับคันที่ตรวจเสร็จแล้ว */
 export function splitQueue<
   T extends { status: string; created_at: string; finished_at?: string | null },

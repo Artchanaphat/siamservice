@@ -194,7 +194,7 @@ export function PaymentModal({
       const res = await api.bills.addPayments(bill.id, payments, idempotencyKey);
       if (res.error) {
         setErrorMsg(
-          `${friendlyErr(res.error)} — ยังไม่ได้รับเงินเข้าระบบ กดยืนยันอีกครั้งได้โดยไม่บันทึกซ้ำ`,
+          `${friendlyErr(res.error)} — กดยืนยันรับชำระเงินอีกครั้งได้ ระบบจะไม่บันทึกซ้ำ`,
         );
         return;
       }
@@ -204,7 +204,7 @@ export function PaymentModal({
       onClose();
     } catch (err) {
       setErrorMsg(
-        `${friendlyErr(err)} — ยังไม่ได้รับเงินเข้าระบบ กดยืนยันอีกครั้งได้โดยไม่บันทึกซ้ำ`,
+        `${friendlyErr(err)} — กดยืนยันรับชำระเงินอีกครั้งได้ ระบบจะไม่บันทึกซ้ำ`,
       );
     } finally {
       setSubmitting(false);
@@ -255,7 +255,7 @@ export function PaymentModal({
     <Modal
       open={open}
       onClose={submitting ? () => {} : onClose}
-      title="รับชำระยอดค้าง"
+      title={split.debt > 0.004 ? 'รับชำระยอดค้าง' : pendingTransfers.length > 0 ? 'ตรวจเงินโอน' : 'ชำระเงินครบแล้ว'}
       subtitle={`${snap.plate || '–'} ${snap.prov || ''} · ${snap.name || ''}`}
       size="md"
       closeOnBackdrop={!submitting}
@@ -304,7 +304,7 @@ export function PaymentModal({
               </span>
               <span className="text-slate-300">·</span>
               <span>
-                ชำระแล้ว <b className="font-semibold text-emerald-700">{money(split.paid)}</b>
+                {split.pendingTransfer > 0.004 ? 'รับแล้ว (รวมโอนรอตรวจ)' : 'ชำระแล้ว'} <b className="font-semibold text-emerald-700">{money(split.paid)}</b>
               </span>
             </div>
           </div>

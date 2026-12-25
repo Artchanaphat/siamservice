@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -36,10 +36,10 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
-import { keepTyped, lastFloats, needsCount } from '../lib/daily.ts';
+import { closeChanged, keepTyped, lastFloats, needsCount } from '../lib/daily.ts';
 import { monthMoney } from '../lib/owner-money.ts';
 import type { CloseRow, LiveRow } from '../lib/owner-check.ts';
-import { Modal } from '../components/Modal.tsx';
+import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { OwnerDayCheck, type PendingTransfer } from '../components/OwnerDayCheck.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 
@@ -68,6 +68,8 @@ interface StaffDrawerDraft {
   countedCash: string;
   note: string;
   closedRow: CashClose | null;
+  /** เงินสดเข้าออกเพิ่มหลังปิดยอด ต้องนับใหม่ */
+  changed?: boolean;
   /** สาขาและวันที่ของยอดที่พิมพ์ค้างไว้และยังไม่บันทึก */
   typedFor?: string;
 }
@@ -271,11 +273,9 @@ export function FinancePage({
   const [drawerDrafts, setDrawerDrafts] = useState<StaffDrawerDraft[]>([]);
   const [pendingTransfers, setPendingTransfers] = useState<Payment[]>([]);
   const [closeAck, setCloseAck] = useState<CloseAck | null>(null);
-  const [ackNote, setAckNote] = useState('');
   /** ลิ้นชักที่ปิดแล้วแต่กดเปิดดูหรือแก้อยู่ (สาขา|วันที่|ชื่อ) */
   const [openClosed, setOpenClosed] = useState<string[]>([]);
   const [savingStaff, setSavingStaff] = useState<string | null>(null);
-  const [acking, setAcking] = useState(false);
   const [extraStaffName, setExtraStaffName] = useState('');
 
   // --- TAB 2: EXPENSE & REQUESTS ---
@@ -285,9 +285,23 @@ export function FinancePage({
   const [expRequests, setExpRequests] = useState<ExpRequest[]>([]);
   const [expLoading, setExpLoading] = useState(false);
   const [expModalOpen, setExpModalOpen] = useState(false);
+  /** รายการเงินที่กำลังจะลบ ต้องยืนยันก่อนเสมอ */
+  const [deleting, setDeleting] = useState<{ text: string; run: () => Promise<void> } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  /** กันกดบันทึกซ้ำก่อนที่ปุ่มจะถูกปิด */
+  const busyRef = useRef(false);
+  const once = async (run: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await run();
+    } finally {
+      busyRef.current = false;
+    }
+  };
   const [expForm, setExpForm] = useState({
     date: todayIso,
-    category: settings.exp_cats[0] || 'อื่นๆ',
+    category: '',
     amount: '',
     paid_from: 'drawer',
     drawer_staff: user.name,
@@ -425,7 +439,6 @@ export function FinancePage({
       const pend = pays.filter((p) => p.kind === 'pay' && !p.verified && !p.rejected);
       setPendingTransfers(pend);
       setCloseAck(ackRes.data || null);
-      setAckNote(ackRes.data?.ack_note || '');
 
       const verifiedPays = pays.filter((p) => p.kind === 'refund' || Boolean(p.verified));
       const closes = ccRes.data || [];
@@ -471,7 +484,8 @@ export function FinancePage({
       const drafts: StaffDrawerDraft[] = [...staffNames].sort().map((staffName) => {
         const p = payByStaff.get(staffName) || { cash: 0, transfer: 0, card: 0, other: 0 };
         const closed = closeMap.get(staffName) || null;
-        const outAmt = closed ? Number(closed.cash_out) || 0 : outByStaff.get(staffName) || 0;
+        const outAmt = outByStaff.get(staffName) || 0;
+        const changed = Boolean(closed) && closeChanged(closed!, p.cash, outAmt);
         return {
           staffName,
           cash: p.cash,
@@ -483,9 +497,11 @@ export function FinancePage({
             ? String(closed.float_cash ?? 0)
             : String(floats.get(staffName)?.amount ?? 0),
           countedCash:
-            closed && closed.counted_cash != null ? String(closed.counted_cash) : '',
+            // ยอดเปลี่ยนหลังปิด ตัวเลขที่นับไว้เดิมใช้ไม่ได้แล้ว
+            closed && !changed && closed.counted_cash != null ? String(closed.counted_cash) : '',
           note: closed?.note || '',
           closedRow: closed,
+          changed,
         };
       });
       setDrawerDrafts((prev) => keepTyped(prev, drafts, `${branch.id}|${closeDate}`));
@@ -628,26 +644,6 @@ export function FinancePage({
     }
   };
 
-  const handleAckClose = async () => {
-    if (!branch || !isOwner) return;
-    setAcking(true);
-    try {
-      const res = await api.rpc('ack_close', {
-        p_branch: branch.id,
-        p_day: closeDate,
-        p_note: ackNote.trim(),
-      });
-      if (res.error) throw new Error(res.error.message);
-      onNotify('รับทราบปิดยอดประจำวันเรียบร้อย', 'success');
-      onDataChanged();
-      void loadCloseData();
-    } catch (err) {
-      onNotify(friendlyErr(err, 'รับทราบปิดยอดไม่สำเร็จ'), 'error');
-    } finally {
-      setAcking(false);
-    }
-  };
-
   const handleAddStaffDrawer = () => {
     const name = extraStaffName.trim();
     if (!name) return;
@@ -680,6 +676,10 @@ export function FinancePage({
     const amt = Number(expForm.amount);
     if (!amt || amt <= 0) {
       onNotify('กรุณากรอกจำนวนเงินที่ถูกต้อง', 'error');
+      return;
+    }
+    if (!expForm.category) {
+      onNotify('กรุณาเลือกหมวดหมู่รายจ่าย', 'error');
       return;
     }
     if (isMgr && expForm.paid_from === 'drawer' && !expForm.drawer_staff.trim()) {
@@ -717,7 +717,7 @@ export function FinancePage({
       setExpModalOpen(false);
       setExpForm({
         date: todayIso,
-        category: settings.exp_cats[0] || 'อื่นๆ',
+        category: '',
         amount: '',
         paid_from: 'drawer',
         drawer_staff: user.name,
@@ -950,10 +950,10 @@ export function FinancePage({
   };
 
   const TABS: Array<{ key: FinanceTab; label: string; icon: typeof Wallet; ownerOnly?: boolean }> = [
-    { key: 'close', label: 'ปิดยอดประจำวัน', icon: Wallet },
-    { key: 'expense', label: 'รายจ่าย & คำขอเบิก', icon: Banknote },
-    { key: 'remit', label: 'ส่งเงิน & เบิกเงินสด', icon: Landmark },
-    { key: 'owner', label: 'ตรวจเงิน (เจ้าของ)', icon: Crown, ownerOnly: true },
+    { key: 'close', label: 'ปิดยอด', icon: Wallet },
+    { key: 'expense', label: 'รายจ่าย', icon: Banknote },
+    { key: 'remit', label: 'ส่งเงิน / นำเงินออก', icon: Landmark },
+    { key: 'owner', label: 'ตรวจเงิน', icon: Crown, ownerOnly: true },
   ];
 
   const visibleTabs = TABS.filter((t) => !t.ownerOnly || isOwner);
@@ -989,6 +989,14 @@ export function FinancePage({
   const closeScope = `${branch?.id}|${closeDate}`;
   const waitingDrawers = drawerDrafts.filter((d) => !d.closedRow);
   const closedDrawers = drawerDrafts.filter((d) => d.closedRow);
+  const ackStale =
+    closeAck !== null &&
+    (drawerDrafts.some((d) => (d.closedRow ? d.changed : d.cash || d.cashOut)) ||
+      closedDrawers.some(
+        (d) =>
+          new Date(d.closedRow!.updated_at || d.closedRow!.created_at || 0).getTime() >
+          new Date(closeAck.ack_at).getTime(),
+      ));
 
   /** ใบนับเงินของลิ้นชักหนึ่งใบ ใช้ทั้งใบที่ยังไม่ปิดและใบที่กดแก้ */
   const renderDrawer = (d: StaffDrawerDraft) => {
@@ -1138,11 +1146,16 @@ export function FinancePage({
           </div>
 
           {!isLocked && (
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+            {!isMgr && (
+              <p className="min-w-0 flex-1 basis-52 text-sm text-slate-600">
+                กดเมื่อรับเงินคันสุดท้ายของวันแล้ว ปิดแล้วแก้เองไม่ได้ ต้องให้หัวหน้าแก้
+              </p>
+            )}
             <button
               type="button"
               disabled={isLocked || savingStaff === d.staffName}
-              onClick={() => void handleSaveClose(d)}
+              onClick={() => void once(() => handleSaveClose(d))}
               className="saas-btn-primary w-full sm:w-auto"
             >
               {savingStaff === d.staffName
@@ -1162,9 +1175,15 @@ export function FinancePage({
       {/* Header & Tabs */}
       <div className="saas-page-header">
         <div>
-          <h1 className="saas-page-title">การเงินและบัญชีร้าน</h1>
+          <h1 className="saas-page-title">{activeTab === 'owner' ? 'ตรวจเงิน' : 'ปิดยอดและการเงิน'}</h1>
           <p className="saas-page-subtitle">
-            ปิดยอดเงินสดแยกรายพนักงาน รายจ่าย เงินนำส่ง และตรวจเงินทุกสาขา
+            {activeTab === 'close'
+              ? 'นับเงินในลิ้นชัก กรอกยอดที่นับได้ แล้วกดบันทึก'
+              : activeTab === 'expense'
+                ? 'เงินที่ร้านจ่ายออกไป และคำขอที่รอหัวหน้าอนุมัติ'
+                : activeTab === 'remit'
+                  ? 'เงินสดที่ส่งให้เจ้าของ หรือนำออกจากร้าน'
+                  : 'ดูว่าใครเงินขาดหรือเกิน แล้วกดรับรองยอด'}
           </p>
         </div>
 
@@ -1275,12 +1294,17 @@ export function FinancePage({
               </div>
             </section>
           ) : (
-            closedDrawers.length > 0 && (
+            closedDrawers.length > 0 &&
+            (closedDrawers.some((d) => d.changed) ? (
+              <p className="text-base font-semibold text-amber-800">
+                มีเงินเข้าหรือออกหลังปิดยอด ต้องนับใหม่ {closedDrawers.filter((d) => d.changed).length} คน
+              </p>
+            ) : (
               <p className="flex items-center gap-2 text-base font-semibold text-emerald-700">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
                 ปิดยอดครบทุกคนแล้ว
               </p>
-            )
+            ))
           )}
 
           {/* ปิดแล้ว: เหลือแถวเดียว กดแก้เมื่อจำเป็น */}
@@ -1312,10 +1336,14 @@ export function FinancePage({
                         </div>
                         <div
                           className={`text-right text-sm font-semibold tabular-nums md:order-3 ${
-                            diff === null ? 'text-slate-600' : even ? 'text-emerald-700' : 'text-rose-700'
+                            d.changed
+                              ? 'text-amber-800'
+                              : diff === null ? 'text-slate-600' : even ? 'text-emerald-700' : 'text-rose-700'
                           }`}
                         >
-                          {diff === null
+                          {d.changed
+                            ? 'ต้องนับใหม่'
+                            : diff === null
                             ? 'ไม่ได้นับเงิน'
                             : even
                               ? 'ตรงยอดพอดี'
@@ -1328,6 +1356,13 @@ export function FinancePage({
                           <span className="whitespace-nowrap">
                             นับได้ {row.counted_cash == null ? '–' : money(Number(row.counted_cash))}
                           </span>
+                          {d.changed && (
+                            <div className="text-sm text-amber-800">
+                              {isMgr
+                                ? 'มีเงินสดเข้าหรือออกหลังปิดยอด กด "แก้" แล้วกรอกยอดที่นับใหม่'
+                                : 'มีเงินสดเข้าหรือออกหลังปิดยอด นับเงินใหม่แล้วแจ้งหัวหน้าให้แก้ยอด'}
+                            </div>
+                          )}
                           {row.note && (
                             <div className="text-xs [overflow-wrap:anywhere]">{row.note}</div>
                           )}
@@ -1349,7 +1384,9 @@ export function FinancePage({
                                         ...x,
                                         floatCash: String(row.float_cash ?? 0),
                                         countedCash:
-                                          row.counted_cash != null ? String(row.counted_cash) : '',
+                                          !x.changed && row.counted_cash != null
+                                            ? String(row.counted_cash)
+                                            : '',
                                         note: row.note || '',
                                         typedFor: undefined,
                                       }
@@ -1371,44 +1408,24 @@ export function FinancePage({
             </section>
           )}
 
-          {/* Owner Ack Panel */}
-          <div className="saas-card p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">การรับทราบปิดยอด (เจ้าของร้าน)</h2>
-                {closeAck ? (
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4" />
-                    รับทราบแล้วโดย {closeAck.ack_by} เมื่อ {formatDateTimeThai(closeAck.ack_at)}
-                    {closeAck.ack_note ? ` · "${closeAck.ack_note}"` : ''}
-                  </p>
-                ) : (
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    ยังไม่ได้รับทราบปิดยอดสำหรับวันที่ {formatDateThai(closeDate)}
-                  </p>
-                )}
-              </div>
-
-              {isOwner && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={ackNote}
-                    onChange={(e) => setAckNote(e.target.value)}
-                    placeholder="บันทึกเพิ่มเติมของเจ้าของ..."
-                    className="saas-input w-56"
-                  />
-                  <button
-                    type="button"
-                    disabled={acking}
-                    onClick={() => void handleAckClose()}
-                    className="saas-btn-success min-h-[40px] px-4 text-xs"
-                  >
-                    {acking ? 'กำลังบันทึก...' : closeAck ? 'อัปเดตรับทราบ' : 'รับทราบปิดยอด'}
-                  </button>
-                </div>
-              )}
-            </div>
+          {/* สถานะรับรองของเจ้าของ: กดรับรองได้ที่เดียวคือหน้าตรวจเงิน ซึ่งตรวจความครบให้ก่อน */}
+          <div className="saas-card px-4 py-3 text-sm sm:px-5">
+            <span className="font-semibold text-slate-900">เจ้าของรับรองยอด: </span>
+            {!closeAck ? (
+              <span className="text-slate-600">
+                ยังไม่ได้รับรอง{isOwner ? ' กดรับรองได้ที่เมนู "ตรวจเงิน"' : ''}
+              </span>
+            ) : ackStale ? (
+              <span className="text-amber-800">
+                ยอดเปลี่ยนหลังรับรอง ต้องตรวจอีกครั้ง
+                {isOwner ? 'ที่เมนู "ตรวจเงิน"' : ''}
+              </span>
+            ) : (
+              <span className="text-emerald-700 [overflow-wrap:anywhere]">
+                {closeAck.ack_by} รับรองแล้ว {formatDateTimeThai(closeAck.ack_at)}
+                {closeAck.ack_note ? ` · หมายเหตุ: ${closeAck.ack_note}` : ''}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -1474,16 +1491,6 @@ export function FinancePage({
                   <span className="saas-badge saas-badge-slate">0 รายการ</span>
                 )}
               </div>
-              {!isMgr && (
-                <button
-                  type="button"
-                  onClick={() => setExpModalOpen(true)}
-                  className="saas-btn-secondary min-h-[40px] px-3 py-1.5 text-xs font-semibold text-sky-700"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  ส่งคำขอเบิกจ่าย
-                </button>
-              )}
             </div>
 
             {pendingExpReqs.length === 0 ? (
@@ -1509,7 +1516,11 @@ export function FinancePage({
                         {r.note ? ` · ${r.note}` : ''}
                       </div>
                     </div>
-                    {isMgr ? (
+                    {user.role === 'head' && r.req_uid === user.uid ? (
+                      <span className="text-xs text-slate-600">
+                        อนุมัติคำขอของตัวเองไม่ได้ รอเจ้าของร้านอนุมัติ
+                      </span>
+                    ) : isMgr ? (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1605,9 +1616,14 @@ export function FinancePage({
                         <td className="text-right">
                           <button
                             type="button"
-                            onClick={() => void handleDeleteExpense(e.id)}
+                            onClick={() =>
+                              setDeleting({
+                                text: `รายจ่าย ${e.category} ${money(e.amount)} บาท วันที่ ${formatDateThai(e.exp_date)}`,
+                                run: () => handleDeleteExpense(e.id),
+                              })
+                            }
                             aria-label="ลบรายจ่าย"
-                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-2.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1706,9 +1722,14 @@ export function FinancePage({
                         {isMgr && (
                           <button
                             type="button"
-                            onClick={() => void handleDeleteRemit(r.id)}
+                            onClick={() =>
+                              setDeleting({
+                                text: `เงินนำส่ง ${money(r.amount)} บาท วันที่ ${formatDateThai(r.remit_date)}`,
+                                run: () => handleDeleteRemit(r.id),
+                              })
+                            }
                             aria-label="ลบเงินนำส่ง"
-                            className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-2.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1758,9 +1779,14 @@ export function FinancePage({
                         {isMgr && (
                           <button
                             type="button"
-                            onClick={() => void handleDeleteCashOut(o.id)}
+                            onClick={() =>
+                              setDeleting({
+                                text: `เงินสดที่นำออก ${money(o.amount)} บาท วันที่ ${formatDateThai(o.out_date)}`,
+                                run: () => handleDeleteCashOut(o.id),
+                              })
+                            }
                             aria-label="ลบรายการนำเงินสดออก"
-                            className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-lg p-2.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1988,7 +2014,10 @@ export function FinancePage({
           </>
         }
       >
-        <form id="exp-form" onSubmit={handleSubmitExpense} className="space-y-3.5">
+        <form noValidate id="exp-form" onSubmit={(e) => {
+            e.preventDefault();
+            void once(() => handleSubmitExpense(e));
+          }} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="saas-label">วันที่</label>
@@ -2012,12 +2041,16 @@ export function FinancePage({
           </div>
 
           <div>
-            <label className="saas-label">หมวดหมู่</label>
+            <label className="saas-label">หมวดหมู่ *</label>
             <select
+              required
               value={expForm.category}
               onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}
               className="saas-select"
             >
+              <option value="" disabled>
+                เลือกหมวดหมู่
+              </option>
               {(settings.exp_cats.length ? settings.exp_cats : ['ค่าน้ำมัน', 'ค่าอุปกรณ์', 'ค่าอาหาร', 'อื่นๆ']).map(
                 (c) => (
                   <option key={c} value={c}>
@@ -2108,7 +2141,10 @@ export function FinancePage({
         }
       >
         {decideModal && (
-          <form id="decide-exp-form" onSubmit={handleDecideExpRequest} className="space-y-3.5">
+          <form noValidate id="decide-exp-form" onSubmit={(e) => {
+            e.preventDefault();
+            void once(() => handleDecideExpRequest(e));
+          }} className="space-y-3.5">
             {decideModal.approve && (
               <>
                 <div>
@@ -2189,7 +2225,10 @@ export function FinancePage({
           </>
         }
       >
-        <form id="remit-form" onSubmit={handleSaveRemit} className="space-y-3.5">
+        <form noValidate id="remit-form" onSubmit={(e) => {
+            e.preventDefault();
+            void once(() => handleSaveRemit(e));
+          }} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="saas-label">วันที่</label>
@@ -2311,7 +2350,10 @@ export function FinancePage({
           </>
         }
       >
-        <form id="cashout-form" onSubmit={handleSaveCashOut} className="space-y-3.5">
+        <form noValidate id="cashout-form" onSubmit={(e) => {
+            e.preventDefault();
+            void once(() => handleSaveCashOut(e));
+          }} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="saas-label">วันที่</label>
@@ -2407,6 +2449,31 @@ export function FinancePage({
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        onConfirm={() =>
+          once(async () => {
+            if (!deleting) return;
+            setDeleteBusy(true);
+            await deleting.run();
+            setDeleteBusy(false);
+            setDeleting(null);
+          })
+        }
+        title="ลบรายการนี้หรือไม่"
+        message={
+          <>
+            <p className="font-semibold text-slate-900">{deleting?.text}</p>
+            <p className="mt-1">ลบแล้วเรียกคืนไม่ได้ และยอดปิดของวันนั้นจะเปลี่ยน</p>
+          </>
+        }
+        confirmLabel="ลบรายการ"
+        cancelLabel="ไม่ลบ"
+        danger
+        loading={deleteBusy}
+      />
     </div>
   );
 }
