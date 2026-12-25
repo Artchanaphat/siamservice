@@ -20,6 +20,7 @@ export type NavPage =
   | 'home'
   | 'owner'
   | 'report'
+  | 'books'
   | 'add'
   | 'queue'
   | 'track'
@@ -462,6 +463,8 @@ export interface AppSettings {
   rc: ReceiptOptions;
   /** อัตราค่าคอมประกัน (รูปแบบเดียวกับระบบเดิม) */
   comm?: { basis?: 'net' | 'gross'; def: [number, number]; co: Record<string, [number | null, number | null]> };
+  /** หน้าบัญชี: ยอดยกมาแยกสาขา (key = branch id) */
+  books?: { open?: Record<string, { cash?: number; bank?: number }> };
 }
 
 export type QueryOp = 'select' | 'insert' | 'upsert' | 'update' | 'delete';

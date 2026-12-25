@@ -47,6 +47,7 @@ const OperationsPage = page(() => import('./pages/OperationsPage.tsx').then((m) 
 const FinancePage = page(() => import('./pages/FinancePage.tsx').then((m) => m.FinancePage));
 const SmsPage = page(() => import('./pages/SmsPage.tsx').then((m) => m.SmsPage));
 const ReportPage = page(() => import('./pages/ReportPage.tsx').then((m) => m.ReportPage));
+const BooksPage = page(() => import('./pages/BooksPage.tsx').then((m) => m.BooksPage));
 const SettingsPage = page(() => import('./pages/SettingsPage.tsx').then((m) => m.SettingsPage));
 
 const BRANCH_STORAGE_KEY = 'siam-branch-id';
@@ -866,6 +867,22 @@ export function App() {
             setSettings(next);
             writeBootCache({ user, branches, settings: next });
           }}
+        />
+      );
+    }
+
+    if (activePage === 'books' && user.role === 'owner') {
+      return (
+        <BooksPage
+          branches={branches}
+          settings={settings}
+          refreshKey={refreshKey}
+          userName={user.name}
+          onSettingsUpdated={(next) => {
+            setSettings(next);
+            writeBootCache({ user, branches, settings: next });
+          }}
+          onNotify={notify}
         />
       );
     }

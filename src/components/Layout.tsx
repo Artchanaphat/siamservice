@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bell,
   BarChart3,
+  BookOpen,
   Building2,
   Check,
   ChevronDown,
@@ -112,6 +113,14 @@ const NAV_ITEMS: NavDef[] = [
     ownerOnly: true,
     group: 'daily',
     matchPages: ['report'],
+  },
+  {
+    page: 'books',
+    label: 'บัญชี',
+    icon: BookOpen,
+    ownerOnly: true,
+    group: 'daily',
+    matchPages: ['books'],
   },
   {
     page: 'income',

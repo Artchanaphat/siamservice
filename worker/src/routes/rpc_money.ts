@@ -232,6 +232,77 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
     return { rows: rows.slice(0, 5000), more: rows.length > 5000 };
   },
 
+  // หน้าบัญชี: กำไรขาดทุน เงินเข้าออก/คงเหลือ ยอดค้างนำส่ง ลูกหนี้ ตรวจยอดรายวัน และสมุดรายการให้นักบัญชี
+  async books(env, u, { p_from, p_to, p_pfrom, p_pto, p_branch, p_pass }) {
+    owner(u);
+    if (![p_from, p_to, p_pfrom, p_pto].every(isDay) || p_from > p_to) fail('ช่วงเวลาไม่ถูกต้อง');
+    const [t0] = dayRange(p_from);
+    const [, t1] = dayRange(p_to);
+    const [pt0] = dayRange(p_pfrom);
+    const [, pt1] = dayRange(p_pto);
+    const br = p_branch == null ? null : +p_branch;
+    const pass = pj(Array.isArray(p_pass) ? p_pass : []);
+    const BR = `branch_id in (select id from branches where ? is null or id=?)`;
+    const BBR = `bi.${BR}`;
+    const IT = `json_extract(it.value,'$[0]')`;
+    const IA = `json_extract(it.value,'$[1]')`;
+    const PD = `left join (select bill_id,sum(case when kind='refund' then -amount when verified=1 and rejected=0 then amount else 0 end) paid from payments group by bill_id) p on p.bill_id=bi.id`;
+    const PAYOK = `(kind='refund' or (verified=1 and rejected=0))`;
+    const itemsOf = (a: string, z: string) =>
+      all(env, `select ${IT} label,sum(${IA}) amt from bills bi,json_each(bi.items) it where ${BBR} and bi.status<>'void' and bi.bill_at>=? and bi.bill_at<? and ${IA}>0 group by 1`, br, br, a, z);
+    const billsOf = (a: string, z: string) =>
+      one(env, `select count(*) n,coalesce(sum(discount),0) disc,coalesce(sum(refund_total),0) refund,coalesce(sum(total-refund_total),0) net from bills bi where ${BBR} and status<>'void' and bill_at>=? and bill_at<?`, br, br, a, z);
+    const expOf = (a: string, z: string) =>
+      all(env, `select category,sum(amount) amt,count(*) n from expenses where ${BR} and exp_date between ? and ? group by 1`, br, br, a, z);
+    const [items, pitems, bills, pbills, exps, pexps, pays, pend, expPaid, remits, outs, passIn, debt, debtSum, sales, recv, closes, acks, ledger, stRow, brs] =
+      await Promise.all([
+        itemsOf(t0, t1),
+        itemsOf(pt0, pt1),
+        billsOf(t0, t1),
+        billsOf(pt0, pt1),
+        expOf(p_from, p_to),
+        expOf(p_pfrom, p_pto),
+        // ยอดสะสมถึงสิ้นงวด (upto) และเฉพาะงวด (per) ใช้คิดทั้งเงินคงเหลือและเงินเข้าออก
+        all(env, `select branch_id b,method,kind,sum(amount) upto,sum(case when paid_at>=? then amount else 0 end) per from payments where ${BR} and ${PAYOK} and paid_at<? group by 1,2,3`, t0, br, br, t1),
+        one(env, `select count(*) n,coalesce(sum(amount),0) amt from payments where ${BR} and kind='pay' and verified=0 and rejected=0 and paid_at<?`, br, br, t1),
+        all(env, `select branch_id b,paid_from src,sum(amount) upto,sum(case when exp_date>=? then amount else 0 end) per from expenses where ${BR} and exp_date<=? group by 1,2`, p_from, br, br, p_to),
+        all(env, `select branch_id b,kind,method src,sum(amount) upto,sum(case when remit_date>=? then amount else 0 end) per from remits where ${BR} and remit_date<=? group by 1,2,3`, p_from, br, br, p_to),
+        all(env, `select branch_id b,kind,paid_from src,sum(amount) upto,sum(case when out_date>=? then amount else 0 end) per from cash_outs where ${BR} and out_date<=? group by 1,2,3`, p_from, br, br, p_to),
+        all(env, `select bi.branch_id b,${IT} label,sum(${IA}) upto,sum(case when bi.bill_at>=? then ${IA} else 0 end) per from bills bi,json_each(bi.items) it
+          where ${BBR} and bi.status<>'void' and bi.bill_at<? and ${IT} in (select value from json_each(?)) group by 1,2`, t0, br, br, t1, pass),
+        all(env, `select bi.id,bi.bill_no no,bi.branch_id b,br.name br,bi.bill_at at,json_extract(bi.snapshot,'$.plate') plate,json_extract(bi.snapshot,'$.name') name,
+          json_extract(bi.snapshot,'$.tel') tel,bi.total-bi.refund_total amt,coalesce(p.paid,0) paid from bills bi ${PD} join branches br on br.id=bi.branch_id
+          where ${BBR} and bi.status<>'void' and bi.bill_at<? and bi.total-bi.refund_total-coalesce(p.paid,0)>0.004 order by bi.bill_at limit 300`, br, br, t1),
+        one(env, `select count(*) n,coalesce(sum(bi.total-bi.refund_total-coalesce(p.paid,0)),0) amt from bills bi ${PD}
+          where ${BBR} and bi.status<>'void' and bi.bill_at<? and bi.total-bi.refund_total-coalesce(p.paid,0)>0.004`, br, br, t1),
+        all(env, `select date(bill_at,'+7 hours') d,branch_id b,count(*) n,sum(total-refund_total) amt from bills where ${BR} and status<>'void' and bill_at>=? and bill_at<? group by 1,2`, br, br, t0, t1),
+        all(env, `select date(paid_at,'+7 hours') d,branch_id b,sum(case when kind='refund' then -amount else amount end) amt from payments where ${BR} and ${PAYOK} and paid_at>=? and paid_at<? group by 1,2`, br, br, t0, t1),
+        all(env, `select close_date d,branch_id b,count(*) n,sum(cash+transfer+card+other) amt,sum(case when counted_cash is null then 0 else counted_cash-(cash+float_cash-cash_out) end) diff,
+          sum(counted_cash is null) uncounted from cash_closes where ${BR} and close_date between ? and ? group by 1,2`, br, br, p_from, p_to),
+        all(env, `select close_date d,branch_id b,ack_by from close_acks where ${BR} and close_date between ? and ?`, br, br, p_from, p_to),
+        // สมุดรายการเงินเข้าออกของงวด (ส่งนักบัญชี)
+        all(env, `select * from (
+          select date(p.paid_at,'+7 hours') d,p.paid_at t,p.branch_id b,case when p.kind='refund' then 'คืนเงินลูกค้า' else 'รับเงินค่าบริการ' end type,coalesce(bi.bill_no,'') doc,
+            trim(coalesce(json_extract(bi.snapshot,'$.plate'),'')||' '||coalesce(json_extract(bi.snapshot,'$.name'),'')) memo,
+            case when p.kind='refund' then 0 else p.amount end inn,case when p.kind='refund' then p.amount else 0 end outt,p.method chan
+            from payments p left join bills bi on bi.id=p.bill_id where p.${BR} and (p.kind='refund' or (p.verified=1 and p.rejected=0)) and p.paid_at>=? and p.paid_at<?
+          union all select exp_date,created_at,branch_id,'รายจ่าย: '||category,'',note,0,amount,paid_from from expenses where ${BR} and exp_date between ? and ?
+          union all select remit_date,created_at,branch_id,'นำส่ง: '||kind,'',trim(payee||' '||note),0,amount,method from remits where ${BR} and remit_date between ? and ?
+          union all select out_date,created_at,branch_id,'นำเงินออก: '||kind,'',trim(person||' '||note),0,amount,paid_from from cash_outs where ${BR} and out_date between ? and ?
+        ) order by d,t limit 20001`, br, br, t0, t1, br, br, p_from, p_to, br, br, p_from, p_to, br, br, p_from, p_to),
+        one(env, `select value from app_settings where key='main'`),
+        all(env, 'select id,name from branches order by id'),
+      ]);
+    const st = JSON.parse((stRow || {}).value || '{}');
+    return {
+      items, pitems, bills, pbills, exps, pexps, pays, pend, expPaid, remits, outs, passIn,
+      debt, debtSum, sales, recv, closes, acks,
+      ledger: ledger.slice(0, 20000), ledgerMore: ledger.length > 20000,
+      open: st.books?.open ?? {},
+      branches: brs,
+    };
+  },
+
   // รายการเงินที่ควรตรวจ: ยกเลิกบิล ส่วนลด คืนเงิน เงินสดนับไม่ตรง
   async money_alerts(env, u, { p_from, p_to, p_branch }) {
     owner(u);

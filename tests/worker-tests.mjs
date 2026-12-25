@@ -764,3 +764,41 @@ test('ins_commission: premiums and companies per bill, void excluded, owner only
   assert.equal(r.rows.find((x) => x.prb === 323).prb_co, 'กลาง');
   await assert.rejects(() => RPC.ins_commission(env, U_HEAD1, { p_from: today, p_to: today }), /เจ้าของ/);
 });
+
+test('books: income split, balances, owed remits, debt and daily check', async () => {
+  const env = makeEnv();
+  const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+  const mk = (k, items, pays) =>
+    RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: k,
+        branch_id: 1,
+        cust: { first_name: 'สมชาย' },
+        veh: { plate: 'บช ' + k, province: 'นราธิวาส', car_type: 'รย.1' },
+        bill: { items, discount: 0, total: items.reduce((s, x) => s + x[1], 0), snapshot: { plate: 'บช ' + k, name: 'สมชาย' } },
+        pays,
+      },
+    });
+  await mk('b1', [['ค่าภาษีรถ', 1500], ['ค่าตรวจสภาพ', 200], ['พ.ร.บ.', 646]], [{ amount: 2346, method: 'เงินสด' }]);
+  await mk('b2', [['ค่าตรวจสภาพ', 200]], []);
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+  ins(`insert into expenses (branch_id,exp_date,category,amount,paid_from) values (1,?,'ค่าไฟฟ้า',100,'drawer')`, today);
+  ins(`insert into remits (branch_id,remit_date,kind,amount,method) values (1,?,'tax',1000,'bank')`, today);
+  ins(`insert into cash_outs (branch_id,out_date,kind,amount,paid_from) values (1,?,'bank',500,'drawer')`, today);
+  const r = await RPC.books(env, U_OWNER, {
+    p_from: today, p_to: today, p_pfrom: '2000-01-01', p_pto: '2000-01-31', p_branch: null, p_pass: ['ค่าภาษีรถ', 'พ.ร.บ.'],
+  });
+  const item = (l) => r.items.find((x) => x.label === l)?.amt;
+  assert.deepEqual([item('ค่าภาษีรถ'), item('ค่าตรวจสภาพ'), item('พ.ร.บ.')], [1500, 400, 646]);
+  assert.equal(r.bills.n, 2);
+  assert.equal(r.exps[0].amt, 100);
+  assert.equal(r.pays.find((p) => p.method === 'เงินสด').per, 2346);
+  assert.deepEqual(r.passIn.map((p) => p.label).sort(), ['ค่าภาษีรถ', 'พ.ร.บ.'].sort());
+  assert.equal(r.remits[0].upto, 1000);
+  assert.equal(r.debtSum.n, 1);
+  assert.equal(r.debtSum.amt, 200);
+  assert.equal(r.recv[0].amt, 2346);
+  assert.equal(r.ledger.length, 4);
+  await assert.rejects(() => RPC.books(env, U_HEAD1, { p_from: today, p_to: today, p_pfrom: today, p_pto: today }), /เจ้าของ/);
+  await assert.rejects(() => RPC.books(env, U_OWNER, { p_from: 'x', p_to: today, p_pfrom: today, p_pto: today }), /ช่วงเวลา/);
+});

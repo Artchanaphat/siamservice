@@ -3,11 +3,11 @@ import type { AuthUser, NavPage } from './types.ts';
 
 /** หน้าที่เปิดอยู่เก็บไว้ท้ายที่อยู่เว็บ เช่น #close รีเฟรชแล้วจึงอยู่หน้าเดิม และปุ่มย้อนกลับใช้ได้ */
 const PAGES: NavPage[] = [
-  'home', 'add', 'queue', 'track', 'dlt', 'close', 'expense', 'remit', 'owner', 'report',
+  'home', 'add', 'queue', 'track', 'dlt', 'close', 'expense', 'remit', 'owner', 'report', 'books',
   'income', 'docs', 'inst', 'cust', 'bell', 'settings',
 ];
 const TABS: SettingsTab[] = ['branch', 'staff', 'rates', 'sms', 'line', 'system'];
-const OWNER_PAGES: NavPage[] = ['owner', 'report', 'settings'];
+const OWNER_PAGES: NavPage[] = ['owner', 'report', 'books', 'settings'];
 
 export interface Route {
   page: NavPage;
