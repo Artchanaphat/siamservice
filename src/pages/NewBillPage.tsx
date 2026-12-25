@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  FileCheck2,
   CreditCard,
   FileText,
   QrCode,
@@ -89,12 +90,13 @@ const PAY_METHODS: ReadonlyArray<{
   { key: 'card', label: 'บัตรเครดิต', display: 'บัตรเครดิต', icon: CreditCard },
 ];
 
-type JobId = 'insp_car' | 'insp_moto' | 'full_all' | 'tax_prb' | 'prb_only' | 'custom';
+type JobId = 'insp_car' | 'insp_moto' | 'full_all' | 'tax_insp' | 'tax_prb' | 'prb_only' | 'custom';
 
 const JOBS: ReadonlyArray<{ id: JobId; label: string; icon: typeof Banknote }> = [
   { id: 'insp_car', label: 'ตรวจสภาพรถยนต์', icon: Car },
   { id: 'insp_moto', label: 'ตรวจสภาพ จยย.', icon: Bike },
   { id: 'full_all', label: 'ตรวจ + พ.ร.บ. + ภาษี', icon: ClipboardCheck },
+  { id: 'tax_insp', label: 'ตรวจ + ภาษี', icon: FileCheck2 },
   { id: 'tax_prb', label: 'พ.ร.บ. + ภาษี', icon: Receipt },
   { id: 'prb_only', label: 'พ.ร.บ. อย่างเดียว', icon: Shield },
   { id: 'custom', label: 'งานอื่น / เลือกเอง', icon: FileText },
@@ -952,12 +954,14 @@ export function NewBillPage({
     // ยังไม่ได้ระบุว่าตรวจหรือไม่ ใช้ผลที่ระบบคิดจากอายุรถ ให้ปุ่มตรงกับยอดเสมอ
     if (wantTax && wantPrb) return (wantInsp ?? taxBreakdown.insp > 0) ? 'full_all' : 'tax_prb';
     if (wantPrb && !wantTax && wantInsp === false) return 'prb_only';
+    // ไม่ซื้อ พ.ร.บ.: ตรวจ + ภาษี
+    if (wantTax && !wantPrb && (wantInsp ?? taxBreakdown.insp > 0)) return 'tax_insp';
     return 'custom';
   }, [mode, carType, customJob, wantTax, wantPrb, wantInsp, taxBreakdown.insp]);
 
   const applyPreset = (preset: JobId) => {
     if (preset === activePreset) {
-      if (preset === 'full_all') setWantInsp(true);
+      if (preset === 'full_all' || preset === 'tax_insp') setWantInsp(true);
       return;
     }
     setErrorMsg(null);
@@ -971,9 +975,9 @@ export function NewBillPage({
       if (!isMotoType(carType)) setCarType('moto');
     } else {
       setMode('full');
-      setWantPrb(preset !== 'custom');
-      setWantTax(preset === 'full_all' || preset === 'tax_prb');
-      setWantInsp(preset === 'full_all');
+      setWantPrb(preset !== 'custom' && preset !== 'tax_insp');
+      setWantTax(preset === 'full_all' || preset === 'tax_prb' || preset === 'tax_insp');
+      setWantInsp(preset === 'full_all' || preset === 'tax_insp');
     }
     setOverrides(new Set());
   };
@@ -1037,7 +1041,7 @@ export function NewBillPage({
           <span className="saas-step-badge">1</span>
           ลูกค้ามาทำอะไร
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-7">
           {JOBS.map((job) => {
             const Icon = job.icon;
             const active = activePreset === job.id;
@@ -1048,6 +1052,8 @@ export function NewBillPage({
                 onClick={() => applyPreset(job.id)}
                 aria-pressed={active}
                 className={`flex min-h-[48px] items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                  job.id === 'custom' ? 'max-sm:col-span-2' : ''
+                } ${
                   active
                     ? 'border-sky-600 bg-sky-600 text-white'
                     : 'border-slate-300/90 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100'
