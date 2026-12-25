@@ -341,9 +341,11 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
     if (b.status === 'void') fail('บิลนี้ถูกยกเลิกแล้ว แก้ไขไม่ได้');
 
     const st: D1PreparedStatement[] = [
-      env.DB.prepare('update bills set snapshot=?,note=? where id=?').bind(
+      // วันนัดรับเปลี่ยนเฉพาะเมื่อส่ง pick_date มา (null = ไม่นัดรับ)
+      env.DB.prepare('update bills set snapshot=?,note=?,pick_date=? where id=?').bind(
         JSON.stringify(p.snapshot ?? b.snapshot),
         p.note ?? b.note,
+        'pick_date' in p ? (/^\d{4}-\d{2}-\d{2}$/.test(String(p.pick_date)) ? String(p.pick_date) : null) : (b.pick_date ?? null),
         b.id,
       ),
       env.DB.prepare('insert into bill_edits (bill_id,what,after,by_name) values (?,?,?,?)').bind(

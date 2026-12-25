@@ -835,3 +835,21 @@ test('migration v2 adds staff.perm to an existing v1 database', async () => {
   const cols = env.db.prepare('pragma table_info(staff)').all().map((c) => c.name);
   assert.ok(cols.includes('perm'));
 });
+
+test('edit_bill: pick_date changes only when sent', async () => {
+  const env = makeEnv();
+  const b = await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'pk1', branch_id: 1, cust: { first_name: 'นัด' }, veh: { plate: 'นด 1', province: 'นราธิวาส', car_type: 'รย.1' },
+      bill: { items: [['ค่าตรวจสภาพ', 200]], discount: 0, total: 200, pick_date: '2026-12-28', snapshot: {} }, pays: [],
+    },
+  });
+  const pd = () => env.db.prepare('select pick_date from bills where id=?').get(b.id).pick_date;
+  assert.equal(pd(), '2026-12-28');
+  await RPC.edit_bill(env, U_HEAD1, { p: { bill_id: b.id, what: 'หมายเหตุ', note: 'x' } });
+  assert.equal(pd(), '2026-12-28');
+  await RPC.edit_bill(env, U_HEAD1, { p: { bill_id: b.id, what: 'วันนัดรับ', pick_date: '2027-01-04' } });
+  assert.equal(pd(), '2027-01-04');
+  await RPC.edit_bill(env, U_HEAD1, { p: { bill_id: b.id, what: 'วันนัดรับ', pick_date: null } });
+  assert.equal(pd(), null);
+});

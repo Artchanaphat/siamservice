@@ -73,3 +73,14 @@ test('a bill without linked records still edits its own snapshot', () => {
   assert.deepEqual([p.veh_id, p.cust_id], [null, null]);
   assert.equal((p.snapshot as { tel: string }).tel, '0822222222');
 });
+
+test('changing the pick-up date sends pick_date only when it changed', () => {
+  const b = { ...bill, pick_date: '2026-12-28' } as Bill;
+  const f = editFormFrom(b, veh, cust);
+  assert.equal(f.pickDate, '2026-12-28');
+  assert.equal('pick_date' in buildEdit(b, veh, cust, { ...f, plate: 'กข 9' }).payload!, false);
+  const p = buildEdit(b, veh, cust, { ...f, pickDate: '2027-01-04' }).payload!;
+  assert.equal(p.pick_date, '2027-01-04');
+  assert.equal(p.what, 'แก้ไขข้อมูล: วันนัดรับ');
+  assert.equal(buildEdit(b, veh, cust, { ...f, pickDate: '' }).payload!.pick_date, null);
+});

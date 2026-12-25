@@ -838,6 +838,7 @@ export function BillsPage({
           bill={selectedBill}
           onClose={() => setEditing(false)}
           onSaved={() => reloadSelectedBill(selectedBill.id)}
+          pickDays={settings.pick_days}
         />
       )}
 

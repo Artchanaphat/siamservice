@@ -6,16 +6,19 @@ import { CAR_TYPES, money, receiptNumber } from '../lib/format.ts';
 import type { Bill, Customer, Vehicle } from '../lib/types.ts';
 import { Modal } from './Modal.tsx';
 import { ThaiDateInput } from './ThaiDateInput.tsx';
+import { PickDateButtons } from './PickDateButtons.tsx';
 
 interface EditBillModalProps {
   bill: Bill;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
+  /** จำนวนวันนัดรับมาตรฐานจากตั้งค่า (มีปุ่มให้กด) */
+  pickDays?: number;
 }
 
 const PREFIXES = ['คุณ', 'นาย', 'นาง', 'น.ส.'];
 
-export function EditBillModal({ bill, onClose, onSaved }: EditBillModalProps) {
+export function EditBillModal({ bill, onClose, onSaved, pickDays = 3 }: EditBillModalProps) {
   const [veh, setVeh] = useState<Vehicle | null>(null);
   const [cust, setCust] = useState<Customer | null>(null);
   const [form, setForm] = useState<EditForm | null>(null);
@@ -212,7 +215,13 @@ export function EditBillModal({ bill, onClose, onSaved }: EditBillModalProps) {
               </div>
             </section>
 
-            <section className="border-t border-slate-100 pt-4">
+            <section className="space-y-4 border-t border-slate-100 pt-4">
+              <PickDateButtons
+                id="edit-pick-label"
+                value={form.pickDate}
+                onChange={(pickDate) => setForm((cur) => (cur ? { ...cur, pickDate } : cur))}
+                defaultDays={pickDays}
+              />
               <div className="grid grid-cols-1">{field('note', 'หมายเหตุในบิล')}</div>
             </section>
           </>

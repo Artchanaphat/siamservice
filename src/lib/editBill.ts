@@ -25,6 +25,7 @@ export interface EditForm {
   contactName: string;
   contactTel: string;
   note: string;
+  pickDate: string;
 }
 
 const LABELS: Record<keyof EditForm, string> = {
@@ -50,6 +51,7 @@ const LABELS: Record<keyof EditForm, string> = {
   contactName: 'ผู้มาติดต่อ',
   contactTel: 'เบอร์ผู้มาติดต่อ',
   note: 'หมายเหตุ',
+  pickDate: 'วันนัดรับ',
 };
 
 const str = (v: unknown): string => (v == null ? '' : String(v)).trim();
@@ -91,6 +93,7 @@ export function editFormFrom(bill: Bill, veh: Vehicle | null, cust: Customer | n
     contactName: str(s.ctn),
     contactTel: str(s.ctt),
     note: str(bill.note),
+    pickDate: str(bill.pick_date).slice(0, 10),
   };
 }
 
@@ -163,6 +166,7 @@ export function buildEdit(
       what: 'แก้ไขข้อมูล: ' + changed.map((k) => LABELS[k]).join(', '),
       snapshot,
       note: f.note,
+      ...(has('pickDate') ? { pick_date: f.pickDate || null } : {}),
       veh_id: vehId,
       veh: vehId ? v : null,
       cust_id: custId,
