@@ -674,7 +674,7 @@ export function BillsPage({
             type="text"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="ค้นหาเลขบิล, ทะเบียนรถ, ชื่อลูกค้า, เบอร์โทร..."
+            placeholder="ค้นหาทะเบียน, ชื่อ, เบอร์ หรือเลขบิล"
             className="saas-input pl-10 pr-9"
           />
           {localSearch && (

@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import type {
   AppSettings,
-  AuthUser,
   Bill,
   Branch,
   Customer,
@@ -37,7 +36,6 @@ import {
 } from '../lib/format.ts';
 
 export interface DashboardPageProps {
-  user: AuthUser;
   branch: Branch | null;
   branches: Branch[];
   queueEnabled: boolean;
@@ -202,7 +200,6 @@ function computeDashboardStats(
 }
 
 export function DashboardPage({
-  user,
   branch,
   branches,
   queueEnabled,
@@ -315,7 +312,7 @@ export function DashboardPage({
           <h1 className="saas-page-title">งานวันนี้</h1>
           <p className="saas-page-subtitle">
             {formatDateFullBE(new Date())}
-            {branch ? ` · สาขา ${branch.name}` : ' · ทุกสาขา'} · {user.name}
+            {branch ? ` · สาขา ${branch.name}` : ' · ทุกสาขา'}
           </p>
         </div>
         <RefreshNote busy={refreshing} onRefresh={() => { clearQueryCache(); void loadData(false); }} />
@@ -371,8 +368,8 @@ export function DashboardPage({
           </dl>
         </section>
 
-        {/* งานค้าง */}
-        <section className="saas-card overflow-hidden">
+        {/* งานค้าง: บนมือถือขึ้นก่อนยอดเงิน เพราะเป็นสิ่งที่ต้องทำ */}
+        <section className="saas-card order-first overflow-hidden lg:order-none">
           <div className="saas-section-header">
             <h2 className="text-sm font-semibold text-slate-900">งานค้างที่ต้องทำต่อ</h2>
           </div>

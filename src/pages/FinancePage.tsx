@@ -357,11 +357,12 @@ export function FinancePage({
         ...closeMap.keys(),
         ...outByStaff.keys(),
       ]);
-      if (staffNames.size === 0 && user.name) {
+      // พนักงานต้องเห็นลิ้นชักของตัวเองเสมอ แม้วันนี้ยังไม่ได้รับเงินสด
+      if ((staffNames.size === 0 || !isMgr) && user.name) {
         staffNames.add(user.name);
       }
 
-      const drafts: StaffDrawerDraft[] = [...staffNames].sort().map((staffName) => {
+      const drafts: StaffDrawerDraft[] = [...staffNames].sort((x, y) => Number(y === user.name) - Number(x === user.name) || x.localeCompare(y)).map((staffName) => {
         const p = payByStaff.get(staffName) || { cash: 0, transfer: 0, card: 0, other: 0, refund: 0 };
         const closed = closeMap.get(staffName) || null;
         const outAmt = outByStaff.get(staffName) || 0;
@@ -391,7 +392,7 @@ export function FinancePage({
     } finally {
       setCloseLoading(false);
     }
-  }, [branch, closeDate, user.name, onNotify]);
+  }, [branch, closeDate, user.name, isMgr, onNotify]);
 
   const loadExpenses = useCallback(async () => {
     if (!branch) return;
@@ -1087,6 +1088,7 @@ export function FinancePage({
               </button>
             </div>
 
+            {isMgr && (
             <div className="flex items-center gap-2">
               <select
                 value={extraStaffName}
@@ -1111,6 +1113,7 @@ export function FinancePage({
                 </button>
               )}
             </div>
+            )}
           </div>
 
           {/* Pending transfer warning */}

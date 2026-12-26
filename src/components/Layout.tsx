@@ -468,7 +468,8 @@ export function Layout({
                 setLocalSearch(e.target.value);
                 onSearch?.(e.target.value);
               }}
-              placeholder="ค้นหาทะเบียนรถ / ชื่อลูกค้า / เบอร์โทร"
+              // จอมือถือช่องแคบ ข้อความยาวถูกตัดกลางคำ · shortcut: ไม่เปลี่ยนตามการย่อขยายหน้าต่าง จนกว่าจะเปลี่ยนหน้า
+              placeholder={window.innerWidth < 640 ? 'ค้นหา' : 'ค้นหาทะเบียนรถ / ชื่อลูกค้า / เบอร์โทร'}
               className="h-11 w-full rounded-xl border border-transparent bg-slate-100 pl-9 pr-9 text-sm text-slate-900 placeholder:text-slate-500 transition-colors hover:bg-slate-200/70 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
             />
             {localSearch ? (

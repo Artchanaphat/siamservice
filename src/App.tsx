@@ -470,7 +470,7 @@ export function App() {
         const t0 = new Date(`${todayIso}T00:00:00+07:00`).toISOString();
         const t1 = new Date(new Date(t0).getTime() + DAY_MS).toISOString();
         const isMgr = user!.role === 'owner' || user!.role === 'head';
-        const [billsRes, dltRes, billReqRes, expReqRes] = await Promise.all([
+        const [billsRes, billReqRes, expReqRes] = await Promise.all([
           api
             .from<Bill>('bills')
             .select('id,total,refund_total,status,payments(*)')
@@ -478,12 +478,6 @@ export function App() {
             .neq('status', 'void')
             .gte('bill_at', t0)
             .lt('bill_at', t1)
-            .limit(200),
-          api
-            .from<{ bill_id: number; status: string }>('dlt_jobs')
-            .select('bill_id,status')
-            .eq('branch_id', currentBranch.id)
-            .neq('status', 'done')
             .limit(200),
           isMgr
             ? api
@@ -509,12 +503,10 @@ export function App() {
           (s, b) => s + (b.payments || []).filter(isPaymentPending).length,
           0,
         );
-        const dltWaiting = (dltRes.data || []).length;
         const billReqs = (billReqRes?.data || []).length;
         const expReqs = (expReqRes?.data || []).length;
 
         setBadges({
-          dlt: dltWaiting,
           close: pendingTransfers,
           income: billReqs,
           expense: expReqs,
@@ -547,13 +539,6 @@ export function App() {
             count: debtCount,
             tone: 'rose',
             onClick: () => setActivePage('income'),
-          },
-          {
-            key: 'dlt',
-            label: 'งานขนส่งค้างดำเนินการ',
-            count: dltWaiting,
-            tone: 'sky',
-            onClick: () => setActivePage('dlt'),
           },
         ]);
       } catch {
@@ -823,7 +808,6 @@ export function App() {
     if (activePage === 'home' || activePage === 'dash') {
       return (
         <DashboardPage
-          user={user}
           queueEnabled={queueEnabled}
           branch={currentBranch}
           branches={branches}

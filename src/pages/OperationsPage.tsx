@@ -1140,7 +1140,7 @@ export function OperationsPage({
                     setLocalSearch(e.target.value);
                     setTrackLimit(20);
                   }}
-                  placeholder="ค้นหาเลขบิล / ทะเบียน / ชื่อลูกค้า..."
+                  placeholder="ค้นหาทะเบียน, ชื่อ หรือเลขบิล"
                   className="saas-input w-full pl-9"
                 />
               </div>
@@ -1263,7 +1263,7 @@ export function OperationsPage({
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
                   aria-label="ค้นหางานขนส่ง"
-                  placeholder="ค้นหาเลขบิล / ทะเบียน / ชื่อลูกค้า..."
+                  placeholder="ค้นหาทะเบียน, ชื่อ หรือเลขบิล"
                   className="saas-input w-full pl-9"
                 />
               </div>
