@@ -21,6 +21,8 @@ export interface DltRowProps {
   onNext: () => void;
   onEdit: () => void;
   onOpenBill: () => void;
+  /** มีคำขอยกเลิกบิลรออนุมัติ (held จะเป็นจริงด้วย) */
+  voidPending?: boolean;
 }
 
 const baht = (n: number) => `${money(Math.abs(n)).replace(/\.00$/, '')} บาท`;
@@ -33,6 +35,7 @@ export function DltRow({
   nextLabel,
   done,
   held,
+  voidPending,
   lateDays,
   variance,
   note,
@@ -96,7 +99,7 @@ export function DltRow({
               held || lateDays > 0 ? 'text-rose-700' : done ? 'text-emerald-700' : 'text-slate-900'
             }`}
           >
-            {held ? 'ตรวจไม่ผ่าน พักงานขนส่งไว้' : label}
+            {held ? (voidPending ? 'มีคำขอยกเลิกบิล พักงานไว้' : 'ตรวจไม่ผ่าน พักงานขนส่งไว้') : label}
           </div>
           {lateDays > 0 && (
             <div className="text-rose-700">ช้ากว่ากำหนด ค้างมา {lateDays} วัน</div>

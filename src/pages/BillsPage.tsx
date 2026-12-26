@@ -28,7 +28,7 @@ import type {
   Payment,
 } from '../lib/types.ts';
 import { api, clearQueryCache, friendlyErr } from '../lib/api.ts';
-import { BILL_SELECT, billList } from '../lib/queries.ts';
+import { BILL_SELECT, activeStaff, billList } from '../lib/queries.ts';
 import {
   billSplit,
   formatDateThai,
@@ -121,6 +121,19 @@ export function BillsPage({
   // Void / Refund request form
   /** คำขอที่กำลังจะอนุมัติ ต้องยืนยันก่อนเพราะย้อนกลับไม่ได้ */
   const [approving, setApproving] = useState<BillRequest | null>(null);
+  // เงินสดคืนลูกค้าออกจากลิ้นชักไหน (ค่าเริ่มต้นคือคนที่ขอ)
+  const [drawer, setDrawer] = useState('');
+  const [drawerNames, setDrawerNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!approving) return;
+    setDrawer(approving.requested_by || user.name);
+    void activeStaff().then((res) => {
+      const set = new Set<string>([approving.requested_by || '', user.name].filter(Boolean));
+      for (const st of res.data || [])
+        if (st.perm !== 'acct' && (st.branch_id === approving.branch_id || st.role === 'owner') && st.full_name) set.add(st.full_name);
+      setDrawerNames([...set]);
+    });
+  }, [approving, user.name]);
   const [reqFormKind, setReqFormKind] = useState<'void' | 'refund' | null>(null);
   const [reqAmount, setReqAmount] = useState('');
   const [reqMethod, setReqMethod] = useState('เงินสด');
@@ -465,7 +478,7 @@ export function BillsPage({
     setBusyAction(`decide-${req.id}`);
     setDetailError(null);
     try {
-      const res = await api.bills.decideAction(req.id, approve, '');
+      const res = await api.bills.decideAction(req.id, approve, '', approve ? drawer : '');
       if (res.error) {
         setDetailError(friendlyErr(res.error));
         return;
@@ -1437,7 +1450,26 @@ export function BillsPage({
             )}
             {approving?.method === 'เงินสด' &&
               (approving.kind === 'refund' || (selectedSplit?.confirmedPaid ?? 0) > 0.004) && (
-                <p className="mt-1">เงินสดออกจากลิ้นชักของ {approving.requested_by}</p>
+                <div className="mt-2">
+                  <p className="saas-label">เงินสดออกจากลิ้นชักของ</p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="เงินสดออกจากลิ้นชักของ">
+                    {drawerNames.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={drawer === n}
+                        onClick={() => setDrawer(n)}
+                        className={`min-h-[44px] rounded-lg border px-3 py-1 text-sm ${
+                          drawer === n
+                            ? 'border-sky-500 bg-sky-50 font-semibold text-sky-800'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
             <p className="mt-1">อนุมัติแล้วย้อนกลับไม่ได้</p>
           </>

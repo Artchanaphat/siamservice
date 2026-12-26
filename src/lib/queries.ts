@@ -41,7 +41,7 @@ export function trackBills(branchId: number): Q<Bill[]> {
   const [from] = bkkDayRange(toIsoDate(new Date(Date.now() - 180 * DAY_MS)));
   return api
     .from<Bill>('bills')
-    .select('*,payments(*),dlt_jobs(*),insp_queue(*)')
+    .select('*,payments(*),dlt_jobs(*),insp_queue(*),bill_requests(*)')
     .eq('branch_id', branchId)
     .neq('status', 'void')
     .gte('bill_at', from)

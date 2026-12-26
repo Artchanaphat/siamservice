@@ -19,6 +19,8 @@ export interface TrackRowProps {
   onDltNext: () => void;
   onDeliver: () => void;
   onOpenBill: () => void;
+  /** มีคำขอยกเลิกบิลรออนุมัติ */
+  voidPending?: boolean;
 }
 
 const baht = (n: number) => `${money(n).replace(/\.00$/, '')} บาท`;
@@ -38,6 +40,7 @@ export function TrackRow({
   onDltNext,
   onDeliver,
   onOpenBill,
+  voidPending,
 }: TrackRowProps) {
   const [open, setOpen] = useState(false);
   const failed = facts.insp === 'fail';
@@ -71,7 +74,16 @@ export function TrackRow({
     deliver: { text: 'งานครบแล้ว รอส่งมอบลูกค้า', tone: 'text-emerald-700', label: 'บันทึกส่งมอบ', act: onDeliver },
     done: { text: `เสร็จแล้ว ส่งมอบ ${formatDateThai(bill.delivered_at)}`, tone: 'text-slate-600' },
   };
-  const now = view[step];
+  const now =
+    voidPending && step !== 'done'
+      ? {
+          text: 'มีคำขอยกเลิกบิล รออนุมัติ',
+          note: 'พักงานไว้ก่อน ให้เจ้าของหรือหัวหน้าสาขาตัดสินในหน้าบิล',
+          tone: 'text-rose-700',
+          label: 'เปิดบิล',
+          act: onOpenBill,
+        }
+      : view[step];
   // วันนัดรับ: แสดงเฉพาะที่ยังไม่ส่งมอบ
   const pick = bill.pick_date && !facts.delivered ? pickDueText(bill.pick_date, toIsoDate(new Date())) : null;
   const left = remainingSteps(facts);
@@ -137,7 +149,7 @@ export function TrackRow({
         <div className="min-w-0 text-sm">
           <div className={`font-semibold tabular-nums ${now.tone}`}>{now.text}</div>
           {now.note && <div className="text-slate-700 [overflow-wrap:anywhere]">{now.note}</div>}
-          {left.length > 0 && <div className="text-slate-600">จากนั้น: {left.join(', ')}</div>}
+          {left.length > 0 && !voidPending && <div className="text-slate-600">จากนั้น: {left.join(', ')}</div>}
         </div>
 
         <div className="flex gap-2 lg:w-80 lg:justify-end">

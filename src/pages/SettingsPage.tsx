@@ -30,6 +30,7 @@ import { formatDateTimeThai } from '../lib/format.ts';
 import { Modal } from '../components/Modal.tsx';
 import { SmsSettings } from '../components/SmsSettings.tsx';
 import { BackupRestore, type RestoreRequest } from '../components/BackupRestore.tsx';
+import { RefreshNote } from '../components/RefreshNote.tsx';
 import { ExpiryFix } from '../components/ExpiryFix.tsx';
 import { CommRatesCard } from '../components/CommRatesCard.tsx';
 import type { CommRates } from '../lib/commission.ts';
@@ -698,17 +699,13 @@ export function SettingsPage({
               พนักงานทั้งหมด <span className="tabular-nums">{staffList.length}</span> บัญชี
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
+              <RefreshNote
+                busy={staffLoading}
+                onRefresh={() => {
                   clearQueryCache();
                   void loadStaff();
                 }}
-                className="saas-btn-secondary min-h-[40px] px-3 text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${staffLoading ? 'animate-spin' : ''}`} />
-                รีเฟรช
-              </button>
+              />
               <button
                 type="button"
                 onClick={() => setAddStaffOpen(true)}
@@ -885,7 +882,7 @@ export function SettingsPage({
                       ['insp_age_moto', 'อายุ จยย. ต้องตรวจ (ปี)'],
                       ['dlt_late_received', 'ขนส่งล่าช้า: รับเรื่อง (วัน)'],
                       ['dlt_late_submitted', 'ขนส่งล่าช้า: ยื่นแล้ว (วัน)'],
-                      ['dlt_late_plate', 'ขนส่งล่าช้า: รอป้าย (วัน)'],
+                      ['dlt_late_plate', 'ขนส่งล่าช้า: ได้ป้ายแล้ว (วัน)'],
                       ['pick_days', 'วันนัดรับเล่มมาตรฐาน (วัน)'],
                     ] as const
                   ).map(([key, label]) => (

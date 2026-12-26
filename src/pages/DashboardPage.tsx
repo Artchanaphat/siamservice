@@ -365,7 +365,7 @@ export function DashboardPage({
                   {label}
                   {sub && <div className="text-xs text-slate-500">{sub}</div>}
                 </dt>
-                <dd className="shrink-0 text-lg font-semibold text-slate-900">{value}</dd>
+                <dd className="shrink-0 text-lg font-semibold text-slate-900">{loading ? '…' : value}</dd>
               </div>
             ))}
           </dl>
@@ -392,7 +392,7 @@ export function DashboardPage({
                 </span>
                 <span className="flex shrink-0 items-center gap-2 tabular-nums">
                   <span className={row.count > 0 ? 'text-lg font-semibold text-slate-900' : 'text-slate-500'}>
-                    {row.count > 0 ? `${row.count} ${row.unit}` : 'ไม่มี'}
+                    {loading ? '…' : row.count > 0 ? `${row.count} ${row.unit}` : 'ไม่มี'}
                   </span>
                   <ArrowRight className="h-4 w-4 text-slate-400" />
                 </span>
@@ -407,7 +407,7 @@ export function DashboardPage({
         <div className="saas-section-header">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-slate-900">
-              บิลล่าสุดวันนี้ ({stats.todayBills.length})
+              บิลล่าสุดวันนี้{loading ? '' : ` (${stats.todayBills.length})`}
             </h2>
           </div>
           <button

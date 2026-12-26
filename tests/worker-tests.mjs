@@ -914,6 +914,25 @@ test('expiry: void puts tax/prb dates back; fix_expiry rolls old sales once', as
   await RPC.decide_bill_action(env, U_HEAD1, { p_id: rv.id, p_approve: true });
   assert.deepEqual({ ...veh() }, { tax_exp: taxOld, prb_exp: plusDays(10) });
 
+  // เปิดบิลซ้ำแล้วยกเลิกใบหลัง: ใบแรกยังต่อภาษีให้อยู่ วันต้องไม่เลื่อนกลับ · เงินคืนออกจากลิ้นชักที่เลือก
+  const mk = (k) => RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: k,
+      branch_id: 1,
+      cust: { first_name: 'สมชาย' },
+      veh: { plate: 'ขข 1', province: 'นราธิวาส', tax_exp: taxOld },
+      bill: { items: [['ค่าภาษีรถ', 600]], discount: 0, total: 600 },
+      pays: [{ amount: 600, method: 'เงินสด' }],
+    },
+  });
+  await mk('exp-1a');
+  const dup = await mk('exp-1b');
+  assert.equal(veh().tax_exp, y(taxOld, 1));
+  const rd = await RPC.request_bill_action(env, U_STAFF1, { p_bill: dup.id, p_kind: 'void', p_reason: 'บิลซ้ำ' });
+  await RPC.decide_bill_action(env, U_HEAD1, { p_id: rd.id, p_approve: true, p_drawer: 'คนอื่น' });
+  assert.equal(veh().tax_exp, y(taxOld, 1));
+  assert.equal(env.db.prepare(`select by_name from payments where bill_id=? and kind='refund'`).get(dup.id).by_name, 'คนอื่น');
+
   // บิลเก่า (ก่อนมีระบบเลื่อนวัน): วันยังเป็นของเดิม
   await RPC.create_bill(env, U_STAFF1, {
     p: {

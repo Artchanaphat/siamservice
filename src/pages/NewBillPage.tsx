@@ -46,6 +46,7 @@ import {
   toIsoDate,
 } from '../lib/format.ts';
 import { splitTitle } from '../lib/name.ts';
+import { bkkDayRange } from '../lib/queries.ts';
 import { buildPayments, followDue } from '../lib/pay.ts';
 import { calculateTaxBreakdown, recalcBillSummary } from '../lib/tax.ts';
 import { ReceiptPrintModal, makeQrSvg } from '../components/ReceiptPrint.tsx';
@@ -478,6 +479,34 @@ export function NewBillPage({
       window.clearTimeout(timer);
     };
   }, [searchText]);
+
+  // ทะเบียนนี้เปิดบิลวันนี้ไปแล้วหรือยัง (กันเปิดบิลซ้ำ)
+  const [sameDayBills, setSameDayBills] = useState<Array<{ bill_no: string | null; total: number }>>([]);
+  useEffect(() => {
+    const p = plate.trim();
+    const prov = province.trim();
+    setSameDayBills([]);
+    if (p.length < 3 || !prov) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const v = await api.from<Vehicle>('vehicles').select('id').eq('plate', p).eq('province', prov).limit(1);
+      const vid = v.data?.[0]?.id;
+      if (!vid || cancelled) return;
+      const [from] = bkkDayRange(toIsoDate(new Date()));
+      const b = await api
+        .from<{ bill_no: string | null; total: number }>('bills')
+        .select('bill_no,total')
+        .eq('vehicle_id', vid)
+        .neq('status', 'void')
+        .gte('bill_at', from)
+        .limit(5);
+      if (!cancelled) setSameDayBills(b.data || []);
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [plate, province]);
 
   const applySearchPick = (item: SearchResultItem) => {
     const v = item.vehicle;
@@ -1167,6 +1196,13 @@ export function NewBillPage({
                   </label>
                   <ProvinceInput value={province} onChange={setProvince} placeholder="นราธิวาส" />
                 </div>
+
+                {sameDayBills.length > 0 && (
+                  <p role="alert" className="col-span-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 2xl:col-span-4">
+                    ทะเบียนนี้เปิดบิลวันนี้ไปแล้ว:{' '}
+                    {sameDayBills.map((b) => `${b.bill_no || 'บิล'} (${money(b.total)} บาท)`).join(', ')} · ตรวจให้แน่ใจว่าไม่ได้เปิดซ้ำ
+                  </p>
+                )}
 
                 <div className="col-span-2">
                   <label className="saas-label">

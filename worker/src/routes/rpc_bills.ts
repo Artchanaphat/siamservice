@@ -539,7 +539,7 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
     return { id: r.id, status: 'pending' };
   },
 
-  async decide_bill_action(env, u, { p_id, p_approve, p_note }) {
+  async decide_bill_action(env, u, { p_id, p_approve, p_note, p_drawer }) {
     if (!isMgr(u)) fail('อนุมัติได้เฉพาะเจ้าของร้าน/หัวหน้าสาขา', 403);
     const r = await env.DB.prepare('select * from bill_requests where id=?').bind(p_id).first<Row>();
     if (!r || !canSee(u, r.branch_id as number)) fail('ไม่พบคำขอ');
@@ -596,7 +596,7 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
       st.push(
         env.DB.prepare(
           `insert into payments (bill_id,branch_id,amount,method,by_name,verified,verified_by,verified_at,kind,request_id,note) values (?,?,?,?,?,1,?,?,'refund',?,?)`,
-        ).bind(b.id, b.branch_id, amt, r.method, r.requested_by || u.name, u.name, at, r.id, r.reason),
+        ).bind(b.id, b.branch_id, amt, r.method, (r.method === 'เงินสด' && s(p_drawer).trim()) || r.requested_by || u.name, u.name, at, r.id, r.reason),
       );
     }
     if (r.kind === 'void') {

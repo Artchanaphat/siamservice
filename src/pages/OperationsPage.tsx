@@ -96,13 +96,13 @@ const DLT_STAGE_META: Record<
   submitted: {
     label: 'ยื่นขนส่ง',
     next: 'plate',
-    nextLabel: 'ได้ป้าย/เล่มแล้ว',
+    nextLabel: 'ได้ป้าย-เล่มแล้ว',
     badge: 'saas-badge saas-badge-sky',
   },
   plate: {
-    label: 'รอป้าย-เล่ม',
+    label: 'ได้ป้าย-เล่มแล้ว',
     next: 'done',
-    nextLabel: 'เสร็จสิ้น',
+    nextLabel: 'งานขนส่งเสร็จแล้ว',
     badge: 'saas-badge saas-badge-violet',
   },
   done: {
@@ -112,6 +112,10 @@ const DLT_STAGE_META: Record<
 };
 
 const getQueueLink = latestQueue;
+
+/** มีคำขอยกเลิกบิลรออนุมัติ: พักงานไว้ก่อน */
+const hasVoidRequest = (bill: Bill) =>
+  (bill.bill_requests || []).some((r) => r.kind === 'void' && r.status === 'pending');
 
 /** ตรวจไม่ผ่าน: งานขนส่งพักไว้จนตรวจซ้ำผ่าน (งานที่ยื่นจนได้ป้าย/เสร็จไปแล้วไม่นับ) */
 function isDltHeld(bill: Bill, status: DltStatus): boolean {
@@ -837,7 +841,7 @@ export function OperationsPage({
 
   // รถตรวจไม่ผ่านเลือกทำเป็นชุดหรือพิมพ์ใบนำส่งไม่ได้
   const selectableDltRows = useMemo(
-    () => filteredDltRows.filter((r) => !isDltHeld(r.bill, r.status)),
+    () => filteredDltRows.filter((r) => !hasVoidRequest(r.bill) && !isDltHeld(r.bill, r.status)),
     [filteredDltRows],
   );
 
@@ -1178,9 +1182,7 @@ export function OperationsPage({
                       dltNextLabel={
                         !facts.needDlt || held || !meta.next
                           ? ''
-                          : meta.next === 'done'
-                            ? 'งานขนส่งเสร็จแล้ว'
-                            : meta.nextLabel || ''
+                          : meta.nextLabel || ''
                       }
                       dltLateDays={late?.isLate ? late.days : 0}
                       isMgr={isMgr}
@@ -1199,6 +1201,7 @@ export function OperationsPage({
                       onDltNext={() => meta.next && void updateDltJob(bill, meta.next)}
                       onDeliver={() => void handleToggleDelivered(bill)}
                       onOpenBill={() => onOpenBill(bill.id)}
+                      voidPending={hasVoidRequest(bill)}
                     />
                   );
                 })}
@@ -1230,7 +1233,7 @@ export function OperationsPage({
                   ['todo', `ยังไม่เสร็จ (${dltCounts.todo})`],
                   ['received', `รับเรื่อง (${dltCounts.received})`],
                   ['submitted', `ยื่นขนส่ง (${dltCounts.submitted})`],
-                  ['plate', `รอป้าย-เล่ม (${dltCounts.plate})`],
+                  ['plate', `ได้ป้าย-เล่มแล้ว (${dltCounts.plate})`],
                   ['done', `เสร็จสิ้น (${dltCounts.done})`],
                 ] as const
               ).map(([key, label]) => {
@@ -1321,7 +1324,7 @@ export function OperationsPage({
                   onClick={() => void handleBatchDltStatus(selectedDltRows, 'done')}
                   className="saas-btn-success min-h-[40px] whitespace-nowrap px-3 text-xs"
                 >
-                  เสร็จสิ้น ({selectedDltRows.length})
+                  งานขนส่งเสร็จแล้ว ({selectedDltRows.length})
                 </button>
               </div>
             </div>
@@ -1352,7 +1355,8 @@ export function OperationsPage({
                 <ul className="divide-y divide-slate-200">
                   {filteredDltRows.map(({ bill, job, status, late }) => {
                     const meta = DLT_STAGE_META[status];
-                    const held = isDltHeld(bill, status);
+                    const voidPending = hasVoidRequest(bill);
+                    const held = voidPending || isDltHeld(bill, status);
                     const { actualCost, cleanNote } = parseActualDltCost(job?.note);
                     return (
                       <DltRow
@@ -1385,6 +1389,7 @@ export function OperationsPage({
                           })
                         }
                         onOpenBill={() => onOpenBill(bill.id)}
+                        voidPending={voidPending}
                       />
                     );
                   })}
@@ -1650,7 +1655,7 @@ export function OperationsPage({
               >
                 <option value="received">รับเรื่อง</option>
                 <option value="submitted">ยื่นขนส่ง</option>
-                <option value="plate">รอป้าย-เล่ม</option>
+                <option value="plate">ได้ป้าย-เล่มแล้ว</option>
                 <option value="done">เสร็จสิ้น</option>
               </select>
             </div>

@@ -41,21 +41,22 @@ export function prbNext(exp: string | null, soldOn: string): string {
   return addYear(exp && exp >= soldOn ? exp : soldOn, 1);
 }
 
-/** ยกเลิกบิล: ถ้าบิลนี้เป็นบิลล่าสุดที่ขายภาษี/พ.ร.บ. ของรถคันนี้ เลื่อนวันกลับหนึ่งปี */
+/** ยกเลิกบิล: ถ้าไม่มีบิลอื่นที่ยังต่อภาษี/พ.ร.บ. ให้รถคันนี้ในรอบเดียวกัน เลื่อนวันกลับหนึ่งปี */
 export async function rollbackStmt(env: Env, b: Record<string, unknown>): Promise<D1PreparedStatement | null> {
   const items = itemsOf(b.items);
   const tax = sold(items, TAX);
   const prb = sold(items, PRB);
   if ((!tax && !prb) || !b.vehicle_id) return null;
-  const newer = async (label: string) =>
+  const other = async (label: string) =>
     !!(await env.DB.prepare(
       `select 1 from bills b where vehicle_id=? and id<>? and status<>'void' and bill_at>?
         and exists (select 1 from json_each(b.items) j where json_extract(j.value,'$[0]')=? and json_extract(j.value,'$[1]')>0)`,
     )
-      .bind(b.vehicle_id, b.id, b.bill_at, label)
+      // บิลอื่นที่ขายรายการเดียวกันหลังบิลนี้ หรือก่อนหน้าไม่เกิน 180 วัน (เช่นเปิดบิลซ้ำ) ยังต่อให้อยู่ จึงไม่เลื่อนกลับ
+      .bind(b.vehicle_id, b.id, new Date(Date.parse(String(b.bill_at)) - 180 * DAY).toISOString(), label)
       .first());
-  const doTax = tax && !(await newer(TAX));
-  const doPrb = prb && !(await newer(PRB));
+  const doTax = tax && !(await other(TAX));
+  const doPrb = prb && !(await other(PRB));
   if (!doTax && !doPrb) return null;
   const d = bkkDate(String(b.bill_at));
   return env.DB.prepare(

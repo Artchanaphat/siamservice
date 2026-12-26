@@ -647,11 +647,12 @@ export const api = {
       });
     },
 
-    decideAction(requestId: number, approve: boolean, note = '') {
+    decideAction(requestId: number, approve: boolean, note = '', drawer = '') {
       return api.rpc('decide_bill_action', {
         p_id: requestId,
         p_approve: approve,
         p_note: note,
+        p_drawer: drawer,
       });
     },
   },
