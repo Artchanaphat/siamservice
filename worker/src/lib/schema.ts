@@ -2,7 +2,7 @@
 // เพิ่มตาราง/ช่องใหม่: เพิ่มคำสั่งท้ายรายการ MIGRATIONS แล้วเพิ่มเลข VERSION
 import type { Env } from '../env.ts';
 
-export const VERSION = 3;
+export const VERSION = 4;
 
 export const SCHEMA = `-- cf/schema.sql : โครงฐานข้อมูล Cloudflare D1 (SQLite) แปลงจาก Supabase SQL 01–30
 -- ชนิดข้อมูล: jsonb -> TEXT (JSON), boolean -> INTEGER 0/1, timestamptz -> TEXT ISO (UTC, ลงท้าย Z), date -> TEXT YYYY-MM-DD, numeric -> REAL
@@ -162,6 +162,15 @@ export const MIGRATIONS: string[] = [
   `alter table staff add column perm text not null default ''`,
   // v3: ค่าคอมที่หักออกตอนนำส่งเบี้ย พ.ร.บ./ประกัน (ยอดตัดค้างนำส่ง = amount + comm_deduct)
   `alter table remits add column comm_deduct real not null default 0`,
+  // v4: รับเงินอื่น (เงินทอน เติมทุน รับโอน คืนเบิกล่วงหน้า ค่าคอม ฯลฯ)
+  `create table if not exists cash_ins (
+  id integer primary key autoincrement, branch_id integer not null, in_date text not null,
+  kind text not null check (kind in ('float','owner','transfer','commission','advance_return','other')),
+  person text not null default '', amount real not null check (amount > 0),
+  paid_to text not null default 'drawer' check (paid_to in ('drawer','bank')),
+  drawer_staff text not null default '', note text not null default '', by_name text not null default '',
+  created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+create index if not exists cash_ins_branch_date on cash_ins(branch_id, in_date);`,
 ];
 
 const stmts = (s: string): string[] =>

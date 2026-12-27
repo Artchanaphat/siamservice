@@ -4,11 +4,13 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  Copy,
   Play,
   Plus,
   Printer,
   Receipt,
   Search,
+  Send,
   Truck,
   XCircle,
 } from 'lucide-react';
@@ -32,11 +34,13 @@ import {
   carTypeLabel,
   formatDateFullBE,
   formatDateThai,
+  formatShopInfo,
   formatTimeHM,
   money,
   round2,
   toIsoDate,
 } from '../lib/format.ts';
+import { smsMobile, smsParts, type SmsSendResult } from '../lib/sms.ts';
 import { splitQueue } from '../lib/daily.ts';
 import { isPickDue, trackGroup, trackNext, type TrackGroup } from '../lib/track.ts';
 import { getDltJob, isDltBill, trackFactsOf } from '../lib/trackRows.ts';
@@ -269,6 +273,13 @@ export function OperationsPage({
     note: string;
   } | null>(null);
   const [savingDlt, setSavingDlt] = useState(false);
+
+  // Notify customer ready for pickup modal
+  const [notifyModal, setNotifyModal] = useState<{
+    bill: Bill;
+    message: string;
+  } | null>(null);
+  const [sendingNotifySms, setSendingNotifySms] = useState(false);
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -627,6 +638,70 @@ export function OperationsPage({
       setDltModal(null);
     } finally {
       setSavingDlt(false);
+    }
+  };
+
+  const handleOpenNotifyPickup = (bill: Bill) => {
+    const shop = formatShopInfo(branch);
+    const platePart = [bill.snapshot?.plate?.trim(), bill.snapshot?.prov?.trim()]
+      .filter(Boolean)
+      .join(' ');
+    const message = `${shop.title} แจ้งลูกค้า${platePart ? ` ทะเบียน ${platePart}` : ''} ป้าย/เล่มเอกสารเรียบร้อยแล้ว สามารถมารับได้ที่ร้านครับ${shop.phone ? ` โทร ${shop.phone}` : ''}`;
+    setNotifyModal({ bill, message });
+  };
+
+  const handleCopyNotifyMessage = async () => {
+    if (!notifyModal) return;
+    const text = notifyModal.message.trim();
+    if (!text) {
+      onNotify('กรุณากรอกข้อความก่อนคัดลอก', 'error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify('คัดลอกข้อความแจ้งลูกค้าเรียบร้อย', 'success');
+    } catch (err) {
+      onNotify(friendlyErr(err, 'คัดลอกข้อความไม่สำเร็จ กรุณาลองอีกครั้ง'), 'error');
+    }
+  };
+
+  const handleSendNotifySms = async () => {
+    if (!notifyModal) return;
+    const mobile = smsMobile(notifyModal.bill.snapshot?.tel);
+    if (!mobile) {
+      onNotify('เบอร์โทรลูกค้าไม่รองรับการส่ง SMS', 'error');
+      return;
+    }
+    const message = notifyModal.message.trim();
+    if (!message) {
+      onNotify('กรุณากรอกข้อความก่อนส่ง SMS', 'error');
+      return;
+    }
+    setSendingNotifySms(true);
+    try {
+      const res = await api.rpc<SmsSendResult>('sms_send', {
+        p_items: [
+          {
+            to: mobile,
+            message,
+            kind: 'other',
+            branch_id: branch?.id ?? null,
+            vehicle_id: notifyModal.bill.vehicle_id ?? null,
+          },
+        ],
+      });
+      if (res.error) throw new Error(res.error.message);
+      const data = res.data;
+      if (data && data.failed > 0 && data.sent === 0) {
+        const itemErr = data.results?.[0]?.error;
+        throw new Error(itemErr || 'ส่ง SMS แจ้งลูกค้าไม่สำเร็จ');
+      }
+      onNotify(`ส่ง SMS แจ้งลูกค้า (${mobile}) เรียบร้อยแล้ว`, 'success');
+      setNotifyModal(null);
+    } catch (err) {
+      onNotify(friendlyErr(err, 'ส่ง SMS แจ้งลูกค้าไม่สำเร็จ'), 'error');
+    } finally {
+      setSendingNotifySms(false);
     }
   };
 
@@ -1287,6 +1362,7 @@ export function OperationsPage({
                         }
                       }}
                       onOpenBill={() => onOpenBill(bill.id)}
+                      onNotifyPickup={handleOpenNotifyPickup}
                       voidPending={hasVoidRequest(bill)}
                     />
                   );
@@ -1441,6 +1517,7 @@ export function OperationsPage({
                           })
                         }
                         onOpenBill={() => onOpenBill(bill.id)}
+                        onNotifyPickup={handleOpenNotifyPickup}
                         voidPending={voidPending}
                       />
                     );
@@ -1913,6 +1990,106 @@ export function OperationsPage({
         cancelLabel="ยกเลิก"
         loading={Boolean(deliverConfirmBill && busyId === `del-${deliverConfirmBill.id}`)}
       />
+
+      {/* Modal: Notify Customer Ready for Pickup */}
+      <Modal
+        open={Boolean(notifyModal)}
+        onClose={() => !sendingNotifySms && setNotifyModal(null)}
+        title="แจ้งลูกค้ามารับเอกสาร"
+        subtitle={
+          notifyModal
+            ? `บิล ${notifyModal.bill.bill_no || `#${notifyModal.bill.id}`} · ${notifyModal.bill.snapshot?.plate || 'ไม่ระบุทะเบียน'}`
+            : undefined
+        }
+        size="md"
+        footer={
+          notifyModal && (() => {
+            const mobile = smsMobile(notifyModal.bill.snapshot?.tel);
+            return (
+              <>
+                <button
+                  type="button"
+                  disabled={sendingNotifySms}
+                  onClick={() => setNotifyModal(null)}
+                  className="saas-btn-secondary min-h-[44px]"
+                >
+                  ปิด
+                </button>
+                <button
+                  type="button"
+                  disabled={sendingNotifySms || !notifyModal.message.trim()}
+                  onClick={() => void handleCopyNotifyMessage()}
+                  className="saas-btn-secondary min-h-[44px]"
+                >
+                  <Copy className="h-4 w-4" />
+                  คัดลอกข้อความ
+                </button>
+                {mobile && (
+                  <button
+                    type="button"
+                    disabled={sendingNotifySms || !notifyModal.message.trim()}
+                    onClick={() => void handleSendNotifySms()}
+                    className="saas-btn-primary min-h-[44px]"
+                  >
+                    <Send className="h-4 w-4" />
+                    {sendingNotifySms ? 'กำลังส่ง SMS...' : 'ส่ง SMS'}
+                  </button>
+                )}
+              </>
+            );
+          })()
+        }
+      >
+        {notifyModal && (() => {
+          const tel = notifyModal.bill.snapshot?.tel?.trim() || '';
+          const mobile = smsMobile(tel);
+          const charCount = [...notifyModal.message].length;
+          const parts = smsParts(notifyModal.message);
+          return (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <div className="min-w-0">
+                    <span className="text-slate-500">ลูกค้า: </span>
+                    <span className="font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                      {notifyModal.bill.snapshot?.name || 'ลูกค้าทั่วไป'}
+                    </span>
+                  </div>
+                  <div className="shrink-0 tabular-nums">
+                    <span className="text-slate-500">เบอร์โทร: </span>
+                    <span className="font-semibold text-slate-900">{tel || 'ไม่ระบุ'}</span>
+                  </div>
+                </div>
+                {!mobile && (
+                  <p className="mt-1.5 text-xs text-amber-700">
+                    เบอร์โทรนี้ไม่รองรับการส่ง SMS กรุณาคัดลอกข้อความเพื่อแจ้งผ่านช่องทางอื่น
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="notify-pickup-message" className="saas-label">
+                  ข้อความแจ้งลูกค้า
+                </label>
+                <textarea
+                  id="notify-pickup-message"
+                  rows={4}
+                  value={notifyModal.message}
+                  onChange={(e) =>
+                    setNotifyModal({ ...notifyModal, message: e.target.value })
+                  }
+                  placeholder=""
+                  className="saas-textarea"
+                />
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+                  <span>{charCount} ตัวอักษร</span>
+                  <span>ประมาณ {parts} เครดิต SMS</span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
 
       {/* Modal: DLT Runner Sheet Preview */}
       <Modal

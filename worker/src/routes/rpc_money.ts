@@ -252,6 +252,9 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
     const rawOpenDate = st.books?.open_date;
     const openDate = isDay(rawOpenDate) ? String(rawOpenDate) : null;
     const openUtc = openDate ? dayRange(openDate)[0] : null;
+    const rawLockedUntil = st.books?.locked_until;
+    const lockedUntil =
+      typeof rawLockedUntil === 'string' && /^\d{4}-\d{2}$/.test(rawLockedUntil) ? rawLockedUntil : null;
     const BR = `branch_id in (select id from branches where ? is null or id=?)`;
     const BBR = `bi.${BR}`;
     const IT = `json_extract(it.value,'$[0]')`;
@@ -264,7 +267,10 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
       one(env, `select count(*) n,coalesce(sum(discount),0) disc,coalesce(sum(refund_total),0) refund,coalesce(sum(total-refund_total),0) net from bills bi where ${BBR} and status<>'void' and bill_at>=? and bill_at<?`, br, br, a, z);
     const expOf = (a: string, z: string) =>
       all(env, `select category,sum(amount) amt,count(*) n from expenses where ${BR} and exp_date between ? and ? group by 1`, br, br, a, z);
-    const [items, pitems, bills, pbills, exps, pexps, pays, pend, expPaid, remits, outs, passIn, debt, debtSum, sales, recv, closes, acks, ledger, brs] =
+    const [
+      items, pitems, bills, pbills, exps, pexps, pays, pend, expPaid, remits, outs, cashIns, passIn, passByCo, remitsByCo,
+      debt, debtSum, sales, recv, closes, acks, ledger, brs,
+    ] =
       await Promise.all([
         itemsOf(t0, t1),
         itemsOf(pt0, pt1),
@@ -278,8 +284,20 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
         all(env, `select branch_id b,paid_from src,sum(case when ? is null or exp_date>=? then amount else 0 end) upto,sum(case when exp_date>=? then amount else 0 end) per from expenses where ${BR} and exp_date<=? group by 1,2`, openDate, openDate, p_from, br, br, p_to),
         all(env, `select branch_id b,kind,method src,sum(case when ? is null or remit_date>=? then amount else 0 end) upto,sum(case when remit_date>=? then amount else 0 end) per,sum(amount+coalesce(comm_deduct,0)) settleUp,sum(case when remit_date>=? then amount+coalesce(comm_deduct,0) else 0 end) settleIn from remits where ${BR} and remit_date<=? group by 1,2,3`, openDate, openDate, p_from, p_from, br, br, p_to),
         all(env, `select branch_id b,kind,paid_from src,sum(case when ? is null or out_date>=? then amount else 0 end) upto,sum(case when out_date>=? then amount else 0 end) per from cash_outs where ${BR} and out_date<=? group by 1,2,3`, openDate, openDate, p_from, br, br, p_to),
+        all(env, `select branch_id b,kind,paid_to src,sum(case when ? is null or in_date>=? then amount else 0 end) upto,sum(case when in_date>=? then amount else 0 end) per from cash_ins where ${BR} and in_date<=? group by 1,2,3`, openDate, openDate, p_from, br, br, p_to),
         all(env, `select bi.branch_id b,${IT} label,sum(${IA}) upto,sum(case when bi.bill_at>=? then ${IA} else 0 end) per from bills bi,json_each(bi.items) it
           where ${BBR} and bi.status<>'void' and bi.bill_at<? and ${IT} in (select value from json_each(?)) group by 1,2`, t0, br, br, t1, pass),
+        all(env, `select bi.branch_id b,case when ${IT}='พ.ร.บ.' then 'prb' else 'ins' end kind,
+          coalesce(nullif(trim(case when ${IT}='พ.ร.บ.'
+            then coalesce(nullif(trim(coalesce(json_extract(bi.snapshot,'$.prbCo'),'')),''),v.prb_company,'')
+            else coalesce(nullif(trim(coalesce(json_extract(bi.snapshot,'$.insCo'),'')),''),v.ins_company,'')
+          end),''),'ไม่ระบุบริษัท') co,
+          sum(${IA}) upto,sum(case when bi.bill_at>=? then ${IA} else 0 end) per
+          from bills bi left join vehicles v on v.id=bi.vehicle_id,json_each(bi.items) it
+          where ${BBR} and bi.status<>'void' and bi.bill_at<? and ${IT} in ('พ.ร.บ.','ประกันภาคสมัครใจ') and ${IA}>0 group by 1,2,3`, t0, br, br, t1),
+        all(env, `select branch_id b,kind,coalesce(nullif(trim(payee),''),'ไม่ระบุบริษัท') co,
+          sum(amount+coalesce(comm_deduct,0)) upto,sum(case when remit_date>=? then amount+coalesce(comm_deduct,0) else 0 end) per
+          from remits where ${BR} and kind in ('prb','ins') and remit_date<=? group by 1,2,3`, p_from, br, br, p_to),
         all(env, `select bi.id,bi.bill_no no,bi.branch_id b,br.name br,bi.bill_at at,json_extract(bi.snapshot,'$.plate') plate,json_extract(bi.snapshot,'$.name') name,
           json_extract(bi.snapshot,'$.tel') tel,bi.total-bi.refund_total amt,coalesce(p.paid,0) paid from bills bi ${PD} join branches br on br.id=bi.branch_id
           where ${BBR} and bi.status<>'void' and bi.bill_at<? and bi.total-bi.refund_total-coalesce(p.paid,0)>0.004 order by bi.bill_at limit 300`, t1, br, br, t1),
@@ -300,15 +318,17 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
           union all select remit_date,created_at,branch_id,'นำส่ง: '||kind,'',trim(payee||' '||note),0,amount,method from remits where ${BR} and remit_date between ? and ?
           union all select out_date,created_at,branch_id,case when kind='bank' then 'นำฝากธนาคาร (ออกจากลิ้นชัก)' else 'นำเงินออก: '||kind end,'',trim(person||' '||note),0,amount,paid_from from cash_outs where ${BR} and out_date between ? and ?
           union all select out_date,created_at,branch_id,'นำฝากธนาคาร (เข้าบัญชีร้าน)','',trim(person||' '||note),amount,0,'bank' from cash_outs where ${BR} and kind='bank' and paid_from='drawer' and out_date between ? and ?
-        ) order by d,t limit 20001`, br, br, t0, t1, br, br, p_from, p_to, br, br, p_from, p_to, br, br, p_from, p_to, br, br, p_from, p_to),
+          union all select in_date,created_at,branch_id,'รับเงินอื่น: '||kind,'',trim(person||' '||note),amount,0,paid_to from cash_ins where ${BR} and in_date between ? and ?
+        ) order by d,t limit 20001`, br, br, t0, t1, br, br, p_from, p_to, br, br, p_from, p_to, br, br, p_from, p_to, br, br, p_from, p_to, br, br, p_from, p_to),
         all(env, 'select id,name from branches order by id'),
       ]);
     return {
-      items, pitems, bills, pbills, exps, pexps, pays, pend, expPaid, remits, outs, passIn,
+      items, pitems, bills, pbills, exps, pexps, pays, pend, expPaid, remits, outs, cashIns, passIn, passByCo, remitsByCo,
       debt, debtSum, sales, recv, closes, acks,
       ledger: ledger.slice(0, 20000), ledgerMore: ledger.length > 20000,
       open: st.books?.open ?? {},
       open_date: openDate || null,
+      locked_until: lockedUntil || null,
       branches: brs,
     };
   },

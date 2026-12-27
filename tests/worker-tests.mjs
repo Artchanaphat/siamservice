@@ -884,7 +884,7 @@ test('migration v3 adds remits.comm_deduct to an existing v2 database', async ()
   await migrate(env);
   const cols = env.db.prepare('pragma table_info(remits)').all().map((c) => c.name);
   assert.ok(cols.includes('comm_deduct'));
-  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, '3');
+  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, String(VERSION));
 });
 
 test('books: open_date filters upto accumulators (Bangkok day boundary) and returns open_date', async () => {
@@ -1236,4 +1236,214 @@ test('audit_log: readable only by owner, blocked for staff/head/acct, and strips
     assert.doesNotMatch(String(r.old_data || ''), /pw_hash|secretHashInsert|oldHash|newHash/);
     assert.doesNotMatch(String(r.new_data || ''), /pw_hash|secretHashInsert|oldHash|newHash/);
   }
+});
+
+test('cross-device sync: writing cash_closes inserts a changes row', async () => {
+  const env = makeEnv();
+  const res = await runWrite(env, U_STAFF1, {
+    op: 'insert',
+    t: 'cash_closes',
+    vals: { branch_id: 1, close_date: '2026-12-27', staff_name: 'พนักงาน 1', counted_cash: 0 },
+    ret: '*',
+  });
+  assert.equal(res.length, 1);
+  const ch = env.db
+    .prepare(`select tbl, row_id, branch_id from changes where tbl='cash_closes' order by seq desc limit 1`)
+    .get();
+  assert.ok(ch);
+  assert.equal(ch.tbl, 'cash_closes');
+  assert.equal(ch.row_id, String(res[0].id));
+  assert.equal(ch.branch_id, 1);
+});
+
+test('migration v4 adds cash_ins table, permissions, drawer_staff check, audit/sync, and backup/restore', async () => {
+  const env = makeEnv();
+  // Simulate upgrading from v3 -> v4
+  env.db.exec('drop table cash_ins');
+  env.db.prepare(`update secrets set value='3' where name='schema_v'`).run();
+  resetMigrate();
+  await migrate(env);
+  const cols = env.db.prepare('pragma table_info(cash_ins)').all().map((c) => c.name);
+  assert.ok(cols.includes('in_date') && cols.includes('paid_to') && cols.includes('drawer_staff'));
+  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, '4');
+
+  // Permissions: staff & acct cannot write; head can write own branch only
+  await assert.rejects(
+    () =>
+      runWrite(env, U_STAFF1, {
+        op: 'insert',
+        t: 'cash_ins',
+        vals: { branch_id: 1, in_date: '2026-11-10', kind: 'float', amount: 500, paid_to: 'drawer', drawer_staff: 'พนักงาน 1' },
+      }),
+    /ไม่มีสิทธิ์/,
+  );
+  await assert.rejects(
+    () =>
+      runWrite(env, U_HEAD1, {
+        op: 'insert',
+        t: 'cash_ins',
+        vals: { branch_id: 2, in_date: '2026-11-10', kind: 'float', amount: 500, paid_to: 'drawer', drawer_staff: 'พนักงานสาขา 2' },
+      }),
+    /ไม่มีสิทธิ์/,
+  );
+
+  // drawer_staff required when paid_to === 'drawer'
+  await assert.rejects(
+    () =>
+      runWrite(env, U_HEAD1, {
+        op: 'insert',
+        t: 'cash_ins',
+        vals: { branch_id: 1, in_date: '2026-11-10', kind: 'float', amount: 500, paid_to: 'drawer', drawer_staff: '   ' },
+      }),
+    /กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก/,
+  );
+
+  // Valid drawer & bank inserts succeed, log to audit_log and changes
+  const ci1 = await runWrite(env, U_HEAD1, {
+    op: 'insert',
+    t: 'cash_ins',
+    vals: { branch_id: 1, in_date: '2026-11-10', kind: 'float', person: 'เจ้าของ', amount: 1000, paid_to: 'drawer', drawer_staff: 'พนักงาน 1', note: 'เงินทอน' },
+    ret: '*',
+  });
+  assert.equal(ci1.length, 1);
+  const ci2 = await runWrite(env, U_OWNER, {
+    op: 'insert',
+    t: 'cash_ins',
+    vals: { branch_id: 2, in_date: '2026-11-11', kind: 'commission', person: 'วิริยะ', amount: 750, paid_to: 'bank', note: 'ค่าคอม' },
+    ret: '*',
+  });
+  assert.equal(ci2.length, 1);
+
+  const al = env.db.prepare(`select count(*) n from audit_log where tbl='cash_ins'`).get();
+  assert.equal(al.n, 2);
+  const ch = env.db.prepare(`select count(*) n from changes where tbl='cash_ins'`).get();
+  assert.equal(ch.n, 2);
+
+  // readScope: head1 sees only branch 1; owner sees both
+  assert.equal((await runSelect(env, U_HEAD1, { t: 'cash_ins', sel: 'id' })).length, 1);
+  assert.equal((await runSelect(env, U_OWNER, { t: 'cash_ins', sel: 'id' })).length, 2);
+
+  // Backup and restore includes cash_ins
+  const snap = await RPC.backup_get(env, U_OWNER, { p_id: await RPC.backup_now(env, U_OWNER) });
+  assert.equal(snap.data.cash_ins.length, 2);
+  env.db.prepare('delete from cash_ins').run();
+  assert.equal(env.db.prepare('select count(*) n from cash_ins').get().n, 0);
+  const restored = await RPC.restore_backup(env, U_OWNER, { p: { app: 'siam-service-backup', ...snap } });
+  assert.equal(restored.inserted.cash_ins, 2);
+  assert.equal(env.db.prepare('select count(*) n from cash_ins').get().n, 2);
+});
+
+test('Period Lock: blocks writes and bill edits/decisions in locked months, allows unlocked months', async () => {
+  const env = makeEnv();
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+
+  // Seed rows before locking: one in 2026-11 (will be locked), one in 2026-12 (unlocked)
+  const expLocked = (await runWrite(env, U_OWNER, {
+    op: 'insert', t: 'expenses', vals: { branch_id: 1, exp_date: '2026-11-15', category: 'ค่าน้ำ', amount: 100, paid_from: 'bank' }, ret: '*',
+  }))[0];
+  const expOpen = (await runWrite(env, U_OWNER, {
+    op: 'insert', t: 'expenses', vals: { branch_id: 1, exp_date: '2026-12-05', category: 'ค่าน้ำ', amount: 120, paid_from: 'bank' }, ret: '*',
+  }))[0];
+
+  // Seed a bill in 2026-11 and a bill in 2026-12, each with a pending refund request
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,status,snapshot) values
+    (981,1,'LK-1','2026-11-20T05:00:00.000Z','[["ค่าตรวจสภาพ",200]]',200,'paid','{}'),
+    (982,1,'LK-2','2026-12-02T05:00:00.000Z','[["ค่าตรวจสภาพ",200]]',200,'paid','{}')`);
+  ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,by_name,verified,kind) values
+    (981,1,'2026-11-20T05:00:00.000Z',200,'เงินสด','พนักงาน 1',1,'pay'),
+    (982,1,'2026-12-02T05:00:00.000Z',200,'เงินสด','พนักงาน 1',1,'pay')`);
+  const reqLocked = await RPC.request_bill_action(env, U_STAFF1, { p_bill: 981, p_kind: 'refund', p_amount: 50, p_method: 'เงินสด', p_reason: 'ผิด' });
+  const reqOpen = await RPC.request_bill_action(env, U_STAFF1, { p_bill: 982, p_kind: 'refund', p_amount: 50, p_method: 'เงินสด', p_reason: 'ผิด' });
+
+  // Lock accounting period up to 2026-11
+  ins(`insert into app_settings (key,value) values ('main',?) on conflict(key) do update set value=excluded.value`, JSON.stringify({ books: { locked_until: '2026-11' } }));
+
+  const lockErr = (e) => e.status === 403 && /งวดบัญชีเดือนนี้ถูกล็อกแล้ว/.test(e.message);
+
+  // Blocked inserts across all 6 period-locked tables
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'insert', t: 'expenses', vals: { branch_id: 1, exp_date: '2026-11-30', category: 'ค่าน้ำ', amount: 50, paid_from: 'bank' } }), lockErr);
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'insert', t: 'remits', vals: { branch_id: 1, remit_date: '2026-10-01', kind: 'tax', amount: 100, method: 'bank' } }), lockErr);
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'insert', t: 'cash_outs', vals: { branch_id: 1, out_date: '2026-11-01', kind: 'owner', amount: 100, paid_from: 'bank' } }), lockErr);
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'insert', t: 'cash_ins', vals: { branch_id: 1, in_date: '2026-11-05', kind: 'owner', amount: 100, paid_to: 'bank' } }), lockErr);
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'insert', t: 'cash_closes', vals: { branch_id: 1, close_date: '2026-11-10', staff_name: 'พนักงาน 1', counted_cash: 0 } }), lockErr);
+
+  // Blocked update & delete of existing locked row, and moving unlocked row into locked month
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'update', t: 'expenses', f: [['id', 'eq', expLocked.id]], vals: { amount: 200 } }), lockErr);
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'delete', t: 'expenses', f: [['id', 'eq', expLocked.id]] }), lockErr);
+  await assert.rejects(() => runWrite(env, U_OWNER, { op: 'update', t: 'expenses', f: [['id', 'eq', expOpen.id]], vals: { exp_date: '2026-11-28' } }), lockErr);
+
+  // Blocked edit_bill & decide_bill_action for locked bill
+  await assert.rejects(() => RPC.edit_bill(env, U_OWNER, { p: { bill_id: 981, what: 'แก้', note: 'x' } }), lockErr);
+  await assert.rejects(() => RPC.decide_bill_action(env, U_OWNER, { p_id: reqLocked.id, p_approve: true }), lockErr);
+
+  // Unlocked month (2026-12) succeeds for tables and bill RPCs
+  const ciOk = await runWrite(env, U_OWNER, { op: 'insert', t: 'cash_ins', vals: { branch_id: 1, in_date: '2026-12-01', kind: 'owner', amount: 300, paid_to: 'bank' }, ret: '*' });
+  assert.equal(ciOk.length, 1);
+  await RPC.edit_bill(env, U_OWNER, { p: { bill_id: 982, what: 'แก้', note: 'ok' } });
+  const dec = await RPC.decide_bill_action(env, U_OWNER, { p_id: reqOpen.id, p_approve: true });
+  assert.equal(dec.status, 'approved');
+});
+
+test('books: returns cashIns, passByCo, remitsByCo, locked_until, and cash_ins ledger rows', async () => {
+  const env = makeEnv();
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+
+  // Vehicles for fallback company lookup
+  ins(`insert into vehicles (id,plate,province,prb_company,ins_company) values (1,'กก 1','นราธิวาส','กลาง','ทิพย')`);
+  // Bills: Oct (before period) and Nov (in period), plus void bill (must be excluded)
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,vehicle_id,items,total,status,snapshot) values
+    (991,1,'CO-1','2026-10-15T05:00:00.000Z',1,'[["พ.ร.บ.",646],["ประกันภาคสมัครใจ",5000]]',5646,'paid','{"prbCo":"วิริยะ","insCo":""}'),
+    (992,1,'CO-2','2026-11-10T05:00:00.000Z',1,'[["พ.ร.บ.",323],["ประกันภาคสมัครใจ",8000]]',8323,'paid','{}'),
+    (993,1,'CO-3','2026-11-12T05:00:00.000Z',null,'[["พ.ร.บ.",646]]',646,'paid','{}'),
+    (994,1,'CO-4','2026-11-13T05:00:00.000Z',1,'[["พ.ร.บ.",999]]',999,'void','{"prbCo":"วิริยะ"}')`);
+
+  // Remits with comm_deduct & empty payee fallback
+  ins(`insert into remits (branch_id,remit_date,kind,payee,amount,comm_deduct,method) values
+    (1,'2026-10-20','prb','วิริยะ',550,96,'bank'),
+    (1,'2026-11-15','prb','กลาง',280,43,'bank'),
+    (1,'2026-11-16','ins','  ',4000,500,'bank'),
+    (1,'2026-11-16','tax','ขนส่ง',1000,0,'bank')`);
+
+  // Cash ins before and on/after open_date (2026-11-01)
+  ins(`insert into cash_ins (branch_id,in_date,kind,person,amount,paid_to,drawer_staff,note) values
+    (1,'2026-10-25','float','เจ้าของ',500,'drawer','พนักงาน 1','เก่า'),
+    (1,'2026-11-05','float','เจ้าของ',1000,'drawer','พนักงาน 1','ทอน'),
+    (1,'2026-11-06','commission','วิริยะ',250,'bank','','คอม')`);
+
+  ins(`insert into app_settings (key,value) values ('main',?) on conflict(key) do update set value=excluded.value`,
+    JSON.stringify({ books: { open_date: '2026-11-01', locked_until: '2026-10' } }));
+
+  const r = await RPC.books(env, U_OWNER, {
+    p_from: '2026-11-01', p_to: '2026-11-30', p_pfrom: '2026-10-01', p_pto: '2026-10-31', p_branch: 1, p_pass: ['พ.ร.บ.', 'ประกันภาคสมัครใจ'], p_ledger: true,
+  });
+
+  assert.equal(r.locked_until, '2026-10');
+
+  // cashIns respects open_date for upto
+  const ciFloat = r.cashIns.find((x) => x.kind === 'float' && x.src === 'drawer');
+  assert.deepEqual([ciFloat.upto, ciFloat.per], [1000, 1000]);
+  const ciComm = r.cashIns.find((x) => x.kind === 'commission' && x.src === 'bank');
+  assert.deepEqual([ciComm.upto, ciComm.per], [250, 250]);
+
+  // cash_ins appears in ledger
+  const ledFloat = r.ledger.find((l) => l.type === 'รับเงินอื่น: float');
+  assert.ok(ledFloat);
+  assert.deepEqual([ledFloat.inn, ledFloat.outt, ledFloat.chan], [1000, 0, 'drawer']);
+  const ledComm = r.ledger.find((l) => l.type === 'รับเงินอื่น: commission');
+  assert.ok(ledComm);
+  assert.deepEqual([ledComm.inn, ledComm.outt, ledComm.chan], [250, 0, 'bank']);
+
+  // passByCo: snapshot > vehicle > ไม่ระบุบริษัท, excludes void
+  const pBy = (kind, co) => r.passByCo.find((x) => x.kind === kind && x.co === co);
+  assert.deepEqual([pBy('prb', 'วิริยะ').upto, pBy('prb', 'วิริยะ').per], [646, 0]);
+  assert.deepEqual([pBy('prb', 'กลาง').upto, pBy('prb', 'กลาง').per], [323, 323]);
+  assert.deepEqual([pBy('prb', 'ไม่ระบุบริษัท').upto, pBy('prb', 'ไม่ระบุบริษัท').per], [646, 646]);
+  assert.deepEqual([pBy('ins', 'ทิพย').upto, pBy('ins', 'ทิพย').per], [13000, 8000]);
+
+  // remitsByCo: amount + comm_deduct, excludes tax, empty payee -> ไม่ระบุบริษัท
+  const rBy = (kind, co) => r.remitsByCo.find((x) => x.kind === kind && x.co === co);
+  assert.deepEqual([rBy('prb', 'วิริยะ').upto, rBy('prb', 'วิริยะ').per], [646, 0]);
+  assert.deepEqual([rBy('prb', 'กลาง').upto, rBy('prb', 'กลาง').per], [323, 323]);
+  assert.deepEqual([rBy('ins', 'ไม่ระบุบริษัท').upto, rBy('ins', 'ไม่ระบุบริษัท').per], [4500, 4500]);
+  assert.equal(r.remitsByCo.some((x) => x.kind === 'tax'), false);
 });

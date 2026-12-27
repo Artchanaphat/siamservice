@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import type { Bill, DltJob } from '../lib/types.ts';
 import { formatDateThai, formatDateTimeThai, money } from '../lib/format.ts';
 
@@ -21,6 +21,7 @@ export interface DltRowProps {
   onNext: () => void;
   onEdit: () => void;
   onOpenBill: () => void;
+  onNotifyPickup?: (bill: Bill) => void;
   /** มีคำขอยกเลิกบิลรออนุมัติ (held จะเป็นจริงด้วย) */
   voidPending?: boolean;
 }
@@ -45,9 +46,17 @@ export function DltRow({
   onNext,
   onEdit,
   onOpenBill,
+  onNotifyPickup,
 }: DltRowProps) {
   const [open, setOpen] = useState(false);
   const name = bill.snapshot?.plate || bill.bill_no || `#${bill.id}`;
+  const dltStatus = job?.status || 'received';
+  const canNotifyPickup =
+    Boolean(onNotifyPickup) &&
+    (dltStatus === 'plate' || dltStatus === 'done') &&
+    !bill.delivered_at &&
+    bill.status !== 'void' &&
+    !voidPending;
   const items = bill.items.map(([lbl]) => lbl).join(', ') || '–';
   const statusText = held
     ? voidPending
@@ -118,15 +127,26 @@ export function DltRow({
           <div className="mt-1 text-slate-600 [overflow-wrap:anywhere]">{items}</div>
         </div>
 
-        <div className="flex gap-2 lg:w-80 lg:justify-end">
+        <div className="flex flex-wrap items-center gap-2 lg:min-w-80 lg:flex-nowrap lg:justify-end">
           {nextLabel && (
             <button
               type="button"
               disabled={busy}
               onClick={onNext}
-              className="saas-btn-primary flex-1 whitespace-nowrap lg:w-44 lg:flex-none"
+              className="saas-btn-primary min-h-[44px] flex-1 whitespace-nowrap lg:w-44 lg:flex-none"
             >
               {busy ? 'กำลังบันทึก...' : nextLabel}
+            </button>
+          )}
+          {canNotifyPickup && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onNotifyPickup?.(bill)}
+              className="saas-btn-secondary min-h-[44px] shrink-0 whitespace-nowrap"
+            >
+              <MessageSquare className="h-4 w-4" />
+              แจ้งมารับ
             </button>
           )}
           <button
@@ -134,7 +154,7 @@ export function DltRow({
             aria-expanded={open}
             aria-label={`${open ? 'ซ่อน' : 'ดู'}รายละเอียด ${name}`}
             onClick={() => setOpen((v) => !v)}
-            className="saas-btn-secondary shrink-0 whitespace-nowrap"
+            className="saas-btn-secondary min-h-[44px] shrink-0 whitespace-nowrap"
           >
             รายละเอียด
             {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

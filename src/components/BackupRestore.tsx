@@ -28,6 +28,7 @@ export const TABLE_LABELS: Record<string, string> = {
   expenses: 'รายจ่าย',
   remits: 'เงินนำส่ง',
   cash_outs: 'นำเงินสดออก',
+  cash_ins: 'รับเงินอื่น',
   exp_requests: 'คำขอเบิก',
   close_acks: 'รับทราบปิดยอด',
   app_settings: 'ค่าตั้งค่า',

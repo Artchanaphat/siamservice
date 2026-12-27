@@ -347,6 +347,20 @@ export interface CashOut {
   created_at: string;
 }
 
+export interface CashIn {
+  id: number;
+  branch_id: number;
+  in_date: string;
+  kind: 'float' | 'owner' | 'transfer' | 'commission' | 'advance_return' | 'other';
+  person: string;
+  amount: number;
+  paid_to: 'drawer' | 'bank';
+  drawer_staff: string;
+  note: string;
+  by_name: string;
+  created_at?: string;
+}
+
 export interface CashClose {
   id: number;
   branch_id: number;
@@ -469,7 +483,7 @@ export interface AppSettings {
   /** อัตราค่าคอมประกัน (รูปแบบเดียวกับระบบเดิม) */
   comm?: { basis?: 'net' | 'gross'; def: [number, number]; co: Record<string, [number | null, number | null]> };
   /** หน้าบัญชี: ยอดยกมาแยกสาขา (key = branch id) และวันที่เริ่มนับยอดยกมา */
-  books?: { open?: Record<string, { cash?: number; bank?: number }>; open_date?: string };
+  books?: { open?: Record<string, { cash?: number; bank?: number }>; open_date?: string; locked_until?: string };
 }
 
 export type QueryOp = 'select' | 'insert' | 'upsert' | 'update' | 'delete';

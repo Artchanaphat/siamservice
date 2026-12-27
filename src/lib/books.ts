@@ -21,7 +21,10 @@ export interface BooksData {
   expPaid: Array<Amt & { src: string }>;
   remits: Array<Amt & { kind: string; src: string; settleIn?: number; settleUp?: number }>;
   outs: Array<Amt & { kind: string; src: string }>;
+  cashIns?: Array<Amt & { kind: string; src: string }>;
   passIn: Array<Amt & { label: string }>;
+  passByCo?: Array<{ b: number; kind: 'prb' | 'ins'; co: string; per: number; upto: number }>;
+  remitsByCo?: Array<{ b: number; kind: 'prb' | 'ins'; co: string; per: number; upto: number }>;
   debt: Array<{ id: number; no: string; b: number; br: string; at: string; plate: string; name: string; tel: string; amt: number; paid: number }>;
   debtSum: { n: number; amt: number } | null;
   sales: Array<{ d: string; b: number; n: number; amt: number }>;
@@ -32,6 +35,7 @@ export interface BooksData {
   ledgerMore: boolean;
   open: Record<string, { cash?: number; bank?: number }>;
   open_date?: string | null;
+  locked_until?: string | null;
   branches: Array<{ id: number; name: string }>;
 }
 
@@ -151,6 +155,9 @@ export function flows(d: BooksData, pick: Pick, onlyBranch?: number): Flow {
     add(label, srcChan(o.src), -o[pick]);
     if (o.kind === 'bank' && o.src === 'drawer') add(label, 'bank', o[pick]);
   }
+  for (const x of keep(d.cashIns ?? [])) {
+    add('รับเงินอื่น (เติมเงิน/ค่าคอม)', srcChan(x.src), x[pick]);
+  }
   const all = [...lines.values()];
   const sum = (ch: Chan, sign: 1 | -1) => r2(all.reduce((s, l) => s + (sign * l[ch] > 0 ? l[ch] : 0), 0));
   const ownerPaid = r2(
@@ -220,6 +227,50 @@ export function owed(d: BooksData): Owed[] {
   return [...map.values()]
     .map((x) => ({ ...x, left: r2(x.inUpto - x.outUpto) }))
     .sort((a, z) => a.b - z.b || order.indexOf(a.kind) - order.indexOf(z.kind));
+}
+
+export interface OwedByCompanyRow {
+  b: number;
+  kind: 'prb' | 'ins';
+  co: string;
+  inPer: number;
+  remIn: number;
+  left: number;
+}
+
+/** เงินรับแทน (พ.ร.บ./ประกัน) ค้างนำส่งแยกตามบริษัทประกัน */
+export function owedByCompany(d: BooksData, branchId: number | null): OwedByCompanyRow[] {
+  const map = new Map<string, { b: number; kind: 'prb' | 'ins'; co: string; inPer: number; remIn: number; inUpto: number; remUpto: number }>();
+  const get = (b: number, kind: 'prb' | 'ins', rawCo: string) => {
+    const co = (rawCo || '').trim() || 'ไม่ระบุบริษัท';
+    const k = `${b}:${kind}:${co}`;
+    const x = map.get(k) ?? { b, kind, co, inPer: 0, remIn: 0, inUpto: 0, remUpto: 0 };
+    map.set(k, x);
+    return x;
+  };
+  for (const p of d.passByCo ?? []) {
+    if (branchId != null && p.b !== branchId) continue;
+    const x = get(p.b, p.kind, p.co);
+    x.inPer = r2(x.inPer + p.per);
+    x.inUpto = r2(x.inUpto + p.upto);
+  }
+  for (const r of d.remitsByCo ?? []) {
+    if (branchId != null && r.b !== branchId) continue;
+    const x = get(r.b, r.kind, r.co);
+    x.remIn = r2(x.remIn + r.per);
+    x.remUpto = r2(x.remUpto + r.upto);
+  }
+  return [...map.values()]
+    .map((x) => ({
+      b: x.b,
+      kind: x.kind,
+      co: x.co,
+      inPer: x.inPer,
+      remIn: x.remIn,
+      left: r2(x.inUpto - x.remUpto),
+    }))
+    .filter((x) => !(x.inPer === 0 && x.remIn === 0 && Math.abs(x.left) < 0.005))
+    .sort((a, z) => z.left - a.left || a.b - z.b || a.kind.localeCompare(z.kind) || a.co.localeCompare(z.co));
 }
 
 export type DayStatus = 'ok' | 'noclose' | 'partial' | 'diff' | 'count' | 'uncounted';

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   AlertTriangle,
   Banknote,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   Crown,
   Download,
   FileText,
@@ -21,6 +23,7 @@ import type {
   BillFile,
   Branch,
   CashClose,
+  CashIn,
   CashOut,
   CloseAck,
   ExpRequest,
@@ -189,6 +192,56 @@ const CASHOUT_KIND_LABELS: Record<CashOut['kind'], string> = {
   other: 'อื่นๆ',
 };
 
+const CASHIN_KIND_LABELS: Record<CashIn['kind'], string> = {
+  float: 'เติมเงินทอน',
+  owner: 'เจ้าของเติมเงิน',
+  transfer: 'โอนจากอีกสาขา',
+  commission: 'ค่าคอมประกันเข้าจริง',
+  advance_return: 'คืนเงินเบิกล่วงหน้า',
+  other: 'อื่นๆ',
+};
+
+const CASHIN_KINDS: CashIn['kind'][] = [
+  'float',
+  'owner',
+  'transfer',
+  'commission',
+  'advance_return',
+  'other',
+];
+
+const PAID_TO_LABELS: Record<CashIn['paid_to'], string> = {
+  drawer: 'ลิ้นชักเงินสด',
+  bank: 'บัญชีธนาคารร้าน',
+};
+
+interface DenomCounts {
+  b1000: string;
+  b500: string;
+  b100: string;
+  b50: string;
+  b20: string;
+  coins: string;
+}
+
+const EMPTY_DENOMS: DenomCounts = {
+  b1000: '',
+  b500: '',
+  b100: '',
+  b50: '',
+  b20: '',
+  coins: '',
+};
+
+const DENOM_FIELDS: Array<{ key: keyof DenomCounts; label: string; isCoins?: boolean }> = [
+  { key: 'b1000', label: '1,000' },
+  { key: 'b500', label: '500' },
+  { key: 'b100', label: '100' },
+  { key: 'b50', label: '50' },
+  { key: 'b20', label: '20' },
+  { key: 'coins', label: 'เหรียญ (บาท)', isCoins: true },
+];
+
 export function FinancePage({
   user,
   branch,
@@ -231,6 +284,8 @@ export function FinancePage({
     setExpandedBreakdown((prev) => ({ ...prev, [key]: !prev[key] }));
   const [savingStaff, setSavingStaff] = useState<string | null>(null);
   const [extraStaffName, setExtraStaffName] = useState('');
+  const [denomOpen, setDenomOpen] = useState<Record<string, boolean>>({});
+  const [denomByStaff, setDenomByStaff] = useState<Record<string, DenomCounts>>({});
 
   // --- TAB 2: EXPENSE & REQUESTS ---
   const [expFrom, setExpFrom] = useState(monthStartIso);
@@ -276,9 +331,11 @@ export function FinancePage({
   const [remitTo, setRemitTo] = useState(todayIso);
   const [remits, setRemits] = useState<Remit[]>([]);
   const [cashOuts, setCashOuts] = useState<CashOut[]>([]);
+  const [cashIns, setCashIns] = useState<CashIn[]>([]);
   const [remitLoading, setRemitLoading] = useState(false);
   const [remitFormOpen, setRemitFormOpen] = useState(false);
   const [cashOutFormOpen, setCashOutFormOpen] = useState(false);
+  const [cashInFormOpen, setCashInFormOpen] = useState(false);
   const [remitForm, setRemitForm] = useState({
     date: todayIso,
     kind: 'tax' as Remit['kind'],
@@ -294,6 +351,15 @@ export function FinancePage({
     person: '',
     amount: '',
     paid_from: 'drawer',
+    drawer_staff: user.name,
+    note: '',
+  });
+  const [cashInForm, setCashInForm] = useState({
+    date: todayIso,
+    kind: 'float' as CashIn['kind'],
+    person: '',
+    amount: '',
+    paid_to: 'drawer' as CashIn['paid_to'],
     drawer_staff: user.name,
     note: '',
   });
@@ -533,7 +599,7 @@ export function FinancePage({
     if (!branch) return;
     setRemitLoading(true);
     try {
-      const [rRes, oRes] = await Promise.all([
+      const [rRes, oRes, iRes] = await Promise.all([
         api
           .from<Remit>('remits')
           .select('*')
@@ -550,11 +616,21 @@ export function FinancePage({
           .lte('out_date', remitTo)
           .order('out_date', { ascending: false })
           .limit(200),
+        api
+          .from<CashIn>('cash_ins')
+          .select('*')
+          .eq('branch_id', branch.id)
+          .gte('in_date', remitFrom)
+          .lte('in_date', remitTo)
+          .order('in_date', { ascending: false })
+          .limit(200),
       ]);
       if (rRes.error) throw new Error(rRes.error.message);
       if (oRes.error) throw new Error(oRes.error.message);
+      if (iRes.error) throw new Error(iRes.error.message);
       setRemits(rRes.data || []);
       setCashOuts(oRes.data || []);
+      setCashIns(iRes.data || []);
     } catch (err) {
       onNotify(friendlyErr(err, 'โหลดข้อมูลส่งเงิน/เบิกเงินสดไม่สำเร็จ'), 'error');
     } finally {
@@ -932,6 +1008,64 @@ export function FinancePage({
     }
   };
 
+  const handleSaveCashIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!branch) return;
+    const amt = Number(cashInForm.amount);
+    if (!amt || amt <= 0) {
+      onNotify('กรุณากรอกจำนวนเงินที่ถูกต้อง', 'error');
+      return;
+    }
+    if (cashInForm.paid_to === 'drawer' && !cashInForm.drawer_staff.trim()) {
+      onNotify('กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก', 'error');
+      return;
+    }
+    setSavingRemit(true);
+    try {
+      const res = await api.from('cash_ins').insert({
+        branch_id: branch.id,
+        in_date: cashInForm.date,
+        kind: cashInForm.kind,
+        person: cashInForm.person.trim() || CASHIN_KIND_LABELS[cashInForm.kind],
+        amount: amt,
+        paid_to: cashInForm.paid_to,
+        drawer_staff: cashInForm.paid_to === 'drawer' ? cashInForm.drawer_staff.trim() : '',
+        note: cashInForm.note.trim(),
+        by_name: user.name,
+      });
+      if (res.error) throw new Error(res.error.message);
+      setCashInFormOpen(false);
+      setCashInForm({
+        date: todayIso,
+        kind: 'float',
+        person: '',
+        amount: '',
+        paid_to: 'drawer',
+        drawer_staff: user.name,
+        note: '',
+      });
+      onNotify('บันทึกรับเงินอื่นเรียบร้อย', 'success');
+      onDataChanged();
+      void loadRemits();
+    } catch (err) {
+      onNotify(friendlyErr(err, 'บันทึกรับเงินอื่นไม่สำเร็จ'), 'error');
+    } finally {
+      setSavingRemit(false);
+    }
+  };
+
+  const handleDeleteCashIn = async (id: number) => {
+    try {
+      const res = await api.from('cash_ins').delete().eq('id', id);
+      if (res.error) throw new Error(res.error.message);
+      onNotify('ลบรายการรับเงินอื่นแล้ว', 'success');
+      onDataChanged();
+      void loadRemits();
+    } catch (err) {
+      onNotify(friendlyErr(err, 'ลบรายการไม่สำเร็จ'), 'error');
+    }
+  };
+
   const handleDeleteRemit = async (id: number) => {
     try {
       const res = await api.from('remits').delete().eq('id', id);
@@ -1000,6 +1134,64 @@ export function FinancePage({
     onNotify('ส่งออกไฟล์ Excel (CSV) ปิดยอดเรียบร้อย', 'success');
   };
 
+  const branchTotals = useMemo(() => {
+    let cash = 0;
+    let transfer = 0;
+    let card = 0;
+    let other = 0;
+    let cashOut = 0;
+    for (const d of drawerDrafts) {
+      cash = round2(cash + d.cash);
+      transfer = round2(transfer + d.transfer);
+      card = round2(card + d.card);
+      other = round2(other + d.other);
+      cashOut = round2(cashOut + d.cashOut);
+    }
+    return { cash, transfer, card, other, cashOut };
+  }, [drawerDrafts]);
+
+  const handleCopyLineSummary = async () => {
+    if (drawerDrafts.length === 0) return;
+    const lines: string[] = [
+      `สรุปปิดยอดประจำวัน${branch?.name ? ` (${branch.name})` : ''}`,
+      `วันที่ ${formatDateThai(closeDate)}`,
+      `----------------`,
+      `เงินสดรับรวม: ${money(branchTotals.cash)} บาท`,
+      `เงินโอนรวม: ${money(branchTotals.transfer)} บาท`,
+      `บัตรเครดิตรวม: ${money(branchTotals.card)} บาท`,
+    ];
+    if (Math.abs(branchTotals.other) > 0.004) {
+      lines.push(`อื่นๆ รวม: ${money(branchTotals.other)} บาท`);
+    }
+    lines.push(`จ่ายจากลิ้นชักรวม: ${money(branchTotals.cashOut)} บาท`);
+    lines.push(`----------------`);
+    lines.push(`รายละเอียดรายบุคคล (${drawerDrafts.length} คน)`);
+    for (const d of drawerDrafts) {
+      const floatNum = Number(d.floatCash) || 0;
+      const expectedCash = round2(d.cash + floatNum - d.cashOut);
+      const hasCounted = d.countedCash.trim() !== '' && !Number.isNaN(Number(d.countedCash));
+      const diff = hasCounted ? round2(Number(d.countedCash) - expectedCash) : null;
+      const statusText = d.changed
+        ? 'ต้องนับใหม่'
+        : diff === null
+          ? 'ยังไม่ได้นับ'
+          : Math.abs(diff) < 0.005
+            ? 'ตรงยอดพอดี'
+            : diff < 0
+              ? `ขาด ${money(Math.abs(diff))} บาท`
+              : `เกิน ${money(diff)} บาท`;
+      const countedText = hasCounted ? `${money(Number(d.countedCash))} บาท` : '-';
+      const noteText = d.note.trim() ? ` (${d.note.trim()})` : '';
+      lines.push(`• ${d.staffName}: นับได้ ${countedText} | ${statusText}${noteText}`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      onNotify('คัดลอกสรุปปิดยอดสำหรับส่ง LINE เรียบร้อย', 'success');
+    } catch {
+      onNotify('ไม่สามารถคัดลอกข้อความได้ กรุณาลองใหม่อีกครั้ง', 'error');
+    }
+  };
+
   const handleExportExpensesCsv = () => {
     const rows = expenses.map((e) => [
       formatDateThai(e.exp_date),
@@ -1054,6 +1246,22 @@ export function FinancePage({
       const outKey = `${closeScope}|${d.staffName}|out`;
       const cashOpen = Boolean(expandedBreakdown[cashKey]);
       const outOpen = Boolean(expandedBreakdown[outKey]);
+      const isDenomOpen = !isLocked && Boolean(denomOpen[d.staffName]);
+      const denoms = denomByStaff[d.staffName] || EMPTY_DENOMS;
+      const denomTotal = round2(
+        (Number(denoms.b1000) || 0) * 1000 +
+          (Number(denoms.b500) || 0) * 500 +
+          (Number(denoms.b100) || 0) * 100 +
+          (Number(denoms.b50) || 0) * 50 +
+          (Number(denoms.b20) || 0) * 20 +
+          (Number(denoms.coins) || 0),
+      );
+      const setDenomField = (field: keyof DenomCounts, val: string) => {
+        setDenomByStaff((prev) => ({
+          ...prev,
+          [d.staffName]: { ...(prev[d.staffName] || EMPTY_DENOMS), [field]: val },
+        }));
+      };
 
       const updateDraft = (patch: Partial<StaffDrawerDraft>) => {
         setDrawerDrafts((prev) =>
@@ -1220,29 +1428,102 @@ export function FinancePage({
                 <dt>เงินสดที่ควรมี</dt>
                 <dd className="text-base font-bold sm:text-lg">{money(expectedCash)}</dd>
               </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-2">
-                <dt>
-                  <label
-                    htmlFor={`counted-${d.staffName}`}
-                    className="font-semibold text-slate-900"
-                  >
-                    นับได้จริง
-                  </label>
-                </dt>
-                <dd className="w-36 shrink-0">
-                  <input
-                    id={`counted-${d.staffName}`}
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    disabled={isLocked}
-                    value={d.countedCash}
-                    onChange={(e) => updateDraft({ countedCash: e.target.value })}
-                    placeholder="กรอกยอด"
-                    className="saas-input border-sky-400 bg-sky-50/30 text-right font-semibold tabular-nums"
-                  />
-                </dd>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+                  <dt className="flex flex-wrap items-center gap-2">
+                    <label
+                      htmlFor={`counted-${d.staffName}`}
+                      className="font-semibold text-slate-900"
+                    >
+                      นับได้จริง
+                    </label>
+                    {!isLocked && (
+                      <button
+                        type="button"
+                        aria-expanded={isDenomOpen}
+                        onClick={() =>
+                          setDenomOpen((prev) => ({
+                            ...prev,
+                            [d.staffName]: !prev[d.staffName],
+                          }))
+                        }
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        <Calculator className="h-3.5 w-3.5 text-sky-600" />
+                        <span>ช่วยนับแบงก์</span>
+                      </button>
+                    )}
+                  </dt>
+                  <dd className="w-36 shrink-0">
+                    <input
+                      id={`counted-${d.staffName}`}
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      disabled={isLocked}
+                      value={d.countedCash}
+                      onChange={(e) => updateDraft({ countedCash: e.target.value })}
+                      placeholder="กรอกยอด"
+                      className="saas-input border-sky-400 bg-sky-50/30 text-right font-semibold tabular-nums"
+                    />
+                  </dd>
+                </div>
+                {isDenomOpen && (
+                  <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-3">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {DENOM_FIELDS.map((f) => (
+                        <label key={f.key} className="block min-w-0">
+                          <span className="mb-1 block text-xs font-medium text-slate-600">
+                            {f.isCoins ? f.label : `แบงก์ ${f.label}`}
+                          </span>
+                          <input
+                            type="number"
+                            inputMode={f.isCoins ? 'decimal' : 'numeric'}
+                            step={f.isCoins ? '0.25' : '1'}
+                            min="0"
+                            value={denoms[f.key]}
+                            onChange={(e) => setDenomField(f.key, e.target.value)}
+                            placeholder="0"
+                            className="saas-input bg-white text-right text-sm tabular-nums"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                      <div className="text-xs text-slate-600 tabular-nums">
+                        รวมที่นับได้{' '}
+                        <span className="text-sm font-bold text-slate-900">
+                          {money(denomTotal)} ฿
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDenomByStaff((prev) => ({
+                              ...prev,
+                              [d.staffName]: { ...EMPTY_DENOMS },
+                            }))
+                          }
+                          className="saas-btn-secondary min-h-[44px] px-3 text-xs"
+                        >
+                          ล้างค่า
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateDraft({ countedCash: String(denomTotal) });
+                            setDenomOpen((prev) => ({ ...prev, [d.staffName]: false }));
+                          }}
+                          className="saas-btn-primary min-h-[44px] px-3.5 text-xs"
+                        >
+                          ใช้ยอดนี้
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               <div
                 className={`flex min-h-[45px] items-center justify-between gap-3 px-4 py-2 font-semibold ${
@@ -1401,6 +1682,15 @@ export function FinancePage({
                 <Download className="h-4 w-4" />
                 ส่งออก Excel
               </button>
+              <button
+                type="button"
+                disabled={drawerDrafts.length === 0}
+                onClick={() => void handleCopyLineSummary()}
+                className="saas-btn-secondary min-h-[44px]"
+              >
+                <Copy className="h-4 w-4" />
+                คัดลอกสรุปส่ง LINE
+              </button>
             </div>
 
             {isMgr && (
@@ -1463,6 +1753,48 @@ export function FinancePage({
                 ตรวจเงินโอน ({pendingTransfers.length})
               </button>
             </div>
+          )}
+
+          {/* ยอดรวมทั้งสาขา */}
+          {drawerDrafts.length > 0 && (
+            <section aria-label="ยอดรวมทั้งสาขา" className="saas-card p-3.5 sm:p-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold tracking-wide text-slate-500">
+                  ยอดรวมทั้งสาขา ({drawerDrafts.length} ลิ้นชัก)
+                </h2>
+                {Math.abs(branchTotals.other) > 0.004 && (
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    อื่นๆ รวม {money(branchTotals.other)} ฿
+                  </span>
+                )}
+              </div>
+              <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 tabular-nums">
+                <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+                  <dt className="truncate text-xs text-slate-500">เงินสดรับรวม</dt>
+                  <dd className="mt-0.5 truncate text-base font-bold text-slate-900">
+                    {money(branchTotals.cash)}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+                  <dt className="truncate text-xs text-slate-500">เงินโอนรวม</dt>
+                  <dd className="mt-0.5 truncate text-base font-bold text-slate-900">
+                    {money(branchTotals.transfer)}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+                  <dt className="truncate text-xs text-slate-500">บัตรเครดิตรวม</dt>
+                  <dd className="mt-0.5 truncate text-base font-bold text-slate-900">
+                    {money(branchTotals.card)}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5">
+                  <dt className="truncate text-xs text-slate-500">จ่ายจากลิ้นชักรวม</dt>
+                  <dd className="mt-0.5 truncate text-base font-bold text-slate-900">
+                    {branchTotals.cashOut > 0 ? `-${money(branchTotals.cashOut)}` : money(0)}
+                  </dd>
+                </div>
+              </dl>
+            </section>
           )}
 
           {/* ยังไม่ปิด: กางให้นับเงินได้เลย */}
@@ -1850,7 +2182,7 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setRemitFormOpen(true)}
-                className="saas-btn-primary min-h-[40px] text-xs"
+                className="saas-btn-primary min-h-[44px] text-xs"
               >
                 <Plus className="h-4 w-4" />
                 บันทึกเงินนำส่ง
@@ -1858,10 +2190,18 @@ export function FinancePage({
               <button
                 type="button"
                 onClick={() => setCashOutFormOpen(true)}
-                className="saas-btn-primary min-h-[40px] text-xs"
+                className="saas-btn-primary min-h-[44px] text-xs"
               >
                 <Plus className="h-4 w-4" />
                 เบิก/นำเงินสดออก
+              </button>
+              <button
+                type="button"
+                onClick={() => setCashInFormOpen(true)}
+                className="saas-btn-success min-h-[44px] text-xs"
+              >
+                <Plus className="h-4 w-4" />
+                รับเงินอื่น
               </button>
             </div>
           </div>
@@ -1979,6 +2319,63 @@ export function FinancePage({
                   ))
                 )}
               </div>
+            </div>
+          </div>
+
+          {/* Cash Ins */}
+          <div className="saas-card overflow-hidden">
+            <div className="saas-section-header">
+              <div className="text-sm font-bold text-slate-900">
+                รับเงินอื่น
+              </div>
+              <div className="text-sm font-bold text-emerald-700 tabular-nums">
+                {money(cashIns.reduce((s, c) => s + Number(c.amount || 0), 0))} ฿
+              </div>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {cashIns.length === 0 ? (
+                <div className="saas-empty text-xs">ยังไม่มีรายการรับเงินอื่น</div>
+              ) : (
+                cashIns.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="saas-badge saas-badge-emerald">
+                          {CASHIN_KIND_LABELS[c.kind] || c.kind}
+                        </span>
+                        <span className="truncate text-sm font-semibold text-slate-900">
+                          {c.person}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-500">
+                        {formatDateThai(c.in_date)} · เข้า{PAID_TO_LABELS[c.paid_to] || c.paid_to}
+                        {c.paid_to === 'drawer' && c.drawer_staff ? ` (${c.drawer_staff})` : ''}
+                        {c.note ? ` · ${c.note}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-emerald-700 tabular-nums">
+                        +{money(c.amount)} ฿
+                      </span>
+                      {isMgr && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleting({
+                              text: `รับเงินอื่น (${CASHIN_KIND_LABELS[c.kind] || c.kind}) ${money(c.amount)} บาท วันที่ ${formatDateThai(c.in_date)}`,
+                              run: () => handleDeleteCashIn(c.id),
+                            })
+                          }
+                          aria-label="ลบรายการรับเงินอื่น"
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -2529,6 +2926,160 @@ export function FinancePage({
               type="text"
               value={cashOutForm.note}
               onChange={(e) => setCashOutForm({ ...cashOutForm, note: e.target.value })}
+              className="saas-input"
+            />
+          </div>
+        </form>
+      </Modal>
+
+      {/* MODAL: Add Cash In */}
+      <Modal
+        open={cashInFormOpen}
+        onClose={() => !savingRemit && setCashInFormOpen(false)}
+        title="บันทึกรับเงินอื่น"
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={savingRemit}
+              onClick={() => setCashInFormOpen(false)}
+              className="saas-btn-secondary min-h-[44px]"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              form="cashin-form"
+              disabled={savingRemit}
+              className="saas-btn-primary min-h-[44px]"
+            >
+              {savingRemit ? 'กำลังบันทึก...' : 'บันทึกรายการ'}
+            </button>
+          </>
+        }
+      >
+        <form
+          noValidate
+          id="cashin-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void once(() => handleSaveCashIn(e));
+          }}
+          className="space-y-3.5"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="saas-label">วันที่</label>
+              <ThaiDateInput
+                value={cashInForm.date}
+                onChange={(iso) => iso && setCashInForm({ ...cashInForm, date: iso })}
+                className="w-full justify-between"
+              />
+            </div>
+            <div>
+              <label className="saas-label" htmlFor="cashin-amount">จำนวนเงิน (฿) *</label>
+              <input
+                id="cashin-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                required
+                value={cashInForm.amount}
+                onChange={(e) => setCashInForm({ ...cashInForm, amount: e.target.value })}
+                className="saas-input tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="saas-label">ประเภท</span>
+            <div role="group" aria-label="ประเภทรับเงินอื่น" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {CASHIN_KINDS.map((k) => {
+                const selected = cashInForm.kind === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setCashInForm({ ...cashInForm, kind: k })}
+                    className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm transition-colors ${
+                      selected
+                        ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
+                        : 'border-slate-300/90 bg-white font-medium text-slate-700 hover:border-slate-400/90 hover:bg-slate-50'
+                    }`}
+                  >
+                    {CASHIN_KIND_LABELS[k]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="saas-label" htmlFor="cashin-person">ผู้ส่ง / รายละเอียด</label>
+            <input
+              id="cashin-person"
+              type="text"
+              value={cashInForm.person}
+              onChange={(e) => setCashInForm({ ...cashInForm, person: e.target.value })}
+              className="saas-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <span className="saas-label">เข้าที่</span>
+              <div role="group" aria-label="เข้าที่" className="grid grid-cols-2 gap-2">
+                {(['drawer', 'bank'] as const).map((dest) => {
+                  const selected = cashInForm.paid_to === dest;
+                  return (
+                    <button
+                      key={dest}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setCashInForm({ ...cashInForm, paid_to: dest })}
+                      className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm transition-colors ${
+                        selected
+                          ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
+                          : 'border-slate-300/90 bg-white font-medium text-slate-700 hover:border-slate-400/90 hover:bg-slate-50'
+                      }`}
+                    >
+                      {PAID_TO_LABELS[dest]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {cashInForm.paid_to === 'drawer' && (
+              <div>
+                <label className="saas-label" htmlFor="cashin-staff">ลิ้นชักพนักงาน *</label>
+                <select
+                  id="cashin-staff"
+                  required
+                  value={cashInForm.drawer_staff}
+                  onChange={(e) =>
+                    setCashInForm({ ...cashInForm, drawer_staff: e.target.value })
+                  }
+                  className="saas-select"
+                >
+                  {staffNameOptions.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="saas-label" htmlFor="cashin-note">หมายเหตุ</label>
+            <input
+              id="cashin-note"
+              type="text"
+              value={cashInForm.note}
+              onChange={(e) => setCashInForm({ ...cashInForm, note: e.target.value })}
               className="saas-input"
             />
           </div>

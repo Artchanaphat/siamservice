@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Landmark, Printer, Wallet } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Landmark, Lock, Printer, Unlock, Wallet } from 'lucide-react';
 import { api, friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
 import { TH_MONTHS_FULL, formatDateThai, formatDateTimeThai, money, toIsoDate } from '../lib/format.ts';
@@ -13,12 +13,13 @@ import {
   diffText,
   flows,
   owed,
+  owedByCompany,
   pnl,
   type BooksData,
   type DayRow,
   type RemitKind,
 } from '../lib/books.ts';
-import { Modal } from '../components/Modal.tsx';
+import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { ThaiDateInput } from '../components/ThaiDateInput.tsx';
 import { RefreshNote } from '../components/RefreshNote.tsx';
 import type { AppSettings, Branch, StaffMember } from '../lib/types.ts';
@@ -88,6 +89,9 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
   const [savingOpen, setSavingOpen] = useState(false);
   const [remit, setRemit] = useState<RemitDraft | null>(null);
   const [savingRemit, setSavingRemit] = useState(false);
+  const [lockConfirm, setLockConfirm] = useState<'lock' | 'unlock' | null>(null);
+  const [savingLock, setSavingLock] = useState(false);
+  const [showOweCo, setShowOweCo] = useState(false);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [tick, setTick] = useState(0);
 
@@ -95,6 +99,9 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
   const to = ym === today.slice(0, 7) ? today : lastDay(ym);
   const debtRefDate = to < today ? to : today;
   const openDate = data?.open_date || settings.books?.open_date || '';
+  const lockedUntil = data?.locked_until !== undefined ? (data.locked_until || '') : (settings.books?.locked_until || '');
+  const lockedYm = lockedUntil ? lockedUntil.slice(0, 7) : '';
+  const isMonthLocked = Boolean(lockedYm && ym <= lockedYm);
   const pym = shiftYm(ym, -1);
   const pfrom = `${pym}-01`;
   const pto = lastDay(pym);
@@ -187,10 +194,11 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
     const prev = pnl(data.pitems, data.pbills, data.pexps, settings.passthru, commPrev);
     const days = dayRows(data);
     const owe = owed(data);
+    const oweCo = owedByCompany(data, branchId);
     const bal = balances(data, scopeIds);
     const flow = flows(data, 'per');
-    return { cur, prev, days, owe, bal, flow };
-  }, [data, settings.passthru, commCur, commPrev, scopeIds]);
+    return { cur, prev, days, owe, oweCo, bal, flow };
+  }, [data, settings.passthru, commCur, commPrev, scopeIds, branchId]);
 
   const years = useMemo(() => {
     const y0 = Number(today.slice(0, 4));
@@ -234,6 +242,34 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
       onNotify(friendlyErr(err, 'บันทึกยอดยกมาไม่สำเร็จ'), 'error');
     } finally {
       setSavingOpen(false);
+    }
+  };
+
+  const saveLock = async () => {
+    if (!lockConfirm) return;
+    setSavingLock(true);
+    try {
+      const nextBooks: NonNullable<AppSettings['books']> = { ...(settings.books ?? {}) };
+      const nextLockedUntil = lockConfirm === 'lock' ? ym : undefined;
+      if (nextLockedUntil) nextBooks.locked_until = nextLockedUntil;
+      else delete nextBooks.locked_until;
+      const next: AppSettings = { ...settings, books: nextBooks };
+      const res = await api
+        .from('app_settings')
+        .upsert({ key: 'main', value: next, updated_by_name: userName }, { onConflict: 'key' });
+      if (res.error) throw new Error(res.error.message);
+      onSettingsUpdated(next);
+      setData((prev) => (prev ? { ...prev, locked_until: nextLockedUntil ?? null } : prev));
+      setLockConfirm(null);
+      onNotify(
+        lockConfirm === 'lock' ? `ล็อกงวดถึง ${ymLabel(ym)} เรียบร้อย` : 'ปลดล็อกงวดบัญชีเรียบร้อย',
+        'success',
+      );
+      setTick((t) => t + 1);
+    } catch (err) {
+      onNotify(friendlyErr(err, 'บันทึกการล็อกงวดไม่สำเร็จ'), 'error');
+    } finally {
+      setSavingLock(false);
     }
   };
 
@@ -471,7 +507,26 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
           </select>
           <RefreshNote busy={loading} onRefresh={() => setTick((t) => t + 1)} />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!readOnly && lockedYm && (
+            <span className="saas-badge saas-badge-amber inline-flex items-center gap-1">
+              <Lock className="h-3.5 w-3.5" />
+              ล็อกงวดถึง {ymLabel(lockedYm)}
+            </span>
+          )}
+          {!readOnly && isMonthLocked && (
+            <span className="saas-badge saas-badge-amber">งวดนี้ล็อกแล้ว</span>
+          )}
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setLockConfirm(isMonthLocked ? 'unlock' : 'lock')}
+              className="saas-btn-secondary min-h-[44px]"
+            >
+              {isMonthLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              {isMonthLocked ? 'ปลดล็อกงวด' : 'ล็อกงวดเดือนนี้'}
+            </button>
+          )}
           <button type="button" disabled={!view} onClick={() => window.print()} className="saas-btn-secondary">
             <Printer className="h-4 w-4" />
             พิมพ์
@@ -804,6 +859,52 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                 </tbody>
               </table>
             )}
+            {view.oweCo.length > 0 && (
+              <div className="border-t border-slate-200">
+                <div className="px-4 py-2.5 no-print">
+                  <button
+                    type="button"
+                    aria-expanded={showOweCo}
+                    onClick={() => setShowOweCo((v) => !v)}
+                    className="saas-btn-secondary min-h-[44px] w-full justify-between sm:w-auto"
+                  >
+                    <span>ดูแยกตามบริษัทประกัน ({view.oweCo.length} รายการ)</span>
+                    {showOweCo ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                </div>
+                {showOweCo && (
+                  <table className="saas-table saas-table-stack border-t border-slate-200 text-sm">
+                    <thead>
+                      <tr>
+                        <th>ประเภท</th>
+                        <th>ชื่อบริษัท</th>
+                        <th className="text-right">รับเดือนนี้</th>
+                        <th className="text-right">นำส่งเดือนนี้</th>
+                        <th className="text-right">คงค้างสะสม</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {view.oweCo.map((r) => (
+                        <tr key={`${r.b}:${r.kind}:${r.co}`}>
+                          <td data-label="ประเภท" className="whitespace-nowrap">
+                            <span className="saas-badge saas-badge-sky">{r.kind === 'prb' ? 'พ.ร.บ.' : 'ประกัน'}</span>
+                          </td>
+                          <td data-label="ชื่อบริษัท" className="font-medium text-slate-900">
+                            <span className="[overflow-wrap:anywhere]">{r.co}</span>
+                            {multi && <span className="block text-xs font-normal text-slate-500">{brName(r.b)}</span>}
+                          </td>
+                          <td data-label="รับเดือนนี้" className="text-right tabular-nums"><span>{money(r.inPer)}</span></td>
+                          <td data-label="นำส่งเดือนนี้" className="text-right tabular-nums"><span>{money(r.remIn)}</span></td>
+                          <td data-label="คงค้างสะสม" className={`text-right font-semibold tabular-nums ${r.left > 0.004 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                            <span>{money(r.left)}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
           </section>
 
           {/* 5. ลูกหนี้ */}
@@ -1044,6 +1145,21 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        open={lockConfirm !== null}
+        onClose={() => !savingLock && setLockConfirm(null)}
+        onConfirm={() => void saveLock()}
+        title={lockConfirm === 'lock' ? `ล็อกงวดถึง ${ymLabel(ym)}` : 'ปลดล็อกงวดบัญชี'}
+        message={
+          lockConfirm === 'lock'
+            ? `เมื่อล็อกงวดแล้ว จะไม่สามารถแก้ไขหรือลบรายการย้อนหลังตั้งแต่เดือน ${ymLabel(ym)} ลงไปได้ โดยเจ้าของร้านสามารถปลดล็อกภายหลังได้`
+            : `ยกเลิกการล็อกงวด (ปัจจุบันล็อกถึง ${lockedYm ? ymLabel(lockedYm) : ''}) เพื่อให้สามารถแก้ไขรายการย้อนหลังได้`
+        }
+        confirmLabel={lockConfirm === 'lock' ? 'ยืนยันล็อกงวด' : 'ยืนยันปลดล็อก'}
+        cancelLabel="ยกเลิก"
+        loading={savingLock}
+      />
     </div>
   );
 }

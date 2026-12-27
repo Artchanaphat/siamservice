@@ -49,7 +49,7 @@ export const HIDE: Record<string, string[]> = {
 export const TABLES: readonly string[] = [
   'branches', 'staff', 'customers', 'vehicles', 'bills', 'payments', 'bill_edits', 'dlt_jobs',
   'bill_files', 'bill_requests', 'insp_queue', 'cash_closes', 'close_acks', 'expenses', 'remits',
-  'cash_outs', 'exp_requests', 'app_settings', 'news', 'audit_log', 'line_reminders', 'sms_sent',
+  'cash_outs', 'cash_ins', 'exp_requests', 'app_settings', 'news', 'audit_log', 'line_reminders', 'sms_sent',
   'backup_snapshots',
 ];
 
@@ -116,7 +116,7 @@ const col = async (env: Env, t: string, c: string): Promise<string> => {
 // ---------- สิทธิ์อ่าน: คืนเงื่อนไข SQL ----------
 const BR = [
   'bills', 'payments', 'dlt_jobs', 'bill_files', 'bill_requests', 'insp_queue',
-  'cash_closes', 'close_acks', 'expenses', 'remits', 'cash_outs', 'exp_requests', 'sms_sent',
+  'cash_closes', 'close_acks', 'expenses', 'remits', 'cash_outs', 'cash_ins', 'exp_requests', 'sms_sent',
 ];
 
 function readScope(u: AuthUser, t: string): [string, unknown[]] {
@@ -175,6 +175,8 @@ function canWrite(u: AuthUser, t: string, op: string, row: Row): boolean {
       return op === 'insert' ? br : br && isMgr(u);
     case 'cash_outs':
       return op === 'insert' ? br && (isMgr(u) || !(row.settled_ym || row.settled_by)) : br && isMgr(u);
+    case 'cash_ins':
+      return br && isMgr(u);
     case 'exp_requests':
       if (op === 'insert') return br && row.status === 'pending' && row.req_uid === u.uid && row.expense_id == null;
       if (op === 'delete') return br && ((row.status === 'pending' && row.req_uid === u.uid) || isMgr(u));

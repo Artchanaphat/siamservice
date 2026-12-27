@@ -7,9 +7,55 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 const TOUCH = ['customers', 'vehicles', 'dlt_jobs', 'cash_closes', 'insp_queue', 'app_settings'];
 const AUDIT = [
   'bills', 'payments', 'customers', 'vehicles', 'expenses', 'cash_closes', 'dlt_jobs',
-  'insp_queue', 'staff', 'branches', 'app_settings', 'remits', 'cash_outs', 'exp_requests', 'close_acks',
+  'insp_queue', 'staff', 'branches', 'app_settings', 'remits', 'cash_outs', 'cash_ins', 'exp_requests', 'close_acks',
 ];
-const SYNC = ['bills', 'payments', 'bill_edits', 'dlt_jobs', 'bill_files', 'bill_requests', 'vehicles', 'customers', 'insp_queue'];
+const SYNC = [
+  'bills',
+  'payments',
+  'bill_edits',
+  'dlt_jobs',
+  'bill_files',
+  'bill_requests',
+  'vehicles',
+  'customers',
+  'insp_queue',
+  'cash_closes',
+  'close_acks',
+  'expenses',
+  'remits',
+  'cash_outs',
+  'cash_ins',
+];
+
+const LOCK_MSG = 'งวดบัญชีเดือนนี้ถูกล็อกแล้ว กรุณาให้เจ้าของร้านปลดล็อกที่หน้าบัญชีก่อน';
+const LOCK_DATE_COL: Record<string, string> = {
+  expenses: 'exp_date',
+  remits: 'remit_date',
+  cash_outs: 'out_date',
+  cash_ins: 'in_date',
+  cash_closes: 'close_date',
+  close_acks: 'close_date',
+};
+
+export async function getLockedUntil(env: Env): Promise<string | null> {
+  const row = await env.DB.prepare(`select value from app_settings where key='main'`).first<{ value?: string }>();
+  if (!row?.value) return null;
+  try {
+    const v = JSON.parse(row.value)?.books?.locked_until;
+    return typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function assertUnlocked(env: Env, dates: (string | null | undefined)[]): Promise<void> {
+  const yms = dates.map((d) => String(d || '').slice(0, 7)).filter((ym) => /^\d{4}-\d{2}$/.test(ym));
+  if (!yms.length) return;
+  const lockedUntil = await getLockedUntil(env);
+  if (lockedUntil && yms.some((ym) => ym <= lockedUntil)) {
+    fail(LOCK_MSG, 403);
+  }
+}
 
 // วันที่ไทย (UTC+7) -> ช่วงเวลา UTC
 export const dayRange = (d: string): [string, string] => [
@@ -51,6 +97,13 @@ export async function beforeWrite(
 ): Promise<Row | null> {
   if (op !== 'delete' && o && TOUCH.includes(t) && op === 'update') {
     o.updated_at = now();
+  }
+  const lockDateCol = LOCK_DATE_COL[t];
+  if (lockDateCol) {
+    await assertUnlocked(env, [
+      old?.[lockDateCol] as string | undefined,
+      o?.[lockDateCol] as string | undefined,
+    ]);
   }
   // ตรวจสภาพไม่ผ่าน: ยื่นงานขนส่งไม่ได้จนกว่าจะตรวจซ้ำผ่าน (ผลจากคิวมาก่อนผลในบิล เหมือนหน้าเว็บ)
   if (t === 'dlt_jobs' && op !== 'delete' && o) {
@@ -96,6 +149,12 @@ export async function beforeWrite(
   if (t === 'cash_outs' && op !== 'delete' && o) {
     const r = { ...(old || {}), ...o };
     if (r.paid_from === 'drawer' && !String(r.drawer_staff || '').trim()) {
+      fail('กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก');
+    }
+  }
+  if (t === 'cash_ins' && op !== 'delete' && o) {
+    const r = { ...(old || {}), ...o };
+    if ((r.paid_to ?? 'drawer') === 'drawer' && !String(r.drawer_staff || '').trim()) {
       fail('กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก');
     }
   }

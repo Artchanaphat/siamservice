@@ -37,6 +37,7 @@ export const BK: readonly [string, string, string?][] = [
   ['expenses', 'id'],
   ['remits', 'id'],
   ['cash_outs', 'id'],
+  ['cash_ins', 'id'],
   ['exp_requests', 'id'],
   ['close_acks', 'branch_id'],
   ['app_settings', 'key'],

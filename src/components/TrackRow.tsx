@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import type { Bill } from '../lib/types.ts';
 import { formatDateThai, money, toIsoDate } from '../lib/format.ts';
 import { pickDueText, remainingSteps, type TrackFacts, type TrackStep } from '../lib/track.ts';
@@ -19,6 +19,7 @@ export interface TrackRowProps {
   onDltNext: () => void;
   onDeliver: () => void;
   onOpenBill: () => void;
+  onNotifyPickup?: (bill: Bill) => void;
   /** มีคำขอยกเลิกบิลรออนุมัติ */
   voidPending?: boolean;
 }
@@ -40,6 +41,7 @@ export function TrackRow({
   onDltNext,
   onDeliver,
   onOpenBill,
+  onNotifyPickup,
   voidPending,
 }: TrackRowProps) {
   const [open, setOpen] = useState(false);
@@ -119,6 +121,13 @@ export function TrackRow({
 
   const canEditInsp =
     facts.needInsp && step !== 'insp' && step !== 'retest' && (isMgr || facts.insp === '');
+  const canNotifyPickup =
+    Boolean(onNotifyPickup) &&
+    facts.needDlt &&
+    (facts.dlt === 'plate' || facts.dlt === 'done') &&
+    !bill.delivered_at &&
+    bill.status !== 'void' &&
+    !voidPending;
 
   return (
     <li className="px-4 py-3 sm:px-5">
@@ -156,15 +165,26 @@ export function TrackRow({
           {left.length > 0 && !voidPending && <div className="mt-1 text-slate-600">จากนั้น: {left.join(', ')}</div>}
         </div>
 
-        <div className="flex gap-2 lg:w-80 lg:justify-end">
+        <div className="flex flex-wrap items-center gap-2 lg:min-w-80 lg:flex-nowrap lg:justify-end">
           {now.label && now.act && (
             <button
               type="button"
               disabled={busy}
               onClick={now.act}
-              className="saas-btn-primary flex-1 whitespace-nowrap lg:w-44 lg:flex-none"
+              className="saas-btn-primary min-h-[44px] flex-1 whitespace-nowrap lg:w-44 lg:flex-none"
             >
               {busy ? 'กำลังบันทึก...' : now.label}
+            </button>
+          )}
+          {canNotifyPickup && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onNotifyPickup?.(bill)}
+              className="saas-btn-secondary min-h-[44px] shrink-0 whitespace-nowrap"
+            >
+              <MessageSquare className="h-4 w-4" />
+              แจ้งมารับ
             </button>
           )}
           <button
@@ -172,7 +192,7 @@ export function TrackRow({
             aria-expanded={open}
             aria-label={`${open ? 'ซ่อน' : 'ดู'}รายละเอียด ${bill.snapshot?.plate || bill.bill_no || ''}`}
             onClick={() => setOpen((v) => !v)}
-            className="saas-btn-secondary shrink-0 whitespace-nowrap"
+            className="saas-btn-secondary min-h-[44px] shrink-0 whitespace-nowrap"
           >
             รายละเอียด
             {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

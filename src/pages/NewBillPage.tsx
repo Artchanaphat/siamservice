@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Banknote,
@@ -12,12 +12,14 @@ import {
   FileCheck2,
   CreditCard,
   FileText,
+  Paperclip,
   QrCode,
   RotateCcw,
   Search,
   Shield,
   Smartphone,
   Sparkles,
+  Upload,
   User,
   X,
   Plus,
@@ -27,6 +29,7 @@ import type {
   AppSettings,
   AuthUser,
   Bill,
+  BillFile,
   Branch,
   CarTypeCode,
   Customer,
@@ -155,6 +158,32 @@ function fmtInput(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2);
 }
 
+const MAX_BILL_FILE_BYTES = 10 * 1024 * 1024;
+
+function safeFileName(name: string, index = 0): string {
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.')).toLowerCase() : '';
+  const base =
+    name
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^A-Za-z0-9_-]/g, '_')
+      .slice(0, 40) || 'file';
+  const suffix = index > 0 ? `_${index}` : '';
+  return `${Date.now()}${suffix}_${base}${ext.replace(/[^a-z0-9.]/g, '')}`;
+}
+
+function isAllowedBillFile(file: File): boolean {
+  if (file.type) {
+    return file.type.startsWith('image/') || file.type === 'application/pdf';
+  }
+  return /\.(jpe?g|png|gif|webp|heic|heif|bmp|pdf)$/i.test(file.name);
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function defaultPickDate(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() + Math.max(0, days || 0));
@@ -274,6 +303,7 @@ export function NewBillPage({
     card: '',
   });
   const [showQr, setShowQr] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
 
   // Submission & Receipt modal
   const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
@@ -808,6 +838,7 @@ export function NewBillPage({
     setPayLater(false);
     setPayAmounts({ cash: '', transfer: '', card: '' });
     setShowQr(false);
+    setPendingFiles([]);
     setPlateOpen(false);
     setPlateResults([]);
     setErrorMsg(null);
@@ -930,6 +961,47 @@ export function NewBillPage({
     }
     return { text: 'รับครบ', tone: 'border-emerald-200 bg-emerald-50 text-emerald-700' };
   }, [summary.total, payLater, selectedMethods.size, remainingPay]);
+
+  const handlePickFiles = (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (picked.length === 0) return;
+
+    const valid: File[] = [];
+    const invalidTypeNames: string[] = [];
+    const oversizedNames: string[] = [];
+
+    for (const file of picked) {
+      if (!isAllowedBillFile(file)) {
+        invalidTypeNames.push(file.name);
+      } else if (file.size > MAX_BILL_FILE_BYTES) {
+        oversizedNames.push(file.name);
+      } else {
+        valid.push(file);
+      }
+    }
+
+    if (valid.length > 0) {
+      setPendingFiles((prev) => [...prev, ...valid]);
+    }
+
+    if (invalidTypeNames.length > 0 || oversizedNames.length > 0) {
+      const reasons: string[] = [];
+      if (invalidTypeNames.length > 0) {
+        reasons.push(`ไฟล์ไม่รองรับ (รองรับเฉพาะรูปภาพและ PDF): ${invalidTypeNames.join(', ')}`);
+      }
+      if (oversizedNames.length > 0) {
+        reasons.push(`ขนาดไฟล์เกิน 10 MB: ${oversizedNames.join(', ')}`);
+      }
+      setErrorMsg(reasons.join(' · '));
+    } else {
+      setErrorMsg(null);
+    }
+  };
+
+  const handleRemovePendingFile = (index: number) => {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+  };
 
   const handleSaveBill = async () => {
     setErrorMsg(null);
@@ -1057,6 +1129,45 @@ export function NewBillPage({
       }
 
       const newBillId = res.data.id;
+
+      // Auto-upload queued slips / documents (non-blocking if any file fails)
+      const filesToUpload = [...pendingFiles];
+      let uploadFailCount = 0;
+      if (filesToUpload.length > 0) {
+        for (let i = 0; i < filesToUpload.length; i++) {
+          const file = filesToUpload[i];
+          try {
+            const path = `${branch.id}/${newBillId}/${safeFileName(file.name, i)}`;
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            const upRes = await api.files.upload(
+              'bill-files',
+              path,
+              file,
+              file.type || (isPdf ? 'application/pdf' : 'image/jpeg'),
+            );
+            if (upRes.error) {
+              uploadFailCount++;
+              continue;
+            }
+            const kind: 'image' | 'pdf' = isPdf ? 'pdf' : 'image';
+            const insRes = await api.from<BillFile>('bill_files').insert({
+              bill_id: newBillId,
+              branch_id: branch.id,
+              kind,
+              path,
+              file_name: file.name,
+              size_bytes: file.size,
+              by_name: user.name,
+            });
+            if (insRes.error) {
+              uploadFailCount++;
+            }
+          } catch {
+            uploadFailCount++;
+          }
+        }
+      }
+
       const fetched = await api
         .from<Bill>('bills')
         .select('*,payments(*)')
@@ -1094,6 +1205,12 @@ export function NewBillPage({
           kind: 'pay',
         })),
       };
+
+      if (uploadFailCount > 0) {
+        setErrorMsg(
+          `บันทึกบิลเรียบร้อยแล้ว แต่อัปโหลดไฟล์แนบไม่สำเร็จ ${uploadFailCount} ไฟล์ สามารถแนบเพิ่มเติมได้ในหน้ารายละเอียดบิล`,
+        );
+      }
 
       setCreatedBill(fetched.data ?? fallbackBill);
       setAfterSaveInfo({ paid: totalEnteredPay, change: changeAmt });
@@ -2275,6 +2392,85 @@ export function NewBillPage({
                   )}
                 </div>
               )}
+
+              {/* Attach Slip / Document Photos (Optional) */}
+              <div
+                className={`mt-3.5 rounded-xl border p-3.5 transition-colors ${
+                  selectedMethods.has('transfer')
+                    ? 'border-sky-300 bg-sky-50/70'
+                    : 'border-slate-200 bg-slate-50/50'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                      <Paperclip
+                        className={`h-4 w-4 shrink-0 ${
+                          selectedMethods.has('transfer') ? 'text-sky-600' : 'text-slate-500'
+                        }`}
+                      />
+                      <span>แนบสลิปโอน / รูปเอกสาร (ไม่บังคับ)</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      รองรับรูปภาพและ PDF ขนาดไม่เกิน 10 MB ต่อไฟล์
+                    </p>
+                  </div>
+                  <label
+                    className={`saas-btn-secondary inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 px-3.5 text-xs font-semibold ${
+                      selectedMethods.has('transfer')
+                        ? 'border-sky-300 bg-white text-sky-700 hover:bg-sky-50'
+                        : 'text-slate-700'
+                    } ${submitting ? 'pointer-events-none opacity-60' : ''}`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      multiple
+                      disabled={submitting}
+                      onChange={handlePickFiles}
+                      className="sr-only"
+                    />
+                    <Upload className="h-4 w-4 shrink-0 text-sky-600" />
+                    <span>แนบสลิป / รูปเอกสาร</span>
+                  </label>
+                </div>
+
+                {pendingFiles.length > 0 && (
+                  <ul className="mt-3 space-y-2">
+                    {pendingFiles.map((file, idx) => (
+                      <li
+                        key={`${file.name}-${file.size}-${file.lastModified}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white py-1 pl-3 pr-1"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          {file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? (
+                            <FileText className="h-4 w-4 shrink-0 text-rose-500" />
+                          ) : (
+                            <Paperclip className="h-4 w-4 shrink-0 text-sky-600" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-semibold text-slate-800">
+                              {file.name}
+                            </div>
+                            <div className="text-[11px] tabular-nums text-slate-500">
+                              {formatFileSize(file.size)}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleRemovePendingFile(idx)}
+                          aria-label={`ลบไฟล์ ${file.name}`}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           </section>
         </div>

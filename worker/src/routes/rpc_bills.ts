@@ -3,7 +3,7 @@
 import type { AuthUser, Env } from '../env.ts';
 import { canSee, fail, isMgr, now } from '../lib/auth.ts';
 import { decode, type Row } from '../lib/db.ts';
-import { bkkDate, log } from '../lib/hooks.ts';
+import { assertUnlocked, bkkDate, log } from '../lib/hooks.ts';
 import { expiryFixes, rollbackStmt } from '../lib/expiry.ts';
 
 export const money = (n: unknown): string =>
@@ -353,6 +353,7 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
     const b = await getBill(env, +p.bill_id);
     if (!b || !canSee(u, b.branch_id as number)) fail('ไม่พบบิล หรือไม่มีสิทธิ์แก้ไขบิลนี้');
     if (b.status === 'void') fail('บิลนี้ถูกยกเลิกแล้ว แก้ไขไม่ได้');
+    await assertUnlocked(env, [bkkDate(b.bill_at as string)]);
 
     const st: D1PreparedStatement[] = [
       // วันนัดรับเปลี่ยนเฉพาะเมื่อส่ง pick_date มา (null = ไม่นัดรับ)
@@ -545,6 +546,9 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
     if (!r || !canSee(u, r.branch_id as number)) fail('ไม่พบคำขอ');
     if (r.status !== 'pending') fail(`คำขอนี้ดำเนินการไปแล้ว (${r.status})`);
     if (u.role === 'head' && r.requested_uid === u.uid) fail('หัวหน้าสาขาอนุมัติคำขอของตัวเองไม่ได้ ให้ผู้อื่นอนุมัติ');
+    const b = await getBill(env, r.bill_id as number);
+    if (!b) fail('ไม่พบบิล');
+    await assertUnlocked(env, [bkkDate(b.bill_at as string)]);
 
     const note = s(p_note).trim() || null;
     const at = now();
@@ -567,7 +571,6 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
       return { id: p_id, status: 'rejected' };
     }
 
-    const b = (await getBill(env, r.bill_id as number))!;
     if (b.status === 'void') fail('บิลนี้ถูกยกเลิกไปแล้ว');
     const w = (await env.DB.prepare(
       `select count(*) n,coalesce(sum(amount),0) s from payments where bill_id=? and kind='pay' and verified=0 and rejected=0`,
