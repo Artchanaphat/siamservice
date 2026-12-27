@@ -258,7 +258,6 @@ export function Layout({
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = item.matchPages.includes(activePage);
-          const isPrimaryAction = item.page === 'add';
           const badge = item.badgePages
             ? item.badgePages.reduce((sum, p) => sum + (badges[p] ?? 0), 0)
             : (badges[item.page] ?? 0);
@@ -269,32 +268,22 @@ export function Layout({
               onClick={() => go(navTarget(item.page))}
               aria-current={isActive ? 'page' : undefined}
               className={`group relative flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[15px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
-                isPrimaryAction
-                  ? isActive
-                    ? 'bg-sky-600 font-semibold text-white'
-                    : 'border border-sky-200 bg-sky-50/70 font-semibold text-sky-800 hover:border-sky-300 hover:bg-sky-100/80 hover:text-sky-900'
-                  : isActive
-                    ? 'bg-sky-100 font-semibold text-sky-800'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                isActive
+                  ? 'bg-sky-100 font-semibold text-sky-800'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-y-1.5 left-0 w-[3px] rounded-r-full ${
-                    isPrimaryAction ? 'bg-sky-200' : 'bg-sky-600'
-                  }`}
+                  className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-sky-600"
                 />
               )}
               <Icon
                 className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                  isPrimaryAction
-                    ? isActive
-                      ? 'text-white'
-                      : 'text-sky-600 group-hover:text-sky-700'
-                    : isActive
-                      ? 'text-sky-600'
-                      : 'text-slate-500 group-hover:text-slate-700'
+                  isActive
+                    ? 'text-sky-600'
+                    : 'text-slate-500 group-hover:text-slate-700'
                 }`}
               />
               <span className="flex-1 truncate">{item.label}</span>
@@ -304,26 +293,16 @@ export function Layout({
                 </span>
               )}
               {item.shortcut && badge === 0 && !(item.page === 'add' && draftName) && (
-                <kbd
-                  className={`hidden rounded border px-1.5 py-0.5 font-sans text-[13px] font-semibold lg:inline-block ${
-                    isPrimaryAction && isActive
-                      ? 'border-sky-400/70 bg-sky-500/70 text-white'
-                      : isPrimaryAction
-                        ? 'border-sky-200 bg-white text-sky-700'
-                        : 'border-slate-200 bg-white text-slate-500'
-                  }`}
-                >
+                <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[13px] font-semibold text-slate-500 lg:inline-block">
                   {item.shortcut}
                 </kbd>
               )}
               {badge > 0 && (
                 <span
                   className={`rounded-md px-1.5 py-0.5 text-[13px] font-semibold tabular-nums ${
-                    isPrimaryAction && isActive
-                      ? 'bg-white text-sky-700'
-                      : isActive
-                        ? 'bg-sky-600 text-white'
-                        : 'bg-rose-600 text-white'
+                    isActive
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-rose-600 text-white'
                   }`}
                 >
                   {badge}
