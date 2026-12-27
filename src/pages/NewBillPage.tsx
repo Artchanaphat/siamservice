@@ -41,6 +41,7 @@ import type {
 import { api, createIdempotencyKey, friendlyErr } from '../lib/api.ts';
 import {
   CAR_TYPES,
+  branchTone,
   buildPromptPayPayload,
   carTypeLabel,
   formatShopInfo,
@@ -527,8 +528,8 @@ export function NewBillPage({
     }
 
     let cancelled = false;
+    setPlateSearching(true);
     const timer = window.setTimeout(async () => {
-      setPlateSearching(true);
       try {
         const pattern = `*${q}*`;
         const vehRes = await api
@@ -542,14 +543,17 @@ export function NewBillPage({
 
         const list: SearchResultItem[] = (vehRes.data || []).map((v) => {
           const c = v.customers ?? null;
+          const custName = c && (c.first_name || c.last_name)
+            ? `${c.prefix || 'คุณ'}${c.first_name || ''}${c.last_name ? ` ${c.last_name}` : ''}`.trim()
+            : null;
           return {
             key: `pv-${v.id}`,
             vehicle: v,
             customer: c,
             label: `${v.plate} ${v.province || ''}`.trim(),
             sublabel: [
+              custName,
               carTypeLabel(v.car_type),
-              c ? `${c.prefix || 'คุณ'}${c.first_name} ${c.last_name || ''}`.trim() : null,
               c?.tel || null,
             ]
               .filter(Boolean)
@@ -1300,9 +1304,18 @@ export function NewBillPage({
       <div className="saas-page-header mb-3">
         <div>
           <h1 className="saas-page-title">เปิดบิลใหม่</h1>
-          <p className="saas-page-subtitle">
-            สาขา {branch?.name || 'ยังไม่เลือกสาขา'} · พนักงาน {user.name}
-          </p>
+          <div className="saas-page-subtitle mt-1 flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${branchTone(branch?.id).pill}`}
+            >
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${branchTone(branch?.id).dot}`}
+                aria-hidden="true"
+              />
+              สาขา {branch?.name || 'ยังไม่เลือกสาขา'}
+            </span>
+            <span>· พนักงาน {user.name}</span>
+          </div>
         </div>
       </div>
 
@@ -1472,9 +1485,9 @@ export function NewBillPage({
                     className="saas-input font-semibold"
                   />
                   {plateOpen && plate.trim().length >= 2 && (plateSearching || plateResults.length > 0) && (
-                    <div className="absolute left-0 z-30 mt-1 w-full min-w-[240px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
+                    <div className="absolute left-0 top-full z-30 mt-1 w-full min-w-[240px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
                       {plateSearching ? (
-                        <div className="px-3.5 py-2.5 text-xs text-slate-400">กำลังค้นหาทะเบียน...</div>
+                        <div className="px-3.5 py-2.5 text-xs text-slate-500">กำลังค้นหาทะเบียน...</div>
                       ) : (
                         <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
                           {plateResults.map((item) => (

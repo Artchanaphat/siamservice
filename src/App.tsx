@@ -604,6 +604,12 @@ export function App() {
     [startBill],
   );
 
+  const queueEnabled = queueOn(
+    settings.queue_off,
+    currentBranch ? currentBranch.id : null,
+    branches.map((b) => b.id),
+  );
+
   // เปลี่ยนหน้าแล้วจดลงที่อยู่เว็บ ครั้งแรกหลังเข้าระบบแทนที่ของเดิม ไม่เพิ่มประวัติ
   const signedIn = Boolean(user);
   const routeReady = useRef(false);
@@ -612,13 +618,35 @@ export function App() {
       routeReady.current = false;
       return;
     }
-    const hash = hashFor(activePage, settingsTab);
+    const effectivePage = activePage === 'queue' && !queueEnabled ? 'track' : activePage;
+    const hash = hashFor(effectivePage, settingsTab);
     if (window.location.hash !== hash) {
       if (routeReady.current) window.history.pushState(null, '', hash);
       else window.history.replaceState(null, '', hash);
     }
     routeReady.current = true;
-  }, [signedIn, activePage, settingsTab]);
+  }, [signedIn, activePage, settingsTab, queueEnabled]);
+
+  // สาขาที่ปิดใช้คิวตรวจสภาพ: แจ้งเตือนและพาไปหน้าติดตามงานแทน #queue
+  const queueRedirectNotifiedRef = useRef(false);
+  useEffect(() => {
+    if (!signedIn || user?.role === 'acct' || !currentBranch) return;
+    const hashTargetsQueue = /^#\/?queue(?:$|[/?#])/i.test(window.location.hash);
+    if (!queueEnabled && (activePage === 'queue' || hashTargetsQueue)) {
+      if (!queueRedirectNotifiedRef.current) {
+        queueRedirectNotifiedRef.current = true;
+        notify('สาขานี้ปิดใช้งานคิวตรวจสภาพ', 'info');
+      }
+      if (window.location.hash !== '#track') {
+        window.history.replaceState(null, '', '#track');
+      }
+      if (activePage !== 'track') {
+        setActivePage('track');
+      }
+    } else if (activePage !== 'queue' && !hashTargetsQueue) {
+      queueRedirectNotifiedRef.current = false;
+    }
+  }, [signedIn, user?.role, activePage, queueEnabled, currentBranch, notify]);
 
   // ปุ่มย้อนกลับและไปข้างหน้าของเบราว์เซอร์
   const role = user?.role;
@@ -635,7 +663,11 @@ export function App() {
       setSettingsTab(route.tab);
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
   }, [role]);
 
   // รีเฟรชหรือปิดหน้าตอนบิลกรอกค้าง ให้เบราว์เซอร์ถามก่อน
@@ -784,12 +816,6 @@ export function App() {
       />
     );
   }
-
-  const queueEnabled = queueOn(
-    settings.queue_off,
-    currentBranch ? currentBranch.id : null,
-    branches.map((b) => b.id),
-  );
 
   const renderPage = () => {
     // ฝ่ายบัญชีเปิดได้เฉพาะหน้าบัญชีและรายงาน

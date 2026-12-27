@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import type { Bill, DltJob } from '../lib/types.ts';
 import { formatDateThai, formatDateTimeThai, money } from '../lib/format.ts';
 
@@ -22,6 +22,7 @@ export interface DltRowProps {
   onEdit: () => void;
   onOpenBill: () => void;
   onNotifyPickup?: (bill: Bill) => void;
+  onDeliver?: (bill: Bill) => void;
   /** มีคำขอยกเลิกบิลรออนุมัติ (held จะเป็นจริงด้วย) */
   voidPending?: boolean;
 }
@@ -47,16 +48,21 @@ export function DltRow({
   onEdit,
   onOpenBill,
   onNotifyPickup,
+  onDeliver,
 }: DltRowProps) {
   const [open, setOpen] = useState(false);
   const name = bill.snapshot?.plate || bill.bill_no || `#${bill.id}`;
   const dltStatus = job?.status || 'received';
-  const canNotifyPickup =
-    Boolean(onNotifyPickup) &&
+  const readyForPickup =
     (dltStatus === 'plate' || dltStatus === 'done') &&
     !bill.delivered_at &&
     bill.status !== 'void' &&
     !voidPending;
+  const canNotifyPickup = Boolean(onNotifyPickup) && readyForPickup;
+  const canDeliver = Boolean(onDeliver) && readyForPickup;
+  const needsInspNotice =
+    (bill.items || []).some(([l, a]) => l === 'ค่าตรวจสภาพ' && Number(a) > 0) &&
+    !bill.insp_result;
   const items = bill.items.map(([lbl]) => lbl).join(', ') || '–';
   const statusText = held
     ? voidPending
@@ -116,10 +122,15 @@ export function DltRow({
         </div>
 
         <div className="min-w-0 text-sm max-lg:pl-8">
-          <div>
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className={`saas-badge ${badgeTone} max-w-full whitespace-normal`}>
               {statusText}
             </span>
+            {needsInspNotice && (
+              <span className="saas-badge saas-badge-amber max-w-full whitespace-normal">
+                ยังไม่ลงผลตรวจสภาพ
+              </span>
+            )}
           </div>
           {lateDays > 0 && (
             <div className="mt-1 text-rose-700">ช้ากว่ากำหนด ค้างมา {lateDays} วัน</div>
@@ -127,7 +138,7 @@ export function DltRow({
           <div className="mt-1 text-slate-600 [overflow-wrap:anywhere]">{items}</div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 lg:min-w-80 lg:flex-nowrap lg:justify-end">
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           {nextLabel && (
             <button
               type="button"
@@ -136,6 +147,17 @@ export function DltRow({
               className="saas-btn-primary min-h-[44px] flex-1 whitespace-nowrap lg:w-44 lg:flex-none"
             >
               {busy ? 'กำลังบันทึก...' : nextLabel}
+            </button>
+          )}
+          {canDeliver && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onDeliver?.(bill)}
+              className="saas-btn-success min-h-[44px] shrink-0 whitespace-nowrap"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              บันทึกส่งมอบ
             </button>
           )}
           {canNotifyPickup && (

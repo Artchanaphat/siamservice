@@ -1503,7 +1503,7 @@ export function OperationsPage({
                         }
                         note={cleanNote}
                         selected={!held && selectedDltIds.includes(bill.id)}
-                        busy={busyId === `dlt-${bill.id}`}
+                        busy={busyId === `dlt-${bill.id}` || busyId === `del-${bill.id}`}
                         onToggle={() => toggleSelectOneDlt(bill.id)}
                         onNext={() => meta.next && void updateDltJob(bill, meta.next)}
                         onEdit={() =>
@@ -1518,6 +1518,7 @@ export function OperationsPage({
                         }
                         onOpenBill={() => onOpenBill(bill.id)}
                         onNotifyPickup={handleOpenNotifyPickup}
+                        onDeliver={setDeliverConfirmBill}
                         voidPending={voidPending}
                       />
                     );

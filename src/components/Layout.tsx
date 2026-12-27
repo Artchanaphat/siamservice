@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthUser, Branch, NavPage } from '../lib/types.ts';
-import { TH_DAYS, TH_MONTHS_FULL, formatTimeHM } from '../lib/format.ts';
+import { TH_DAYS, TH_MONTHS_FULL, branchTone, formatTimeHM } from '../lib/format.ts';
 
 export interface NavAlertItem {
   key: string;
@@ -225,6 +225,7 @@ export function Layout({
   }, []);
 
   const isOwner = user.role === 'owner';
+  const currentBranchTone = branchTone(currentBranch?.id);
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (user.role === 'acct') return item.page === 'books';
     if (item.ownerOnly && !isOwner) return false;
@@ -373,13 +374,17 @@ export function Layout({
                 aria-haspopup="listbox"
                 aria-expanded={branchOpen}
                 aria-label="เลือกสาขา"
-                className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold text-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
+                className={`flex min-h-[44px] w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 ${
                   branchOpen
-                    ? 'border-sky-500 bg-white ring-2 ring-sky-500/20'
-                    : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100'
+                    ? 'border-sky-500 bg-white text-slate-800 ring-2 ring-sky-500/20'
+                    : `${currentBranchTone.pill} hover:brightness-[0.97]`
                 }`}
               >
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${currentBranchTone.dot}`}
+                  aria-hidden="true"
+                />
+                <Building2 className={`h-3.5 w-3.5 shrink-0 ${currentBranchTone.icon}`} />
                 <span className="flex-1 truncate">{currentBranch?.name || 'สยามเซอร์วิส'}</span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
@@ -396,6 +401,7 @@ export function Layout({
                 >
                   {branches.map((b) => {
                     const selected = b.id === currentBranch?.id;
+                    const bTone = branchTone(b.id);
                     return (
                       <button
                         key={b.id}
@@ -406,14 +412,18 @@ export function Layout({
                           onSelectBranch(b.id);
                           setBranchOpen(false);
                         }}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
+                        className={`flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                           selected
-                            ? 'bg-sky-50 text-sky-800'
+                            ? bTone.pill
                             : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                         }`}
                       >
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${bTone.dot}`}
+                          aria-hidden="true"
+                        />
                         <span className="flex-1 truncate">{b.name}</span>
-                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-sky-600" />}
+                        {selected && <Check className={`h-3.5 w-3.5 shrink-0 ${bTone.icon}`} />}
                       </button>
                     );
                   })}
@@ -421,8 +431,14 @@ export function Layout({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800">
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+            <div
+              className={`flex min-h-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${currentBranchTone.pill}`}
+            >
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${currentBranchTone.dot}`}
+                aria-hidden="true"
+              />
+              <Building2 className={`h-3.5 w-3.5 shrink-0 ${currentBranchTone.icon}`} />
               <span className="truncate">{currentBranch?.name || 'สยามเซอร์วิส'}</span>
             </div>
           )}
@@ -523,8 +539,14 @@ export function Layout({
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             {/* ชื่อสาขา เฉพาะจอที่เมนูซ้ายซ่อนอยู่ จอใหญ่เห็นในเมนูซ้ายแล้ว */}
             {currentBranch && user.role !== 'acct' && (
-              <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 md:inline-flex lg:hidden">
-                <Building2 className="h-3.5 w-3.5 text-sky-600" />
+              <span
+                className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold md:inline-flex lg:hidden ${currentBranchTone.pill}`}
+              >
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${currentBranchTone.dot}`}
+                  aria-hidden="true"
+                />
+                <Building2 className={`h-3.5 w-3.5 ${currentBranchTone.icon}`} />
                 <span className="max-w-[140px] truncate">{currentBranch.name}</span>
               </span>
             )}
