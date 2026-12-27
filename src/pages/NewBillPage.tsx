@@ -239,6 +239,7 @@ export function NewBillPage({
 
   // Customer fields
   const [prefix, setPrefix] = useState('คุณ');
+  const [prefixOpen, setPrefixOpen] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [tel, setTel] = useState('');
@@ -1595,27 +1596,45 @@ export function NewBillPage({
                   <label className="saas-label">
                     ชื่อลูกค้า <span className="text-rose-500">*</span>
                   </label>
-                  <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="คำนำหน้า">
-                    {(['คุณ', 'นาย', 'นาง', 'น.ส.', 'หจก.', 'บจก.'] as const).map((p) => {
-                      const active = prefix === p;
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setPrefix(p)}
-                          className={`min-h-[44px] rounded-lg border px-3 text-sm font-medium transition-colors ${
-                            active
-                              ? 'border-sky-600 bg-sky-600 text-white'
-                              : 'border-slate-300/90 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
-                          }`}
+                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-label="คำนำหน้า"
+                        aria-haspopup="listbox"
+                        aria-expanded={prefixOpen}
+                        onClick={() => setPrefixOpen((o) => !o)}
+                        onBlur={() => window.setTimeout(() => setPrefixOpen(false), 150)}
+                        className="saas-input flex w-full items-center justify-between gap-1 pr-2.5 text-left"
+                      >
+                        <span className="truncate">{prefix}</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                      </button>
+                      {prefixOpen && (
+                        <ul
+                          role="listbox"
+                          className="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
                         >
-                          {p}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {(['คุณ', 'นาย', 'นาง', 'น.ส.', 'หจก.', 'บจก.'] as const).map((p) => (
+                            <li
+                              key={p}
+                              role="option"
+                              aria-selected={prefix === p}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setPrefix(p);
+                                setPrefixOpen(false);
+                              }}
+                              className={`flex min-h-[44px] cursor-pointer items-center px-3 text-sm ${
+                                prefix === p ? 'bg-sky-50 font-semibold text-sky-800' : 'text-slate-800 hover:bg-slate-50'
+                              }`}
+                            >
+                              {p}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                     <input
                       type="text"
                       value={firstName}
@@ -1636,7 +1655,7 @@ export function NewBillPage({
                       onChange={(e) => setLastName(e.target.value)}
                       aria-label="นามสกุล"
                       placeholder="นามสกุล"
-                      className="saas-input"
+                      className="saas-input col-span-2 sm:col-span-1"
                     />
                   </div>
                 </div>
