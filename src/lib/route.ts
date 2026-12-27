@@ -6,7 +6,7 @@ const PAGES: NavPage[] = [
   'home', 'add', 'queue', 'track', 'dlt', 'close', 'expense', 'remit', 'owner', 'report', 'books',
   'income', 'docs', 'inst', 'cust', 'bell', 'settings',
 ];
-const TABS: SettingsTab[] = ['branch', 'staff', 'rates', 'sms', 'line', 'system'];
+const TABS: SettingsTab[] = ['branch', 'staff', 'rates', 'sms', 'line', 'system', 'audit'];
 const OWNER_PAGES: NavPage[] = ['owner', 'report', 'books', 'settings'];
 const MGR_PAGES: NavPage[] = ['remit'];
 

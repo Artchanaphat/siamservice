@@ -3,6 +3,7 @@ import {
   Building2,
   Database,
   Download,
+  History,
   KeyRound,
   Lock,
   MessageSquare,
@@ -33,9 +34,10 @@ import { BackupRestore, type RestoreRequest } from '../components/BackupRestore.
 import { RefreshNote } from '../components/RefreshNote.tsx';
 import { ExpiryFix } from '../components/ExpiryFix.tsx';
 import { CommRatesCard } from '../components/CommRatesCard.tsx';
+import { AuditLogCard } from '../components/AuditLogCard.tsx';
 import type { CommRates } from '../lib/commission.ts';
 
-export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'line' | 'system';
+export type SettingsTab = 'branch' | 'staff' | 'rates' | 'sms' | 'line' | 'system' | 'audit';
 
 export interface SettingsPageProps {
   user: AuthUser;
@@ -511,6 +513,7 @@ export function SettingsPage({
     { key: 'sms', label: 'SMS', icon: Smartphone, ownerOnly: true },
     { key: 'line', label: 'LINE', icon: MessageSquare, ownerOnly: true },
     { key: 'system', label: 'สำรองข้อมูล', icon: Database },
+    { key: 'audit', label: 'ประวัติการใช้งาน', icon: History, ownerOnly: true },
   ];
 
   const visibleTabs = TABS.filter((t) => !t.ownerOnly || isOwner);
@@ -1257,6 +1260,11 @@ export function SettingsPage({
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB: AUDIT LOG (OWNER ONLY) */}
+      {activeTab === 'audit' && isOwner && (
+        <AuditLogCard branches={branches} refreshKey={refreshKey} onNotify={onNotify} />
       )}
 
       {isOwner && (

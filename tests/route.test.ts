@@ -41,3 +41,13 @@ test('หน้าส่งเงิน/นำเงินออก ซ่อน
   assert.equal(routeFromHash('#remit', 'head').page, 'remit');
   assert.equal(routeFromHash('#remit', 'owner').page, 'remit');
 });
+
+test('หน้าประวัติการใช้งาน (#settings/audit) เปิดได้เฉพาะเจ้าของร้าน', () => {
+  assert.equal(hashFor('settings', 'audit'), '#settings/audit');
+  assert.equal(hashFor('audit', 'audit'), '#settings/audit');
+  assert.deepEqual(routeFromHash('#settings/audit', 'owner'), { page: 'settings', tab: 'audit' });
+  for (const role of ['staff', 'head'] as const) {
+    assert.deepEqual(routeFromHash('#settings/audit', role), { page: 'home', tab: 'branch' });
+  }
+  assert.deepEqual(routeFromHash('#settings/audit', 'acct'), { page: 'books', tab: 'branch' });
+});

@@ -188,6 +188,13 @@ const stripPhoto = (x: Row | null): Row | null => {
   return r;
 };
 
+const stripPwHash = (t: string, x: Row | null): Row | null => {
+  if (t !== 'staff' || !x || typeof x !== 'object' || !('pw_hash' in x)) return x;
+  const r: Row = { ...x };
+  delete r.pw_hash;
+  return r;
+};
+
 export async function log(
   env: Env,
   u: AuthUser | null,
@@ -198,26 +205,29 @@ export async function log(
 ): Promise<void> {
   const jobs: Promise<unknown>[] = [];
   if (AUDIT.includes(t)) {
-    let o: Row | null = old;
-    let n: Row | null = nw;
-    if (op === 'update' && old && nw) {
-      o = {};
-      n = {};
-      for (const k of Object.keys(nw)) {
-        if (k !== 'updated_at' && JSON.stringify(old[k]) !== JSON.stringify(nw[k])) {
-          o[k] = old[k];
-          n[k] = nw[k];
+    let o: Row | null = stripPwHash(t, old);
+    let n: Row | null = stripPwHash(t, nw);
+    if (op === 'update' && o && n) {
+      const oDiff: Row = {};
+      const nDiff: Row = {};
+      for (const k of Object.keys(n)) {
+        if (k !== 'updated_at' && JSON.stringify(o[k]) !== JSON.stringify(n[k])) {
+          oDiff[k] = o[k];
+          nDiff[k] = n[k];
         }
       }
-      if (!Object.keys(n).length) {
+      if (Object.keys(nDiff).length) {
+        o = oDiff;
+        n = nDiff;
+      } else {
         o = null;
         n = null;
       }
     }
     if (op !== 'update' || n) {
       const r = nw || old || {};
-      o = stripPhoto(o);
-      n = stripPhoto(n);
+      o = stripPhoto(stripPwHash(t, o));
+      n = stripPhoto(stripPwHash(t, n));
       jobs.push(
         env.DB.prepare(
           'insert into audit_log (user_id,user_name,branch_id,tbl,action,row_id,old_data,new_data) values (?,?,?,?,?,?,?,?)',

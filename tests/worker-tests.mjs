@@ -6,6 +6,7 @@ import worker, { app } from '../worker/src/index.ts';
 import { MIGRATIONS, SCHEMA, VERSION, migrate, resetMigrate } from '../worker/src/lib/schema.ts';
 import { hashPw, forget } from '../worker/src/lib/auth.ts';
 import { runSelect, runWrite } from '../worker/src/lib/db.ts';
+import { log as auditLog } from '../worker/src/lib/hooks.ts';
 import { RPC } from '../worker/src/routes/rpc.ts';
 import { files, signUrl } from '../worker/src/lib/files.ts';
 import { lineWebhook, sendReminders, runCron } from '../worker/src/lib/notify.ts';
@@ -1178,4 +1179,61 @@ test('P0 owner_overview: todo.unclosed flags past date when only 1 of 2 staff cl
   });
   ov = await RPC.owner_overview(env, U_OWNER, { p_day: today, p_pass: [] });
   assert.equal(ov.branches.find((b) => b.id === 1).todo.unclosed.includes(pastDay), false);
+});
+
+test('audit_log: readable only by owner, blocked for staff/head/acct, and strips pw_hash on staff changes', async () => {
+  const env = makeEnv();
+
+  // Trigger a normal staff update via runWrite
+  await runWrite(env, U_OWNER, {
+    op: 'update',
+    t: 'staff',
+    f: [['user_id', 'eq', 'u-staff1']],
+    vals: { full_name: 'พนักงาน 1 แก้ไข' },
+    ret: '*',
+  });
+
+  // Directly invoke auditLog with pw_hash present on insert and update to verify defensive stripping
+  await auditLog(env, U_OWNER, 'staff', 'insert', null, {
+    user_id: 'u-temp',
+    username: 'tempuser',
+    full_name: 'ชั่วคราว',
+    role: 'staff',
+    branch_id: 1,
+    pw_hash: 'pbkdf2$100000$secretSalt$secretHashInsert',
+  });
+  await auditLog(
+    env,
+    U_OWNER,
+    'staff',
+    'update',
+    { user_id: 'u-temp', full_name: 'ชั่วคราว', pw_hash: 'pbkdf2$100000$old$oldHash' },
+    { user_id: 'u-temp', full_name: 'ชั่วคราว 2', pw_hash: 'pbkdf2$100000$new$newHash' },
+  );
+
+  // Owner can read audit_log
+  const ownerRows = await runSelect(env, U_OWNER, { t: 'audit_log', sel: '*', ord: [['at', false]] });
+  assert.ok(ownerRows.length >= 3);
+
+  // Non-owners (staff, head, acct) cannot read audit_log
+  const staffRows = await runSelect(env, U_STAFF1, { t: 'audit_log', sel: '*' });
+  const headRows = await runSelect(env, U_HEAD1, { t: 'audit_log', sel: '*' });
+  const acctRows = await runSelect(env, { ...U_STAFF1, role: 'acct' }, { t: 'audit_log', sel: '*' });
+  assert.equal(staffRows.length, 0);
+  assert.equal(headRows.length, 0);
+  assert.equal(acctRows.length, 0);
+
+  // pw_hash must never appear in any audit_log row (decoded or raw DB)
+  for (const row of ownerRows) {
+    const oldData = row.old_data;
+    const newData = row.new_data;
+    if (oldData && typeof oldData === 'object') assert.equal('pw_hash' in oldData, false);
+    if (newData && typeof newData === 'object') assert.equal('pw_hash' in newData, false);
+  }
+  const rawLogs = env.db.prepare(`select old_data, new_data from audit_log where tbl='staff'`).all();
+  assert.ok(rawLogs.length >= 3);
+  for (const r of rawLogs) {
+    assert.doesNotMatch(String(r.old_data || ''), /pw_hash|secretHashInsert|oldHash|newHash/);
+    assert.doesNotMatch(String(r.new_data || ''), /pw_hash|secretHashInsert|oldHash|newHash/);
+  }
 });

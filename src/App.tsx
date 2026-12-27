@@ -594,7 +594,9 @@ export function App() {
       }
       if (page === 'backup') {
         setSettingsTab('system');
-      } else if (page === 'settings' || page === 'audit') {
+      } else if (page === 'audit') {
+        setSettingsTab('audit');
+      } else if (page === 'settings') {
         setSettingsTab('branch');
       }
       setActivePage(page);
