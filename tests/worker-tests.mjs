@@ -828,7 +828,7 @@ test('books: income split, balances, owed remits, debt and daily check', async (
   assert.equal(r.debtSum.n, 1);
   assert.equal(r.debtSum.amt, 200);
   assert.equal(r.recv[0].amt, 2346);
-  assert.equal(r.ledger.length, 4);
+  assert.equal(r.ledger.length, 5);
   // หน้าจอขอแบบไม่เอาสมุดรายการ ตัวเลขอื่นต้องเหมือนเดิม
   const lite = await RPC.books(env, U_OWNER, {
     p_from: today, p_to: today, p_pfrom: '2000-01-01', p_pto: '2000-01-31', p_branch: null, p_pass: ['ค่าภาษีรถ', 'พ.ร.บ.'], p_ledger: false,
@@ -865,11 +865,128 @@ test('acct role: read-only books and reports, no writes, created via create_staf
 test('migration v2 adds staff.perm to an existing v1 database', async () => {
   const env = makeEnv();
   env.db.exec('alter table staff drop column perm');
+  env.db.exec('alter table remits drop column comm_deduct');
   env.db.prepare(`update secrets set value='1' where name='schema_v'`).run();
   resetMigrate();
   await migrate(env);
-  const cols = env.db.prepare('pragma table_info(staff)').all().map((c) => c.name);
-  assert.ok(cols.includes('perm'));
+  const staffCols = env.db.prepare('pragma table_info(staff)').all().map((c) => c.name);
+  const remitCols = env.db.prepare('pragma table_info(remits)').all().map((c) => c.name);
+  assert.ok(staffCols.includes('perm'));
+  assert.ok(remitCols.includes('comm_deduct'));
+});
+
+test('migration v3 adds remits.comm_deduct to an existing v2 database', async () => {
+  const env = makeEnv();
+  env.db.exec('alter table remits drop column comm_deduct');
+  env.db.prepare(`update secrets set value='2' where name='schema_v'`).run();
+  resetMigrate();
+  await migrate(env);
+  const cols = env.db.prepare('pragma table_info(remits)').all().map((c) => c.name);
+  assert.ok(cols.includes('comm_deduct'));
+  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, '3');
+});
+
+test('books: open_date filters upto accumulators (Bangkok day boundary) and returns open_date', async () => {
+  const env = makeEnv();
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+  // Bill & payment before open_date (2026-10-31 23:30 Bangkok = 2026-10-31T16:30:00.000Z)
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,snapshot) values (701,1,'OD-1','2026-10-31T16:30:00.000Z','[["ค่าตรวจสภาพ",1000]]',1000,'{}')`);
+  ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,verified) values (701,1,'2026-10-31T16:30:00.000Z',1000,'เงินสด',1)`);
+  // Payment on open_date (2026-11-01 00:30 Bangkok = 2026-10-31T17:30:00.000Z)
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,snapshot) values (702,1,'OD-2','2026-10-31T17:30:00.000Z','[["ค่าตรวจสภาพ",400]]',400,'{}')`);
+  ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,verified) values (702,1,'2026-10-31T17:30:00.000Z',400,'เงินสด',1)`);
+  // Expenses, remits, cash_outs before and on/after open_date
+  ins(`insert into expenses (branch_id,exp_date,category,amount,paid_from) values (1,'2026-10-31','ค่าน้ำ',200,'drawer'),(1,'2026-11-05','ค่าน้ำ',80,'drawer')`);
+  ins(`insert into remits (branch_id,remit_date,kind,amount,method) values (1,'2026-10-31','tax',300,'bank'),(1,'2026-11-06','tax',120,'bank')`);
+  ins(`insert into cash_outs (branch_id,out_date,kind,amount,paid_from) values (1,'2026-10-31','owner',500,'drawer'),(1,'2026-11-07','owner',150,'drawer')`);
+
+  const args = { p_from: '2026-11-01', p_to: '2026-11-30', p_pfrom: '2026-10-01', p_pto: '2026-10-31', p_branch: 1, p_pass: [] };
+
+  // Without open_date: upto includes October rows
+  const noOd = await RPC.books(env, U_OWNER, args);
+  assert.equal(noOd.open_date, null);
+  assert.equal(noOd.pays.find((p) => p.method === 'เงินสด').upto, 1400);
+  assert.equal(noOd.expPaid.find((e) => e.src === 'drawer').upto, 280);
+  assert.equal(noOd.remits.find((r) => r.kind === 'tax').upto, 420);
+  assert.equal(noOd.outs.find((o) => o.kind === 'owner').upto, 650);
+
+  // With open_date = 2026-11-01: upto excludes October rows, keeps Nov rows
+  ins(`insert into app_settings (key,value) values ('main',?) on conflict(key) do update set value=excluded.value`, JSON.stringify({ books: { open_date: '2026-11-01', open: { '1': { cash: 5000, bank: 10000 } } } }));
+  const withOd = await RPC.books(env, U_OWNER, args);
+  assert.equal(withOd.open_date, '2026-11-01');
+  assert.equal(withOd.pays.find((p) => p.method === 'เงินสด').upto, 400);
+  assert.equal(withOd.expPaid.find((e) => e.src === 'drawer').upto, 80);
+  assert.equal(withOd.remits.find((r) => r.kind === 'tax').upto, 120);
+  assert.equal(withOd.outs.find((o) => o.kind === 'owner').upto, 150);
+  // settleUp on remits still reflects full cumulative settlement across all time
+  assert.equal(withOd.remits.find((r) => r.kind === 'tax').settleUp, 420);
+});
+
+test('books: historical debt ignores payments received after period end t1', async () => {
+  const env = makeEnv();
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+  // Bill created in October, paid in full in November
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,status,snapshot) values (710,1,'HD-1','2026-10-15T05:00:00.000Z','[["ค่าตรวจสภาพ",600]]',600,'paid','{"plate":"กด 1","name":"สมชาย"}')`);
+  ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,verified) values (710,1,'2026-11-02T05:00:00.000Z',600,'เงินสด',1)`);
+
+  // October statement must still show 600 receivable as of Oct 31
+  const oct = await RPC.books(env, U_OWNER, {
+    p_from: '2026-10-01', p_to: '2026-10-31', p_pfrom: '2026-09-01', p_pto: '2026-09-30', p_branch: 1, p_pass: [],
+  });
+  assert.equal(oct.debtSum.n, 1);
+  assert.equal(oct.debtSum.amt, 600);
+  assert.equal(oct.debt.length, 1);
+  assert.equal(oct.debt[0].paid, 0);
+
+  // November statement shows 0 receivable because paid in November
+  const nov = await RPC.books(env, U_OWNER, {
+    p_from: '2026-11-01', p_to: '2026-11-30', p_pfrom: '2026-10-01', p_pto: '2026-10-31', p_branch: 1, p_pass: [],
+  });
+  assert.equal(nov.debtSum.n, 0);
+  assert.equal(nov.debtSum.amt, 0);
+});
+
+test('books: remits.comm_deduct adds to settleUp/settleIn without changing cash/bank upto/per', async () => {
+  const env = makeEnv();
+  // Insert via runWrite to verify db.ts accepts comm_deduct column
+  await runWrite(env, U_HEAD1, {
+    op: 'insert',
+    t: 'remits',
+    vals: { branch_id: 1, remit_date: '2026-11-10', kind: 'prb', payee: 'วิริยะ', amount: 550, comm_deduct: 96, method: 'bank' },
+  });
+  await runWrite(env, U_HEAD1, {
+    op: 'insert',
+    t: 'remits',
+    vals: { branch_id: 1, remit_date: '2026-10-10', kind: 'prb', payee: 'วิริยะ', amount: 500, comm_deduct: 100, method: 'bank' },
+  });
+  const r = await RPC.books(env, U_OWNER, {
+    p_from: '2026-11-01', p_to: '2026-11-30', p_pfrom: '2026-10-01', p_pto: '2026-10-31', p_branch: 1, p_pass: ['พ.ร.บ.'],
+  });
+  const prb = r.remits.find((x) => x.kind === 'prb' && x.src === 'bank');
+  assert.equal(prb.upto, 1050);
+  assert.equal(prb.per, 550);
+  assert.equal(prb.settleUp, 1246);
+  assert.equal(prb.settleIn, 646);
+});
+
+test('books: ledger emits both cash-out and bank-in legs for cash_outs.kind=bank', async () => {
+  const env = makeEnv();
+  env.db.prepare(`insert into cash_outs (branch_id,out_date,kind,person,amount,paid_from,note) values
+    (1,'2026-11-15','bank','พนักงาน 1',2500,'drawer','ฝากเข้ากสิกร'),
+    (1,'2026-11-16','owner','เจ้าของ',1000,'drawer','เบิกใช้')`).run();
+  const r = await RPC.books(env, U_OWNER, {
+    p_from: '2026-11-01', p_to: '2026-11-30', p_pfrom: '2026-10-01', p_pto: '2026-10-31', p_branch: 1, p_pass: [], p_ledger: true,
+  });
+  const bankOut = r.ledger.find((l) => l.chan === 'drawer' && l.outt === 2500);
+  const bankIn = r.ledger.find((l) => l.chan === 'bank' && l.inn === 2500);
+  assert.ok(bankOut, 'missing cash outflow leg for bank deposit');
+  assert.equal(bankOut.inn, 0);
+  assert.match(bankOut.type, /นำฝากธนาคาร/);
+  assert.ok(bankIn, 'missing bank inflow leg for bank deposit');
+  assert.equal(bankIn.outt, 0);
+  assert.match(bankIn.type, /นำฝากธนาคาร/);
+  // Non-bank cash_out emits only single outflow leg
+  assert.equal(r.ledger.filter((l) => l.outt === 1000 || l.inn === 1000).length, 1);
 });
 
 test('edit_bill: pick_date changes only when sent', async () => {
@@ -951,4 +1068,114 @@ test('expiry: void puts tax/prb dates back; fix_expiry rolls old sales once', as
   await RPC.fix_expiry(env, U_OWNER, { p_apply: true });
   assert.equal(env.db.prepare(`select tax_exp from vehicles where plate='ขข 2'`).get().tax_exp, y(plusDays(20), 1));
   assert.equal((await RPC.fix_expiry(env, U_OWNER, { p_apply: false })).n, 0);
+});
+
+test('P0 cash close controls: own-drawer only for staff, note required on short/over, drawer expense requires drawer_staff', async () => {
+  const env = makeEnv();
+  const day = '2026-12-21';
+  const at = '2026-12-21T05:00:00.000Z';
+  env.db.prepare(`insert into bills (id,branch_id,bill_no,bill_at,items,total,snapshot) values (950,1,'C-950',?,'[]',1000,'{}')`).run(at);
+  env.db.prepare(`insert into payments (bill_id,branch_id,paid_at,amount,method,by_name,verified,kind) values (950,1,?,1000,'เงินสด','พนักงาน 1',1,'pay')`).run(at);
+
+  // a) staff cannot close another staff member's drawer; head/owner can
+  await assert.rejects(
+    () =>
+      runWrite(env, U_STAFF1, {
+        op: 'insert',
+        t: 'cash_closes',
+        vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 2', counted_cash: 0 },
+      }),
+    /พนักงานปิดยอดได้เฉพาะลิ้นชักของตัวเองเท่านั้น/,
+  );
+  const headClose = await runWrite(env, U_HEAD1, {
+    op: 'insert',
+    t: 'cash_closes',
+    vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 2', counted_cash: 0 },
+    ret: '*',
+  });
+  assert.equal(headClose.length, 1);
+
+  // b) short or over cash without note is rejected; succeeds with note
+  await assert.rejects(
+    () =>
+      runWrite(env, U_STAFF1, {
+        op: 'insert',
+        t: 'cash_closes',
+        vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 1', float_cash: 500, counted_cash: 1450, note: '   ' },
+      }),
+    /ยอดเงินสดไม่ตรง กรุณากรอกหมายเหตุแจ้งสาเหตุก่อนปิดยอด/,
+  );
+  await assert.rejects(
+    () =>
+      runWrite(env, U_OWNER, {
+        op: 'insert',
+        t: 'cash_closes',
+        vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 1', float_cash: 500, counted_cash: 1550, note: '' },
+      }),
+    /ยอดเงินสดไม่ตรง กรุณากรอกหมายเหตุแจ้งสาเหตุก่อนปิดยอด/,
+  );
+  const okClose = await runWrite(env, U_STAFF1, {
+    op: 'insert',
+    t: 'cash_closes',
+    vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 1', float_cash: 500, counted_cash: 1450, note: 'ทอนเกิน' },
+    ret: '*',
+  });
+  assert.equal(okClose.length, 1);
+  assert.equal(okClose[0].note, 'ทอนเกิน');
+
+  // owner can also close/update another staff's drawer when note is provided
+  const ownerClose = await runWrite(env, U_OWNER, {
+    op: 'insert',
+    t: 'cash_closes',
+    vals: { branch_id: 1, close_date: '2026-12-22', staff_name: 'พนักงาน 1', counted_cash: 0 },
+    ret: '*',
+  });
+  assert.equal(ownerClose.length, 1);
+
+  // c) drawer expense without drawer_staff is rejected; with drawer_staff succeeds
+  await assert.rejects(
+    () =>
+      runWrite(env, U_HEAD1, {
+        op: 'insert',
+        t: 'expenses',
+        vals: { branch_id: 1, exp_date: day, category: 'ค่าน้ำ', amount: 50, paid_from: 'drawer', drawer_staff: '  ' },
+      }),
+    /กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก/,
+  );
+  const okExp = await runWrite(env, U_HEAD1, {
+    op: 'insert',
+    t: 'expenses',
+    vals: { branch_id: 1, exp_date: day, category: 'ค่าน้ำ', amount: 50, paid_from: 'drawer', drawer_staff: 'พนักงาน 1' },
+    ret: '*',
+  });
+  assert.equal(okExp.length, 1);
+});
+
+test('P0 owner_overview: todo.unclosed flags past date when only 1 of 2 staff closed their drawer', async () => {
+  const env = makeEnv();
+  const pastDay = '2026-12-19';
+  const today = '2026-12-20';
+  const pastAt = '2026-12-19T05:00:00.000Z';
+  const ins = (sql, ...a) => env.db.prepare(sql).run(...a);
+  ins(`insert into bills (id,branch_id,bill_no,bill_at,items,total,snapshot) values (960,1,'U-960',?,'[]',1000,'{}')`, pastAt);
+  ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,by_name,verified,kind) values (960,1,?,600,'เงินสด','พนักงาน 1',1,'pay')`, pastAt);
+  ins(`insert into payments (bill_id,branch_id,paid_at,amount,method,by_name,verified,kind) values (960,1,?,400,'โอน','พนักงาน 2',1,'pay')`, pastAt);
+
+  // Staff 1 closes their drawer, Staff 2 has not -> pastDay must still be flagged as unclosed
+  await runWrite(env, U_STAFF1, {
+    op: 'insert',
+    t: 'cash_closes',
+    vals: { branch_id: 1, close_date: pastDay, staff_name: 'พนักงาน 1', counted_cash: 600 },
+  });
+  let ov = await RPC.owner_overview(env, U_OWNER, { p_day: today, p_pass: [] });
+  assert.ok(ov.branches.find((b) => b.id === 1).todo.unclosed.includes(pastDay));
+
+  // Once Staff 2 also closes their drawer -> pastDay is no longer unclosed
+  await runWrite(env, U_STAFF2, {
+    op: 'insert',
+    t: 'cash_closes',
+    vals: { branch_id: 1, close_date: pastDay, staff_name: 'พนักงาน 2', counted_cash: 0 },
+  });
+  ov = await RPC.owner_overview(env, U_OWNER, { p_day: today, p_pass: [] });
+  assert.equal(ov.branches.find((b) => b.id === 1).todo.unclosed.includes(pastDay), false);
 });

@@ -53,6 +53,22 @@ test('owed: collected minus remitted per kind', () => {
   assert.deepEqual(o.map((x) => [x.kind, x.left]), [['tax', 600], ['prb', 646]]);
 });
 
+test('owed: commission-deducted remits settle full premium while balances deduct actual cash/bank', () => {
+  const d = base({
+    pays: [{ b: 1, method: 'โอน', kind: 'pay', upto: 1000, per: 1000 }],
+    passIn: [{ b: 1, label: 'ประกันภาคสมัครใจ', upto: 1000, per: 1000 }],
+    remits: [{ b: 1, kind: 'ins', src: 'bank', upto: 850, per: 850, settleUp: 1000, settleIn: 1000 }],
+  });
+  const [o] = owed(d);
+  assert.equal(o.kind, 'ins');
+  assert.equal(o.outPer, 1000);
+  assert.equal(o.outUpto, 1000);
+  assert.equal(o.left, 0);
+  const [b] = balances(d, [1]);
+  assert.equal(b.bank, 1000 - 850);
+  assert.equal(b.cash, 0);
+});
+
 test('dayRows: statuses', () => {
   const rows = dayRows(
     base({

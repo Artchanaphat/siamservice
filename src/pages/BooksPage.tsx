@@ -67,6 +67,7 @@ interface RemitDraft {
   date: string;
   payee: string;
   amount: string;
+  commDeduct: string;
   method: 'bank' | 'owner' | 'drawer';
   drawer: string;
   note: string;
@@ -83,6 +84,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
   const [error, setError] = useState<string | null>(null);
   const [onlyBad, setOnlyBad] = useState(true);
   const [openEdit, setOpenEdit] = useState<Record<string, { cash: string; bank: string }> | null>(null);
+  const [openDateEdit, setOpenDateEdit] = useState('');
   const [savingOpen, setSavingOpen] = useState(false);
   const [remit, setRemit] = useState<RemitDraft | null>(null);
   const [savingRemit, setSavingRemit] = useState(false);
@@ -91,6 +93,8 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
 
   const from = `${ym}-01`;
   const to = ym === today.slice(0, 7) ? today : lastDay(ym);
+  const debtRefDate = to < today ? to : today;
+  const openDate = data?.open_date || settings.books?.open_date || '';
   const pym = shiftYm(ym, -1);
   const pfrom = `${pym}-01`;
   const pto = lastDay(pym);
@@ -214,7 +218,10 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
     }
     setSavingOpen(true);
     try {
-      const next: AppSettings = { ...settings, books: { ...(settings.books ?? {}), open } };
+      const nextBooks: NonNullable<AppSettings['books']> = { ...(settings.books ?? {}), open };
+      if (openDateEdit.trim()) nextBooks.open_date = openDateEdit.trim();
+      else delete nextBooks.open_date;
+      const next: AppSettings = { ...settings, books: nextBooks };
       const res = await api
         .from('app_settings')
         .upsert({ key: 'main', value: next, updated_by_name: userName }, { onConflict: 'key' });
@@ -242,6 +249,12 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
       onNotify('กรุณากรอกจำนวนเงินที่ถูกต้อง', 'error');
       return;
     }
+    const isInsOrPrb = remit.kind === 'prb' || remit.kind === 'ins';
+    const comm = isInsOrPrb ? Number(remit.commDeduct) || 0 : 0;
+    if (comm < 0 || !Number.isFinite(comm)) {
+      onNotify('กรุณากรอกค่าคอมที่หักไว้ให้ถูกต้อง', 'error');
+      return;
+    }
     if (remit.method === 'drawer' && !remit.drawer.trim()) {
       onNotify('กรุณาเลือกลิ้นชักพนักงานที่จ่ายเงินสด', 'error');
       return;
@@ -254,6 +267,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
         kind: remit.kind,
         payee: remit.payee.trim() || REMIT_KIND_TEXT[remit.kind],
         amount: amt,
+        comm_deduct: comm,
         method: remit.method,
         drawer_staff: remit.method === 'drawer' ? remit.drawer.trim() : '',
         note: remit.note.trim(),
@@ -345,7 +359,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
     downloadCsv(
       `ลูกหนี้-${to}.csv`,
       ['เลขที่บิล', 'สาขา', 'วันที่', 'ค้างมา (วัน)', 'ทะเบียน', 'ชื่อลูกค้า', 'โทร', 'ยอดบิล', 'จ่ายแล้ว', 'ค้างจ่าย'],
-      data.debt.map((x) => [x.no, x.br, formatDateThai(x.at), ageDays(x.at, today), x.plate, x.name, x.tel, x.amt, x.paid, Math.round((x.amt - x.paid) * 100) / 100]),
+      data.debt.map((x) => [x.no, x.br, formatDateThai(x.at), ageDays(x.at, debtRefDate), x.plate, x.name, x.tel, x.amt, x.paid, Math.round((x.amt - x.paid) * 100) / 100]),
     );
   };
 
@@ -639,13 +653,17 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                 <h2 id="bk-cash" className="text-base font-bold text-slate-900">
                   3. เงินสดและเงินในบัญชี
                 </h2>
-                <p className="text-xs text-slate-500">ยอดที่ควรมี ณ {formatDateThai(to)} = ยอดยกมา + เงินเข้า − เงินออกทั้งหมดที่บันทึกในระบบ</p>
+                <p className="text-xs text-slate-500">
+                  ยอดที่ควรมี ณ {formatDateThai(to)} = ยอดยกมา + เงินเข้า − เงินออกทั้งหมดที่บันทึกในระบบ
+                  {openDate && ` · นับยอดสะสมตั้งแต่ ${formatDateThai(openDate)}`}
+                </p>
               </div>
               {!readOnly && (
               <button
                 type="button"
                 className="saas-btn-secondary no-print"
-                onClick={() =>
+                onClick={() => {
+                  setOpenDateEdit(data.open_date ?? settings.books?.open_date ?? '');
                   setOpenEdit(
                     Object.fromEntries(
                       scopeIds.map((b) => {
@@ -653,8 +671,8 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                         return [String(b), { cash: o.cash ? String(o.cash) : '', bank: o.bank ? String(o.bank) : '' }];
                       }),
                     ),
-                  )
-                }
+                  );
+                }}
               >
                 ตั้งยอดยกมา
               </button>
@@ -770,6 +788,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                               date: today,
                               payee: '',
                               amount: o.left > 0 ? String(o.left) : '',
+                              commDeduct: '',
                               method: 'bank',
                               drawer: '',
                               note: '',
@@ -822,7 +841,7 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                       <td className="whitespace-nowrap font-medium text-slate-900">
                         {x.no}
                         <span className="block text-xs font-normal text-slate-500">
-                          {formatDateThai(x.at)} · ค้าง {ageDays(x.at, today)} วัน{multi ? ` · ${x.br}` : ''}
+                          {formatDateThai(x.at)} · ค้าง {ageDays(x.at, debtRefDate)} วัน{multi ? ` · ${x.br}` : ''}
                         </span>
                       </td>
                       <td data-label="ลูกค้า">
@@ -861,6 +880,17 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
       >
         {openEdit && (
           <div className="space-y-4">
+            <div>
+              <label className="saas-label" htmlFor="bk-open-date">วันที่เริ่มนับยอดยกมา</label>
+              <ThaiDateInput
+                id="bk-open-date"
+                value={openDateEdit}
+                onChange={setOpenDateEdit}
+                clearable
+                className="w-full justify-between"
+              />
+              <p className="mt-1 text-xs text-slate-500">ถ้าเว้นว่าง จะนับรายการสะสมทั้งหมดตั้งแต่วันแรกในระบบ</p>
+            </div>
             {Object.entries(openEdit).map(([b, v]) => (
               <fieldset key={b} className="space-y-2">
                 <legend className="text-sm font-bold text-slate-900">{brName(Number(b))}</legend>
@@ -932,6 +962,26 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
                 />
               </div>
             </div>
+            {(remit.kind === 'prb' || remit.kind === 'ins') && (
+              <div>
+                <label className="saas-label" htmlFor="bk-rm-comm">หักค่าคอมไว้ (บาท)</label>
+                <input
+                  id="bk-rm-comm"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  value={remit.commDeduct}
+                  onChange={(e) => setRemit({ ...remit, commDeduct: e.target.value })}
+                  className="saas-input tabular-nums"
+                />
+                {(Number(remit.commDeduct) || 0) > 0 && (
+                  <p className="mt-1 text-xs text-slate-600 tabular-nums">
+                    ตัดยอดค้างนำส่งรวม {money((Number(remit.amount) || 0) + (Number(remit.commDeduct) || 0))} บาท (โอน/จ่ายจริง {money(Number(remit.amount) || 0)} + ค่าคอม {money(Number(remit.commDeduct) || 0)})
+                  </p>
+                )}
+              </div>
+            )}
             <div>
               <span className="saas-label">จ่ายจาก</span>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="จ่ายจาก">

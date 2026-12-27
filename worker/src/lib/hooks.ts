@@ -1,6 +1,8 @@
 // งานที่เคยเป็น trigger ใน Supabase: อัปเดตเวลาแก้ไข, ประวัติการใช้งาน (audit_log), ปิดยอด, ไฟล์แนบ, ซิงก์ข้ามเครื่อง
 import type { AuthUser, Env } from '../env.ts';
-import { canSee, fail, now } from './auth.ts';
+import { canSee, fail, isMgr, now } from './auth.ts';
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 const TOUCH = ['customers', 'vehicles', 'dlt_jobs', 'cash_closes', 'insp_queue', 'app_settings'];
 const AUDIT = [
@@ -103,13 +105,22 @@ export async function beforeWrite(
       fail('กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก');
     }
   }
+  if (t === 'expenses' && op !== 'delete' && o) {
+    const r = { ...(old || {}), ...o };
+    if (r.paid_from === 'drawer' && !String(r.drawer_staff || '').trim()) {
+      fail('กรุณาระบุชื่อพนักงานเจ้าของลิ้นชัก');
+    }
+  }
   if (t === 'cash_closes' && op !== 'delete' && o) {
     const r = { ...(old || {}), ...o };
     const closeDate = String(r.close_date || '');
     const branchId = Number(r.branch_id);
     const staffName = String(r.staff_name || '');
     const [t0, t1] = dayRange(closeDate);
-    if (u.role !== 'owner' && u.role !== 'head') {
+    if (!isMgr(u)) {
+      if (staffName.trim() !== String(u.name || '').trim()) {
+        fail('พนักงานปิดยอดได้เฉพาะลิ้นชักของตัวเองเท่านั้น', 403);
+      }
       if (
         op === 'update' ||
         (await env.DB.prepare(
@@ -149,12 +160,21 @@ export async function beforeWrite(
       else if (/บัตร/.test(m)) card += x.a;
       else oth += x.a;
     }
+    const floatCash = Number(r.float_cash || 0);
+    const cashOut = await drawerOut(env, branchId, closeDate, staffName);
+    if (r.counted_cash !== null && r.counted_cash !== undefined && r.counted_cash !== '') {
+      const expected = round2(cash + floatCash - cashOut);
+      const diff = round2(Number(r.counted_cash) - expected);
+      if (Math.abs(diff) > 0.004 && !String(r.note || '').trim()) {
+        fail('ยอดเงินสดไม่ตรง กรุณากรอกหมายเหตุแจ้งสาเหตุก่อนปิดยอด');
+      }
+    }
     Object.assign(o, {
       cash,
       transfer: tr,
       card,
       other: oth,
-      cash_out: await drawerOut(env, branchId, closeDate, staffName),
+      cash_out: cashOut,
       closed_by_name: u.name || o.closed_by_name || '',
     });
   }

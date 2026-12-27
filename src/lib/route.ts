@@ -8,6 +8,7 @@ const PAGES: NavPage[] = [
 ];
 const TABS: SettingsTab[] = ['branch', 'staff', 'rates', 'sms', 'line', 'system'];
 const OWNER_PAGES: NavPage[] = ['owner', 'report', 'books', 'settings'];
+const MGR_PAGES: NavPage[] = ['remit'];
 
 export interface Route {
   page: NavPage;
@@ -27,7 +28,11 @@ export function routeFromHash(hash: string, role: AuthUser['role'] | undefined):
   const page =
     role === 'acct'
       ? known === 'report' ? 'report' : 'books'
-      : OWNER_PAGES.includes(known) && role !== 'owner' ? 'home' : known;
+      : OWNER_PAGES.includes(known) && role !== 'owner'
+        ? 'home'
+        : MGR_PAGES.includes(known) && role !== 'owner' && role !== 'head'
+          ? 'close'
+          : known;
   const tab = (page === 'settings' && TABS.find((t) => t === sub)) || 'branch';
   return { page, tab };
 }

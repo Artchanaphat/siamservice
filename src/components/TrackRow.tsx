@@ -52,34 +52,34 @@ export function TrackRow({
     .filter(Boolean)
     .join(' · ');
 
-  const view: Record<TrackStep, { text: string; note?: string; tone: string; label?: string; act?: () => void }> = {
-    insp: { text: 'รอผลตรวจสภาพ', tone: 'text-slate-900', label: 'ลงผลตรวจ', act: onInspect },
-    retest: { text: 'ตรวจไม่ผ่าน รอตรวจซ้ำ', note: failNote, tone: 'text-rose-700', label: 'ลงผลตรวจซ้ำ', act: onInspect },
+  const view: Record<TrackStep, { text: string; note?: string; badge: string; label?: string; act?: () => void }> = {
+    insp: { text: 'รอผลตรวจสภาพ', badge: 'saas-badge-amber', label: 'ลงผลตรวจ', act: onInspect },
+    retest: { text: 'ตรวจไม่ผ่าน รอตรวจซ้ำ', note: failNote, badge: 'saas-badge-rose', label: 'ลงผลตรวจซ้ำ', act: onInspect },
     wait_retest: {
       text: 'ตรวจไม่ผ่าน รอตรวจซ้ำ',
       note: [failNote, 'หัวหน้าหรือเจ้าของเป็นผู้ลงผลตรวจซ้ำ'].filter(Boolean).join(' · '),
-      tone: 'text-rose-700',
+      badge: 'saas-badge-rose',
     },
     pay: failed && facts.failDue > 0
-      ? { text: `ตรวจไม่ผ่าน ค้างค่าตรวจ ${baht(facts.failDue)}`, note: failNote, tone: 'text-rose-700', label: 'รับเงินค่าตรวจ', act: onPay }
-      : { text: `ค้างชำระ ${baht(unpaid)}`, tone: 'text-slate-900', label: 'รับเงิน', act: onPay },
-    verify: { text: `เงินโอนรอตรวจ ${baht(facts.pending)}`, tone: 'text-slate-900', label: 'ตรวจเงินโอน', act: onPay },
+      ? { text: `ตรวจไม่ผ่าน ค้างค่าตรวจ ${baht(facts.failDue)}`, note: failNote, badge: 'saas-badge-rose', label: 'รับเงินค่าตรวจ', act: onPay }
+      : { text: `ค้างชำระ ${baht(unpaid)}`, badge: 'saas-badge-rose', label: 'รับเงิน', act: onPay },
+    verify: { text: `เงินโอนรอตรวจ ${baht(facts.pending)}`, badge: 'saas-badge-amber', label: 'ตรวจเงินโอน', act: onPay },
     dlt: {
       text: `งานขนส่ง: ${dltLabel}`,
       note: dltLateDays > 0 ? `ช้ากว่ากำหนด ค้างมา ${dltLateDays} วัน` : undefined,
-      tone: dltLateDays > 0 ? 'text-rose-700' : 'text-slate-900',
+      badge: dltLateDays > 0 ? 'saas-badge-rose' : 'saas-badge-sky',
       label: dltNextLabel,
       act: onDltNext,
     },
-    deliver: { text: 'งานครบแล้ว รอส่งมอบลูกค้า', tone: 'text-emerald-700', label: 'บันทึกส่งมอบ', act: onDeliver },
-    done: { text: `เสร็จแล้ว ส่งมอบ ${formatDateThai(bill.delivered_at)}`, tone: 'text-slate-600' },
+    deliver: { text: 'งานครบแล้ว รอส่งมอบลูกค้า', badge: 'saas-badge-emerald', label: 'บันทึกส่งมอบ', act: onDeliver },
+    done: { text: `เสร็จแล้ว ส่งมอบ ${formatDateThai(bill.delivered_at)}`, badge: 'saas-badge-emerald' },
   };
   const now =
     voidPending && step !== 'done'
       ? {
           text: 'มีคำขอยกเลิกบิล รออนุมัติ',
           note: 'พักงานไว้ก่อน ให้เจ้าของหรือหัวหน้าสาขาตัดสินในหน้าบิล',
-          tone: 'text-rose-700',
+          badge: 'saas-badge-rose',
           label: 'เปิดบิล',
           act: onOpenBill,
         }
@@ -147,9 +147,13 @@ export function TrackRow({
         </div>
 
         <div className="min-w-0 text-sm">
-          <div className={`font-semibold tabular-nums ${now.tone}`}>{now.text}</div>
-          {now.note && <div className="text-slate-700 [overflow-wrap:anywhere]">{now.note}</div>}
-          {left.length > 0 && !voidPending && <div className="text-slate-600">จากนั้น: {left.join(', ')}</div>}
+          <div>
+            <span className={`saas-badge ${now.badge} max-w-full whitespace-normal`}>
+              {now.text}
+            </span>
+          </div>
+          {now.note && <div className="mt-1 text-slate-700 [overflow-wrap:anywhere]">{now.note}</div>}
+          {left.length > 0 && !voidPending && <div className="mt-1 text-slate-600">จากนั้น: {left.join(', ')}</div>}
         </div>
 
         <div className="flex gap-2 lg:w-80 lg:justify-end">

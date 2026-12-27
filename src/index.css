@@ -345,7 +345,7 @@
   }
 
   .saas-btn-ghost {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .saas-btn-danger {
@@ -393,7 +393,7 @@
   }
 
   .saas-badge-sky {
-    @apply bg-sky-50/90 text-sky-600 ring-sky-200/90;
+    @apply bg-sky-50/90 text-sky-800 ring-sky-200/90;
   }
 
   .saas-badge-emerald {
@@ -422,7 +422,7 @@
   }
 
   .saas-tab {
-    @apply inline-flex items-center gap-1.5 min-h-[40px] rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900;
+    @apply inline-flex items-center gap-1.5 min-h-[44px] rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900;
   }
 
   .saas-tab-active {

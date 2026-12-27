@@ -2,7 +2,7 @@
 // เพิ่มตาราง/ช่องใหม่: เพิ่มคำสั่งท้ายรายการ MIGRATIONS แล้วเพิ่มเลข VERSION
 import type { Env } from '../env.ts';
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 export const SCHEMA = `-- cf/schema.sql : โครงฐานข้อมูล Cloudflare D1 (SQLite) แปลงจาก Supabase SQL 01–30
 -- ชนิดข้อมูล: jsonb -> TEXT (JSON), boolean -> INTEGER 0/1, timestamptz -> TEXT ISO (UTC, ลงท้าย Z), date -> TEXT YYYY-MM-DD, numeric -> REAL
@@ -160,6 +160,8 @@ create table if not exists backup_snapshots (id integer primary key autoincremen
 export const MIGRATIONS: string[] = [
   // v2: ฝ่ายบัญชี (ดูอย่างเดียว) ไม่ต้องสร้างตาราง staff ใหม่
   `alter table staff add column perm text not null default ''`,
+  // v3: ค่าคอมที่หักออกตอนนำส่งเบี้ย พ.ร.บ./ประกัน (ยอดตัดค้างนำส่ง = amount + comm_deduct)
+  `alter table remits add column comm_deduct real not null default 0`,
 ];
 
 const stmts = (s: string): string[] =>

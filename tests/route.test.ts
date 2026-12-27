@@ -35,3 +35,9 @@ test('หน้ารายงานเปิดได้เฉพาะเจ�
   assert.equal(routeFromHash('#report', 'owner').page, 'report');
   assert.equal(routeFromHash('#report', 'head').page, 'home');
 });
+
+test('หน้าส่งเงิน/นำเงินออก ซ่อนจากพนักงาน แต่หัวหน้าและเจ้าของเปิดได้', () => {
+  assert.equal(routeFromHash('#remit', 'staff').page, 'close');
+  assert.equal(routeFromHash('#remit', 'head').page, 'remit');
+  assert.equal(routeFromHash('#remit', 'owner').page, 'remit');
+});

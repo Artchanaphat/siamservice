@@ -41,7 +41,7 @@ import { splitQueue } from '../lib/daily.ts';
 import { isPickDue, trackGroup, trackNext, type TrackGroup } from '../lib/track.ts';
 import { getDltJob, isDltBill, trackFactsOf } from '../lib/trackRows.ts';
 import { isInspectionFailed, latestQueue } from '../lib/pay.ts';
-import { Modal } from '../components/Modal.tsx';
+import { ConfirmModal, Modal } from '../components/Modal.tsx';
 import { PaymentModal } from '../components/PaymentModal.tsx';
 import { DltRow } from '../components/DltRow.tsx';
 import { TrackRow } from '../components/TrackRow.tsx';
@@ -223,6 +223,7 @@ export function OperationsPage({
     if (initialTrackFilter) setTrackFilter(initialTrackFilter);
   }, [initialTrackFilter]);
   const [payBillId, setPayBillId] = useState<number | null>(null);
+  const [deliverConfirmBill, setDeliverConfirmBill] = useState<Bill | null>(null);
   const [trackLimit, setTrackLimit] = useState(20);
 
   // DLT filters & batch selection
@@ -235,12 +236,15 @@ export function OperationsPage({
   // Add to queue modal
   const [addQueueOpen, setAddQueueOpen] = useState(false);
   const [qPlate, setQPlate] = useState('');
-  const [qProv, setQProv] = useState('');
+  const [qProv, setQProv] = useState('นราธิวาส');
   const [qCarType, setQCarType] = useState('sedan');
   const [qCustName, setQCustName] = useState('');
   const [qTel, setQTel] = useState('');
   const [qNote, setQNote] = useState('');
   const [savingQueue, setSavingQueue] = useState(false);
+  const [qPlateResults, setQPlateResults] = useState<Vehicle[]>([]);
+  const [qPlateSearching, setQPlateSearching] = useState(false);
+  const [qPlateOpen, setQPlateOpen] = useState(false);
 
   // Inspection fail / result modal (shared for queue & track)
   const [inspModal, setInspModal] = useState<{
@@ -268,6 +272,7 @@ export function OperationsPage({
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const trimmedGlobalSearch = searchQuery.trim();
   const effectiveSearch = (searchQuery || localSearch).trim().toLowerCase();
 
   const loadQueue = useCallback(async () => {
@@ -306,6 +311,58 @@ export function OperationsPage({
     }
   }, [activeTab, loadQueue, loadBills, refreshKey]);
 
+  // Debounced existing-vehicle autocomplete for add-queue plate input
+  useEffect(() => {
+    const q = qPlate.trim();
+    if (!addQueueOpen || !qPlateOpen || q.length < 2) {
+      setQPlateResults([]);
+      setQPlateSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setQPlateSearching(true);
+      try {
+        const pattern = `*${q}*`;
+        const vehRes = await api
+          .from<Vehicle>('vehicles')
+          .select('*,customers(*)')
+          .or(`plate.ilike.${pattern}`)
+          .order('updated_at', { ascending: false })
+          .limit(6);
+
+        if (cancelled) return;
+        setQPlateResults(vehRes.data || []);
+      } catch {
+        if (!cancelled) setQPlateResults([]);
+      } finally {
+        if (!cancelled) setQPlateSearching(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [addQueueOpen, qPlate, qPlateOpen]);
+
+  const applyQueueVehiclePick = (v: Vehicle) => {
+    setQPlate(v.plate || '');
+    if (v.province) setQProv(v.province);
+    if (v.car_type && CAR_TYPES.some(([code]) => code === v.car_type)) {
+      setQCarType(v.car_type);
+    }
+    const c = v.customers ?? null;
+    if (c) {
+      const fullName = `${c.prefix || ''}${c.first_name || ''}${c.last_name ? ` ${c.last_name}` : ''}`.trim();
+      setQCustName(fullName);
+      setQTel(c.tel || '');
+    }
+    setQPlateOpen(false);
+    setQPlateResults([]);
+  };
+
   const handleAddQueue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!branch) return;
@@ -329,11 +386,13 @@ export function OperationsPage({
       if (res.error) throw new Error(res.error.message);
       setAddQueueOpen(false);
       setQPlate('');
-      setQProv('');
+      setQProv('นราธิวาส');
       setQCarType('sedan');
       setQCustName('');
       setQTel('');
       setQNote('');
+      setQPlateOpen(false);
+      setQPlateResults([]);
       onNotify('เพิ่มรถเข้าคิวตรวจสภาพเรียบร้อย', 'success');
       onDataChanged();
       void loadQueue();
@@ -919,14 +978,14 @@ export function OperationsPage({
                 onChange={(iso) => iso && setQueueDate(iso)}
                 showToday
               />
-              <div className="relative">
+              <div className="relative min-w-0 flex-1 sm:flex-none">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
-                  placeholder="กรองทะเบียน / ชื่อ..."
-                  className="saas-input w-48 pl-9 sm:w-56"
+                  placeholder="กรองเฉพาะรายการในหน้านี้ (ทะเบียน/ชื่อ)"
+                  className="saas-input w-full pl-9 sm:w-72"
                 />
               </div>
               <RefreshNote busy={queueLoading} onRefresh={() => { clearQueryCache(); void loadQueue(); }} />
@@ -958,6 +1017,15 @@ export function OperationsPage({
               </div>
             ))}
           </dl>
+
+          {trimmedGlobalSearch && (
+            <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-sm text-sky-900">
+              <Search className="h-4 w-4 shrink-0 text-sky-600" />
+              <span className="min-w-0 truncate">
+                กำลังกรองจากช่องค้นหาด้านบน: &ldquo;{trimmedGlobalSearch}&rdquo;
+              </span>
+            </div>
+          )}
 
           {/* Queue List */}
           <div className="saas-card overflow-hidden">
@@ -1035,7 +1103,7 @@ export function OperationsPage({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'check')}
-                            className="saas-btn-secondary whitespace-nowrap px-3"
+                            className="saas-btn-primary min-h-[44px] whitespace-nowrap px-3"
                           >
                             <Play className="h-4 w-4" />
                             เริ่มตรวจ
@@ -1046,7 +1114,11 @@ export function OperationsPage({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleQueueStatus(item, 'pass')}
-                            className="saas-btn-success whitespace-nowrap px-4"
+                            className={
+                              item.status === 'check'
+                                ? 'inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-2xs transition-colors duration-150 hover:bg-emerald-700 active:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/35 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50'
+                                : 'saas-btn-secondary min-h-[44px] whitespace-nowrap px-4'
+                            }
                           >
                             <CheckCircle2 className="h-4 w-4" />
                             ผ่าน
@@ -1066,7 +1138,7 @@ export function OperationsPage({
                                 note: item.note || '',
                               })
                             }
-                            className="saas-btn-secondary whitespace-nowrap border-rose-300 px-3 text-rose-700 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-800"
+                            className="saas-btn-secondary min-h-[44px] whitespace-nowrap border-rose-300 px-3 text-rose-700 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-800"
                           >
                             <XCircle className="h-4 w-4" />
                             ไม่ผ่าน
@@ -1076,7 +1148,7 @@ export function OperationsPage({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleOpenBillFromQueueClick(item)}
-                          className="saas-btn-secondary whitespace-nowrap px-3"
+                          className="saas-btn-secondary min-h-[44px] whitespace-nowrap px-3"
                         >
                           <Receipt className="h-4 w-4" />
                           {item.billed && item.bill_id ? 'ดูบิล' : 'เปิดบิล'}
@@ -1097,12 +1169,11 @@ export function OperationsPage({
       {activeTab === 'track' && (
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="saas-tabs grid w-full grid-cols-3 sm:flex sm:w-auto sm:flex-wrap">
+            <div className="saas-tabs flex w-full flex-wrap gap-2 sm:w-auto">
               {(
                 [
                   ['todo', `ต้องทำต่อ (${trackCounts.todo})`],
-                  // มือถือใช้คำสั้น ปุ่มจะได้ไม่เบียดกัน
-                  ['pick', <><span className="sm:hidden">นัดรับ</span><span className="hidden sm:inline">นัดรับวันนี้</span> ({pickDueCount})</>],
+                  ['pick', `นัดรับวันนี้ (${pickDueCount})`],
                   ['insp', `รอผลตรวจ (${trackCounts.insp})`],
                   ['pay', `รอรับเงิน (${trackCounts.pay})`],
                   ['dlt', `รองานขนส่ง (${trackCounts.dlt})`],
@@ -1123,15 +1194,15 @@ export function OperationsPage({
                     setLocalSearch('');
                     setTrackLimit(20);
                   }}
-                  className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-1 text-sm tabular-nums sm:px-3 ${tone}`}
+                  className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-3 text-sm tabular-nums ${tone}`}
                 >
                   {label}
                 </button>
                 );
               })}
             </div>
-            <div className="flex flex-1 items-center justify-end gap-2 sm:min-w-[260px]">
-              <div className="relative flex-1 max-w-md">
+            <div className="flex w-full min-w-0 flex-1 items-center justify-end gap-2 sm:w-auto sm:min-w-[260px]">
+              <div className="relative min-w-0 flex-1 max-w-md">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
@@ -1140,13 +1211,22 @@ export function OperationsPage({
                     setLocalSearch(e.target.value);
                     setTrackLimit(20);
                   }}
-                  placeholder="ค้นหาทะเบียน, ชื่อ หรือเลขบิล"
+                  placeholder="กรองเฉพาะรายการในหน้านี้ (ทะเบียน/ชื่อ)"
                   className="saas-input w-full pl-9"
                 />
               </div>
               <RefreshNote busy={billsLoading} onRefresh={() => { clearQueryCache(); void loadBills(); }} />
             </div>
           </div>
+
+          {trimmedGlobalSearch && (
+            <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-sm text-sky-900">
+              <Search className="h-4 w-4 shrink-0 text-sky-600" />
+              <span className="min-w-0 truncate">
+                กำลังกรองจากช่องค้นหาด้านบน: &ldquo;{trimmedGlobalSearch}&rdquo;
+              </span>
+            </div>
+          )}
 
           {billsLoading && bills.length === 0 ? (
             <div className="saas-card saas-empty">กำลังโหลดรายการติดตามงาน...</div>
@@ -1199,7 +1279,13 @@ export function OperationsPage({
                       }
                       onPay={() => setPayBillId(bill.id)}
                       onDltNext={() => meta.next && void updateDltJob(bill, meta.next)}
-                      onDeliver={() => void handleToggleDelivered(bill)}
+                      onDeliver={() => {
+                        if (bill.delivered_at) {
+                          void handleToggleDelivered(bill);
+                        } else {
+                          setDeliverConfirmBill(bill);
+                        }
+                      }}
                       onOpenBill={() => onOpenBill(bill.id)}
                       voidPending={hasVoidRequest(bill)}
                     />
@@ -1227,7 +1313,7 @@ export function OperationsPage({
       {activeTab === 'dlt' && (
         <div className="space-y-4">
           <div className="saas-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="saas-tabs grid w-full grid-cols-3 sm:flex sm:w-auto sm:flex-wrap">
+            <div className="saas-tabs flex w-full flex-wrap gap-2 sm:w-auto">
               {(
                 [
                   ['todo', `ยังไม่เสร็จ (${dltCounts.todo})`],
@@ -1248,28 +1334,37 @@ export function OperationsPage({
                       setDltLateOnly(false);
                       setLocalSearch('');
                     }}
-                    className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-1 text-sm tabular-nums sm:px-3 ${on ? 'saas-tab-active' : ''}`}
+                    className={`saas-tab min-h-[44px] justify-center whitespace-nowrap px-3 text-sm tabular-nums ${on ? 'saas-tab-active' : ''}`}
                   >
                     {label}
                   </button>
                 );
               })}
             </div>
-            <div className="flex flex-1 items-center justify-end gap-2 sm:min-w-[260px]">
-              <div className="relative max-w-md flex-1">
+            <div className="flex w-full min-w-0 flex-1 items-center justify-end gap-2 sm:w-auto sm:min-w-[260px]">
+              <div className="relative min-w-0 max-w-md flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
                   aria-label="ค้นหางานขนส่ง"
-                  placeholder="ค้นหาทะเบียน, ชื่อ หรือเลขบิล"
+                  placeholder="กรองเฉพาะรายการในหน้านี้ (ทะเบียน/ชื่อ)"
                   className="saas-input w-full pl-9"
                 />
               </div>
               <RefreshNote busy={billsLoading} onRefresh={() => { clearQueryCache(); void loadBills(); }} />
             </div>
           </div>
+
+          {trimmedGlobalSearch && (
+            <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-sm text-sky-900">
+              <Search className="h-4 w-4 shrink-0 text-sky-600" />
+              <span className="min-w-0 truncate">
+                กำลังกรองจากช่องค้นหาด้านบน: &ldquo;{trimmedGlobalSearch}&rdquo;
+              </span>
+            </div>
+          )}
 
           {(dltCounts.late > 0 || dltLateOnly) && !effectiveSearch && (
             <button
@@ -1285,49 +1380,6 @@ export function OperationsPage({
               <span className="flex-1">ช้ากว่ากำหนด {dltCounts.late} คัน</span>
               <span className="underline">{dltLateOnly ? 'ดูทั้งหมด' : 'ดูเฉพาะงานช้า'}</span>
             </button>
-          )}
-
-          {selectedDltRows.length > 0 && (
-            <div className="saas-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-900">
-                <span className="saas-badge saas-badge-sky">
-                  เลือกแล้ว {selectedDltRows.length} คัน
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDltIds([])}
-                  className="text-xs font-medium text-slate-500 underline hover:text-slate-900"
-                >
-                  ล้างการเลือก
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRunnerSheetOpen(true)}
-                  className="saas-btn-primary min-h-[40px] whitespace-nowrap px-3.5 text-xs"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  พิมพ์ใบนำส่งขนส่ง ({selectedDltRows.length} คัน)
-                </button>
-                <button
-                  type="button"
-                  disabled={batchUpdatingDlt}
-                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'submitted')}
-                  className="saas-btn-secondary min-h-[40px] whitespace-nowrap px-3 text-xs font-semibold"
-                >
-                  ยื่นขนส่งแล้ว ({selectedDltRows.length})
-                </button>
-                <button
-                  type="button"
-                  disabled={batchUpdatingDlt}
-                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'done')}
-                  className="saas-btn-success min-h-[40px] whitespace-nowrap px-3 text-xs"
-                >
-                  งานขนส่งเสร็จแล้ว ({selectedDltRows.length})
-                </button>
-              </div>
-            </div>
           )}
 
           <div className="saas-card overflow-hidden">
@@ -1397,6 +1449,57 @@ export function OperationsPage({
               </>
             )}
           </div>
+
+          {selectedDltRows.length > 0 && (
+            <div className="saas-card sticky bottom-16 z-20 flex flex-wrap items-center justify-between gap-3 border-sky-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-sm lg:bottom-3">
+              <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold text-slate-900">
+                <span className="saas-badge saas-badge-sky">
+                  เลือกแล้ว {selectedDltRows.length} คัน
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDltIds([])}
+                  className="inline-flex min-h-[44px] items-center px-1 text-xs font-medium text-slate-500 underline hover:text-slate-900"
+                >
+                  ล้างการเลือก
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRunnerSheetOpen(true)}
+                  className="saas-btn-primary min-h-[44px] whitespace-nowrap px-3.5 text-xs"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  พิมพ์ใบนำส่งขนส่ง ({selectedDltRows.length} คัน)
+                </button>
+                <button
+                  type="button"
+                  disabled={batchUpdatingDlt}
+                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'submitted')}
+                  className="saas-btn-secondary min-h-[44px] whitespace-nowrap px-3 text-xs font-semibold"
+                >
+                  ยื่นขนส่งแล้ว ({selectedDltRows.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={batchUpdatingDlt}
+                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'plate')}
+                  className="saas-btn-secondary min-h-[44px] whitespace-nowrap px-3 text-xs font-semibold"
+                >
+                  ได้ป้าย-เล่มแล้ว ({selectedDltRows.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={batchUpdatingDlt}
+                  onClick={() => void handleBatchDltStatus(selectedDltRows, 'done')}
+                  className="saas-btn-success min-h-[44px] whitespace-nowrap px-3 text-xs"
+                >
+                  งานขนส่งเสร็จแล้ว ({selectedDltRows.length})
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1429,21 +1532,68 @@ export function OperationsPage({
       >
         <form id="add-queue-form" onSubmit={handleAddQueue} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div className="relative">
               <label className="saas-label">ทะเบียนรถ *</label>
               <input
                 type="text"
                 required
                 autoFocus
+                autoComplete="off"
                 value={qPlate}
-                onChange={(e) => setQPlate(e.target.value)}
-                placeholder="เช่น กข 1234"
+                onFocus={() => setQPlateOpen(true)}
+                onBlur={() => window.setTimeout(() => setQPlateOpen(false), 180)}
+                onChange={(e) => {
+                  setQPlate(e.target.value);
+                  setQPlateOpen(true);
+                }}
+                placeholder=""
                 className="saas-input"
               />
+              {qPlateOpen && qPlate.trim().length >= 2 && (qPlateSearching || qPlateResults.length > 0) && (
+                <div className="absolute left-0 z-30 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
+                  {qPlateSearching ? (
+                    <div className="px-3.5 py-2.5 text-xs text-slate-400">กำลังค้นหาทะเบียน...</div>
+                  ) : (
+                    <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+                      {qPlateResults.map((v) => {
+                        const c = v.customers ?? null;
+                        const sublabel = [
+                          carTypeLabel(v.car_type),
+                          c ? `${c.prefix || ''}${c.first_name || ''}${c.last_name ? ` ${c.last_name}` : ''}`.trim() : null,
+                          c?.tel || null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              applyQueueVehiclePick(v);
+                            }}
+                            className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-sky-50/70"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-semibold text-slate-900">
+                                {`${v.plate} ${v.province || ''}`.trim()}
+                              </div>
+                              {sublabel && (
+                                <div className="truncate text-xs text-slate-500">{sublabel}</div>
+                              )}
+                            </div>
+                            <span className="saas-badge saas-badge-sky shrink-0">เลือก</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             <div>
               <label className="saas-label">จังหวัด</label>
-              <ProvinceInput value={qProv} onChange={setQProv} placeholder="เช่น นราธิวาส" />
+              <ProvinceInput value={qProv} onChange={setQProv} placeholder="" />
             </div>
           </div>
 
@@ -1469,7 +1619,7 @@ export function OperationsPage({
                 type="text"
                 value={qCustName}
                 onChange={(e) => setQCustName(e.target.value)}
-                placeholder="ชื่อ-นามสกุล (ไม่บังคับ)"
+                placeholder=""
                 className="saas-input"
               />
             </div>
@@ -1479,7 +1629,7 @@ export function OperationsPage({
                 type="tel"
                 value={qTel}
                 onChange={(e) => setQTel(e.target.value)}
-                placeholder="08x-xxx-xxxx"
+                placeholder=""
                 className="saas-input"
               />
             </div>
@@ -1491,7 +1641,7 @@ export function OperationsPage({
               type="text"
               value={qNote}
               onChange={(e) => setQNote(e.target.value)}
-              placeholder="รายละเอียดเพิ่มเติม..."
+              placeholder=""
               className="saas-input"
             />
           </div>
@@ -1581,7 +1731,7 @@ export function OperationsPage({
                     onChange={(e) =>
                       setInspModal({ ...inspModal, reason: e.target.value })
                     }
-                    placeholder="เช่น ไฟหน้าไม่ติด, ควันดำเกินค่ามาตรฐาน"
+                    placeholder=""
                     className="saas-input"
                   />
                 </div>
@@ -1690,7 +1840,7 @@ export function OperationsPage({
                 min="0"
                 value={dltModal.actualCost}
                 onChange={(e) => setDltModal({ ...dltModal, actualCost: e.target.value })}
-                placeholder="กรอกยอดที่จ่ายจริง (ถ้ามี)"
+                placeholder=""
                 className="saas-input tabular-nums"
               />
               {dltModal.actualCost.trim() !== '' &&
@@ -1731,6 +1881,38 @@ export function OperationsPage({
           </form>
         )}
       </Modal>
+
+      {/* Modal: Confirm Delivery */}
+      <ConfirmModal
+        open={Boolean(deliverConfirmBill)}
+        onClose={() => setDeliverConfirmBill(null)}
+        onConfirm={async () => {
+          if (!deliverConfirmBill) return;
+          await handleToggleDelivered(deliverConfirmBill);
+          setDeliverConfirmBill(null);
+        }}
+        title="ยืนยันการส่งมอบเอกสาร"
+        message={
+          deliverConfirmBill && (
+            <div className="space-y-2.5">
+              <p>ยืนยันบันทึกส่งมอบเอกสารให้ลูกค้าแล้ว?</p>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-800">
+                <div className="font-semibold text-slate-900">
+                  {deliverConfirmBill.snapshot?.plate || 'ไม่ระบุทะเบียน'}
+                  {deliverConfirmBill.snapshot?.prov ? ` ${deliverConfirmBill.snapshot.prov}` : ''}
+                </div>
+                <div className="text-xs text-slate-600">
+                  เลขที่บิล {deliverConfirmBill.bill_no || `#${deliverConfirmBill.id}`}
+                  {deliverConfirmBill.snapshot?.name ? ` · ${deliverConfirmBill.snapshot.name}` : ''}
+                </div>
+              </div>
+            </div>
+          )
+        }
+        confirmLabel="ยืนยันส่งมอบ"
+        cancelLabel="ยกเลิก"
+        loading={Boolean(deliverConfirmBill && busyId === `del-${deliverConfirmBill.id}`)}
+      />
 
       {/* Modal: DLT Runner Sheet Preview */}
       <Modal

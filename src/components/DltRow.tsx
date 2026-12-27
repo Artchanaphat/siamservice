@@ -49,6 +49,19 @@ export function DltRow({
   const [open, setOpen] = useState(false);
   const name = bill.snapshot?.plate || bill.bill_no || `#${bill.id}`;
   const items = bill.items.map(([lbl]) => lbl).join(', ') || '–';
+  const statusText = held
+    ? voidPending
+      ? 'มีคำขอยกเลิกบิล พักงานไว้'
+      : 'ตรวจไม่ผ่าน พักงานขนส่งไว้'
+    : label;
+  const badgeTone =
+    held || lateDays > 0
+      ? 'saas-badge-rose'
+      : done
+        ? 'saas-badge-emerald'
+        : label === 'ยื่นขนส่ง' || label === 'ได้ป้าย-เล่มแล้ว'
+          ? 'saas-badge-sky'
+          : 'saas-badge-slate';
 
   const details: Array<[string, string]> = [
     ['เลขใบรับรอง', job?.cert_no || '–'],
@@ -94,17 +107,15 @@ export function DltRow({
         </div>
 
         <div className="min-w-0 text-sm max-lg:pl-8">
-          <div
-            className={`font-semibold ${
-              held || lateDays > 0 ? 'text-rose-700' : done ? 'text-emerald-700' : 'text-slate-900'
-            }`}
-          >
-            {held ? (voidPending ? 'มีคำขอยกเลิกบิล พักงานไว้' : 'ตรวจไม่ผ่าน พักงานขนส่งไว้') : label}
+          <div>
+            <span className={`saas-badge ${badgeTone} max-w-full whitespace-normal`}>
+              {statusText}
+            </span>
           </div>
           {lateDays > 0 && (
-            <div className="text-rose-700">ช้ากว่ากำหนด ค้างมา {lateDays} วัน</div>
+            <div className="mt-1 text-rose-700">ช้ากว่ากำหนด ค้างมา {lateDays} วัน</div>
           )}
-          <div className="text-slate-600 [overflow-wrap:anywhere]">{items}</div>
+          <div className="mt-1 text-slate-600 [overflow-wrap:anywhere]">{items}</div>
         </div>
 
         <div className="flex gap-2 lg:w-80 lg:justify-end">

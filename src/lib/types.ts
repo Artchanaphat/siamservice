@@ -322,6 +322,7 @@ export interface Remit {
   kind: 'tax' | 'prb' | 'ins' | 'other';
   payee: string;
   amount: number;
+  comm_deduct?: number;
   method: string;
   note: string;
   by_name: string;
@@ -467,8 +468,8 @@ export interface AppSettings {
   rc: ReceiptOptions;
   /** อัตราค่าคอมประกัน (รูปแบบเดียวกับระบบเดิม) */
   comm?: { basis?: 'net' | 'gross'; def: [number, number]; co: Record<string, [number | null, number | null]> };
-  /** หน้าบัญชี: ยอดยกมาแยกสาขา (key = branch id) */
-  books?: { open?: Record<string, { cash?: number; bank?: number }> };
+  /** หน้าบัญชี: ยอดยกมาแยกสาขา (key = branch id) และวันที่เริ่มนับยอดยกมา */
+  books?: { open?: Record<string, { cash?: number; bank?: number }>; open_date?: string };
 }
 
 export type QueryOp = 'select' | 'insert' | 'upsert' | 'update' | 'delete';

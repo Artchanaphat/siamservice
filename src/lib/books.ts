@@ -19,7 +19,7 @@ export interface BooksData {
   pays: Array<Amt & { method: string; kind: 'pay' | 'refund' }>;
   pend: { n: number; amt: number } | null;
   expPaid: Array<Amt & { src: string }>;
-  remits: Array<Amt & { kind: string; src: string }>;
+  remits: Array<Amt & { kind: string; src: string; settleIn?: number; settleUp?: number }>;
   outs: Array<Amt & { kind: string; src: string }>;
   passIn: Array<Amt & { label: string }>;
   debt: Array<{ id: number; no: string; b: number; br: string; at: string; plate: string; name: string; tel: string; amt: number; paid: number }>;
@@ -31,6 +31,7 @@ export interface BooksData {
   ledger: Array<{ d: string; b: number; type: string; doc: string; memo: string; inn: number; outt: number; chan: string }>;
   ledgerMore: boolean;
   open: Record<string, { cash?: number; bank?: number }>;
+  open_date?: string | null;
   branches: Array<{ id: number; name: string }>;
 }
 
@@ -212,8 +213,8 @@ export function owed(d: BooksData): Owed[] {
   for (const r of d.remits) {
     if (r.kind !== 'tax' && r.kind !== 'prb' && r.kind !== 'ins') continue;
     const x = get(r.b, r.kind);
-    x.outPer = r2(x.outPer + r.per);
-    x.outUpto = r2(x.outUpto + r.upto);
+    x.outPer = r2(x.outPer + (r.settleIn ?? r.per));
+    x.outUpto = r2(x.outUpto + (r.settleUp ?? r.upto));
   }
   const order: RemitKind[] = ['tax', 'prb', 'ins'];
   return [...map.values()]

@@ -90,18 +90,30 @@ export function BillsPage({
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter || 'all');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>(
+    initialStatusFilter === 'open' || initialStatusFilter === 'pending_transfer' ? 'all' : '30d',
+  );
+  const userPickedDateRangeRef = useRef(false);
   useEffect(() => {
-    if (initialStatusFilter) setStatusFilter(initialStatusFilter);
+    if (initialStatusFilter) {
+      setStatusFilter(initialStatusFilter);
+      if (initialStatusFilter === 'open' || initialStatusFilter === 'pending_transfer') {
+        userPickedDateRangeRef.current = false;
+        setDateRange('all');
+      }
+    }
   }, [initialStatusFilter]);
-  const [dateRange, setDateRange] = useState<DateRangeFilter>('30d');
   // วาดทีละ 50 แถว: วาด 400 แถวพร้อมกันทำให้เครื่องช้าค้างไป 1-2 วินาที
   const [billLimit, setBillLimit] = useState(50);
   const [localSearch, setLocalSearch] = useState(searchQuery);
   useEffect(() => setBillLimit(50), [dateRange, statusFilter, localSearch]);
-  const userPickedDateRangeRef = useRef(false);
 
   // Active modals
   const [selectedBill, setSelectedBill] = useState<Bill | null>(null);
+  const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [verifyRejectPayId, setVerifyRejectPayId] = useState<number | null>(null);
+  const [verifyRejectReason, setVerifyRejectReason] = useState('ไม่พบยอดเงินเข้าบัญชี');
   const [payBill, setPayBill] = useState<Bill | null>(null);
   const [printBill, setPrintBill] = useState<Bill | null>(null);
   const [editing, setEditing] = useState(false);
@@ -177,6 +189,7 @@ export function BillsPage({
       }
 
       setSelectedBill((curr) => (curr ? rows.find((r) => r.id === curr.id) ?? curr : null));
+      setVerifyBill((curr) => (curr ? rows.find((r) => r.id === curr.id) ?? curr : null));
     } catch (err) {
       setErrorMsg(friendlyErr(err));
     } finally {
@@ -258,7 +271,8 @@ export function BillsPage({
         .eq('id', billId)
         .single();
       if (res.data) {
-        setSelectedBill(res.data);
+        setSelectedBill((curr) => (curr?.id === billId ? res.data! : curr));
+        setVerifyBill((curr) => (curr?.id === billId ? res.data! : curr));
         setBills((prev) => prev.map((b) => (b.id === billId ? res.data! : b)));
       }
       onDataChanged();
@@ -376,6 +390,58 @@ export function BillsPage({
       await reloadSelectedBill(selectedBill.id);
     } catch (err) {
       setDetailError(friendlyErr(err));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleQuickVerifyPayment = async (billId: number, p: Payment) => {
+    setBusyAction(`verify-${p.id}`);
+    setVerifyError(null);
+    try {
+      const res = await api.bills.verifyPayment(p.id);
+      if (res.error) {
+        setVerifyError(friendlyErr(res.error));
+        return;
+      }
+      const hasMorePending = (verifyBill?.payments || []).some(
+        (x) => x.id !== p.id && isPaymentPending(x),
+      );
+      await reloadSelectedBill(billId);
+      if (!hasMorePending) {
+        setVerifyBill(null);
+      }
+    } catch (err) {
+      setVerifyError(friendlyErr(err));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleQuickRejectPayment = async (billId: number, p: Payment) => {
+    const reason = verifyRejectReason.trim();
+    if (!reason) {
+      setVerifyError('กรุณาระบุเหตุผลที่ปฏิเสธยอดโอน');
+      return;
+    }
+    setBusyAction(`reject-${p.id}`);
+    setVerifyError(null);
+    try {
+      const res = await api.bills.rejectPayment(p.id, reason);
+      if (res.error) {
+        setVerifyError(friendlyErr(res.error));
+        return;
+      }
+      setVerifyRejectPayId(null);
+      const hasMorePending = (verifyBill?.payments || []).some(
+        (x) => x.id !== p.id && isPaymentPending(x),
+      );
+      await reloadSelectedBill(billId);
+      if (!hasMorePending) {
+        setVerifyBill(null);
+      }
+    } catch (err) {
+      setVerifyError(friendlyErr(err));
     } finally {
       setBusyAction(null);
     }
@@ -805,7 +871,24 @@ export function BillsPage({
                       className="text-right align-top"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                        {b.status !== 'void' && split.pendingTransfer > 0.004 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setVerifyBill(b);
+                              setVerifyError(null);
+                              setVerifyRejectPayId(null);
+                              setVerifyRejectReason('ไม่พบยอดเงินเข้าบัญชี');
+                            }}
+                            title="ตรวจสอบและยืนยันเงินโอน"
+                            className="saas-btn-secondary min-h-[44px] whitespace-nowrap border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                          >
+                            <CheckCircle2 className="h-4 w-4 text-amber-600" />
+                            ตรวจโอน
+                          </button>
+                        )}
                         {b.status !== 'void' && split.debt > 0.004 && (
                           <button
                             type="button"
@@ -1479,6 +1562,156 @@ export function BillsPage({
         danger
         loading={Boolean(approving) && busyAction === `decide-${approving?.id}`}
       />
+
+      {/* Quick Transfer Verification Modal */}
+      <Modal
+        open={Boolean(verifyBill)}
+        onClose={() => {
+          setVerifyBill(null);
+          setVerifyError(null);
+          setVerifyRejectPayId(null);
+        }}
+        size="md"
+        title={verifyBill ? `ตรวจเงินโอน · บิล ${receiptNumber(verifyBill)}` : 'ตรวจเงินโอน'}
+        subtitle={
+          verifyBill
+            ? `${verifyBill.snapshot?.plate || '–'} ${verifyBill.snapshot?.prov || ''} · ${(verifyBill.snapshot?.prefix || 'คุณ') + (verifyBill.snapshot?.name || '-')}`.trim()
+            : undefined
+        }
+        footer={
+          verifyBill ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = verifyBill;
+                  setVerifyBill(null);
+                  setSelectedBill(target);
+                }}
+                className="saas-btn-secondary min-h-[44px] text-xs"
+              >
+                <Eye className="h-4 w-4" />
+                ดูรายละเอียดบิลเต็ม
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVerifyBill(null);
+                  setVerifyError(null);
+                  setVerifyRejectPayId(null);
+                }}
+                className="saas-btn-secondary min-h-[44px]"
+              >
+                ปิด
+              </button>
+            </div>
+          ) : undefined
+        }
+      >
+        {verifyBill && (() => {
+          const pendingPayments = (verifyBill.payments || []).filter((p) => isPaymentPending(p));
+          return (
+            <div className="space-y-3">
+              {verifyError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{verifyError}</span>
+                </div>
+              )}
+
+              {pendingPayments.length === 0 ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-5 text-center text-sm font-medium text-emerald-800">
+                  ตรวจสอบเงินโอนของบิลนี้ครบทุกรายการแล้ว
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {pendingPayments.map((p) => {
+                    const isRejecting = verifyRejectPayId === p.id;
+                    const busy = busyAction === `verify-${p.id}` || busyAction === `reject-${p.id}`;
+                    return (
+                      <div
+                        key={p.id}
+                        className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-base font-bold tabular-nums text-slate-900">
+                                {money(p.amount)} บาท
+                              </span>
+                              <span className="saas-badge saas-badge-amber">{p.method}</span>
+                            </div>
+                            <div className="mt-1 text-xs text-slate-600">
+                              {formatDateTimeThai(p.paid_at)} · รับโดย {p.by_name || '-'}
+                            </div>
+                          </div>
+
+                          {!isRejecting && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleQuickVerifyPayment(verifyBill.id, p)}
+                                className="saas-btn-success min-h-[44px] px-3.5 text-xs"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                {busyAction === `verify-${p.id}` ? 'กำลังยืนยัน...' : 'ยืนยันเงินเข้า'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => {
+                                  setVerifyRejectPayId(p.id);
+                                  setVerifyRejectReason('ไม่พบยอดเงินเข้าบัญชี');
+                                }}
+                                className="saas-btn-secondary min-h-[44px] border-rose-200 px-3 text-xs text-rose-600 hover:bg-rose-50"
+                              >
+                                <XCircle className="h-4 w-4" />
+                                ไม่พบยอด
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {isRejecting && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-amber-200/80 pt-3">
+                            <input
+                              type="text"
+                              value={verifyRejectReason}
+                              onChange={(e) => setVerifyRejectReason(e.target.value)}
+                              placeholder="ระบุเหตุผลที่ปฏิเสธ"
+                              className="saas-input min-w-[180px] flex-1"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setVerifyRejectPayId(null)}
+                              className="saas-btn-secondary min-h-[44px] px-3 text-xs"
+                            >
+                              ยกเลิก
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleQuickRejectPayment(verifyBill.id, p)}
+                              className="saas-btn-danger min-h-[44px] px-3 text-xs"
+                            >
+                              {busyAction === `reject-${p.id}` ? 'กำลังบันทึก...' : 'ยืนยันปฏิเสธ'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </Modal>
 
       {/* Receipt Print Modal */}
       <ReceiptPrintModal

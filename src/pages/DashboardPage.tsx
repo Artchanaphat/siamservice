@@ -273,12 +273,26 @@ export function DashboardPage({
   }, [branches]);
 
   type Go = Parameters<DashboardPageProps['onNavigate']>[1];
-  const pendingRows: Array<{ label: string; sub: string; count: number; unit: string; page: NavPage; go?: Go }> = [
+  const pendingRows: Array<{
+    label: string;
+    sub: string;
+    count: number;
+    unit: string;
+    badgeClass: string;
+    page: NavPage;
+    go?: Go;
+  }> = [
     {
       label: 'นัดรับเอกสารวันนี้',
       sub: stats.pickLateCount ? `เลยนัดแล้ว ${stats.pickLateCount} รายการ` : '',
       count: stats.pickDueCount ?? 0,
       unit: 'รายการ',
+      badgeClass:
+        (stats.pickLateCount ?? 0) > 0
+          ? 'saas-badge-rose'
+          : (stats.pickDueCount ?? 0) > 0
+            ? 'saas-badge-sky'
+            : 'saas-badge-slate',
       page: 'track',
       go: { trackFilter: 'pick' },
     },
@@ -287,6 +301,7 @@ export function DashboardPage({
       sub: `รวม ${money(stats.pendingTransferAmt)} บาท`,
       count: stats.pendingTransferCount,
       unit: 'รายการ',
+      badgeClass: stats.pendingTransferCount > 0 ? 'saas-badge-amber' : 'saas-badge-slate',
       page: 'income',
       go: { billStatus: 'pending_transfer' },
     },
@@ -295,11 +310,27 @@ export function DashboardPage({
       sub: `ค้างรวม ${money(stats.openDebtAmt)} บาท`,
       count: stats.openDebtCount,
       unit: 'บิล',
+      badgeClass: stats.openDebtCount > 0 ? 'saas-badge-amber' : 'saas-badge-slate',
       page: 'income',
       go: { billStatus: 'open' },
     },
-    { label: 'งานขนส่งที่ยังไม่เสร็จ', sub: '', count: stats.dltPendingCount, unit: 'คัน', page: 'dlt' },
-    { label: 'งานครบแล้ว รอส่งมอบลูกค้า', sub: '', count: stats.deliverCount ?? 0, unit: 'คัน', page: 'track', go: { trackFilter: 'deliver' } },
+    {
+      label: 'งานขนส่งที่ยังไม่เสร็จ',
+      sub: '',
+      count: stats.dltPendingCount,
+      unit: 'คัน',
+      badgeClass: stats.dltPendingCount > 0 ? 'saas-badge-sky' : 'saas-badge-slate',
+      page: 'dlt',
+    },
+    {
+      label: 'งานครบแล้ว รอส่งมอบลูกค้า',
+      sub: '',
+      count: stats.deliverCount ?? 0,
+      unit: 'คัน',
+      badgeClass: (stats.deliverCount ?? 0) > 0 ? 'saas-badge-sky' : 'saas-badge-slate',
+      page: 'track',
+      go: { trackFilter: 'deliver' },
+    },
   ];
 
   const loading = refreshing && !hasData;
@@ -379,7 +410,7 @@ export function DashboardPage({
                 key={row.label}
                 type="button"
                 onClick={() => onNavigate(row.page, row.go)}
-                className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-2 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 px-5 py-2 text-left transition-colors hover:bg-slate-50 active:bg-slate-100 sm:min-h-[56px]"
               >
                 <span className="min-w-0 text-slate-700">
                   {row.label}
@@ -388,7 +419,7 @@ export function DashboardPage({
                   )}
                 </span>
                 <span className="flex shrink-0 items-center gap-2 tabular-nums">
-                  <span className={row.count > 0 ? 'text-lg font-semibold text-slate-900' : 'text-slate-500'}>
+                  <span className={`saas-badge ${loading ? 'saas-badge-slate' : row.badgeClass}`}>
                     {loading ? '…' : row.count > 0 ? `${row.count} ${row.unit}` : 'ไม่มี'}
                   </span>
                   <ArrowRight className="h-4 w-4 text-slate-400" />

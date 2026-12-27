@@ -179,6 +179,11 @@ export function NewBillPage({
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  // Direct plate autocomplete on #nb-plate
+  const [plateResults, setPlateResults] = useState<SearchResultItem[]>([]);
+  const [plateSearching, setPlateSearching] = useState(false);
+  const [plateOpen, setPlateOpen] = useState(false);
+
   // Linked IDs
   const [customerId, setCustomerId] = useState<number | null>(null);
   const [queueId, setQueueId] = useState<number | null>(null);
@@ -218,10 +223,11 @@ export function NewBillPage({
   const [showMore, setShowMore] = useState(false);
   const [mobileSummaryExpanded, setMobileSummaryExpanded] = useState(false);
 
-  // Service toggles
-  const [wantTax, setWantTax] = useState(true);
-  const [wantInsp, setWantInsp] = useState<boolean | null>(null);
-  const [wantPrb, setWantPrb] = useState(true);
+  // Service toggles — เริ่มแบบยังไม่เลือกงาน พนักงานกดเลือกงานในข้อ 1 ก่อน
+  const [jobPicked, setJobPicked] = useState(false);
+  const [wantTax, setWantTax] = useState(false);
+  const [wantInsp, setWantInsp] = useState<boolean | null>(false);
+  const [wantPrb, setWantPrb] = useState(false);
   /** กด "งานอื่น / เลือกเอง" ไว้ ให้ติ๊กบริการเองทีละอย่าง */
   const [customJob, setCustomJob] = useState(false);
 
@@ -398,6 +404,7 @@ export function NewBillPage({
     if (prefill.queueId) {
       setQueueId(prefill.queueId);
       setMode('insp');
+      setJobPicked(true);
     }
     setOverrides(new Set());
   }, [prefill]);
@@ -480,6 +487,59 @@ export function NewBillPage({
     };
   }, [searchText]);
 
+  // Debounced plate autocomplete directly on #nb-plate
+  useEffect(() => {
+    const q = plate.trim();
+    if (!plateOpen || q.length < 2) {
+      setPlateResults([]);
+      setPlateSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setPlateSearching(true);
+      try {
+        const pattern = `*${q}*`;
+        const vehRes = await api
+          .from<Vehicle>('vehicles')
+          .select('*,customers(*)')
+          .or(`plate.ilike.${pattern}`)
+          .order('updated_at', { ascending: false })
+          .limit(6);
+
+        if (cancelled) return;
+
+        const list: SearchResultItem[] = (vehRes.data || []).map((v) => {
+          const c = v.customers ?? null;
+          return {
+            key: `pv-${v.id}`,
+            vehicle: v,
+            customer: c,
+            label: `${v.plate} ${v.province || ''}`.trim(),
+            sublabel: [
+              carTypeLabel(v.car_type),
+              c ? `${c.prefix || 'คุณ'}${c.first_name} ${c.last_name || ''}`.trim() : null,
+              c?.tel || null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          };
+        });
+        setPlateResults(list);
+      } catch {
+        if (!cancelled) setPlateResults([]);
+      } finally {
+        if (!cancelled) setPlateSearching(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [plate, plateOpen]);
+
   // ทะเบียนนี้เปิดบิลวันนี้ไปแล้วหรือยัง (กันเปิดบิลซ้ำ)
   const [sameDayBills, setSameDayBills] = useState<Array<{ bill_no: string | null; total: number }>>([]);
   useEffect(() => {
@@ -552,6 +612,8 @@ export function NewBillPage({
     }
     setSearchText('');
     setSearchOpen(false);
+    setPlateOpen(false);
+    setPlateResults([]);
     setErrorMsg(null);
   };
 
@@ -718,9 +780,11 @@ export function NewBillPage({
     setTel('');
     setIdCard('');
     setAddress('');
-    setWantTax(true);
-    setWantInsp(null);
-    setWantPrb(true);
+    setMode('full');
+    setJobPicked(false);
+    setWantTax(false);
+    setWantInsp(false);
+    setWantPrb(false);
     setCustomJob(false);
     setShowMore(false);
     setOverrides(new Set());
@@ -744,6 +808,8 @@ export function NewBillPage({
     setPayLater(false);
     setPayAmounts({ cash: '', transfer: '', card: '' });
     setShowQr(false);
+    setPlateOpen(false);
+    setPlateResults([]);
     setErrorMsg(null);
     idempotencyKeyRef.current = createIdempotencyKey();
   }, [settings.pick_days]);
@@ -756,6 +822,21 @@ export function NewBillPage({
     setClearArmed(false);
     if (prefill) onClearPrefill();
     resetForm();
+  };
+
+  const jumpToField = (fieldId: string) => {
+    const el = document.getElementById(fieldId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const target =
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLSelectElement ||
+      el instanceof HTMLTextAreaElement ||
+      el instanceof HTMLButtonElement ||
+      el.hasAttribute('tabindex')
+        ? el
+        : (el.querySelector<HTMLElement>('input, select, button') ?? el);
+    target.focus({ preventScroll: true });
   };
 
   const failAt = (msg: string, fieldId: string) => {
@@ -785,11 +866,80 @@ export function NewBillPage({
     ...new Set([...(prbCoHint ? [prbCoHint] : []), ...Object.keys(settings.comm?.co || {}), ...COMMON_PRB_COMPANIES]),
   ].slice(0, 6);
 
+  const satangAmt = summary.total > 0 ? round2(summary.total - Math.floor(summary.total)) : 0;
+  const canRoundDown = satangAmt > 0.004;
+  const handleRoundDown = () => {
+    if (!canRoundDown) return;
+    const nextDisc = round2(numVal(discountAmt) + satangAmt);
+    setDiscountAmt(nextDisc.toFixed(2));
+  };
+
+  const nextMissing = useMemo<{ label: string; fieldId: string } | null>(() => {
+    if (!jobPicked && summary.total <= 0) {
+      return { label: 'ยังขาด: เลือกงานในข้อ 1', fieldId: 'nb-job' };
+    }
+    if (!plate.trim()) {
+      return { label: 'ยังขาด: ทะเบียนรถ', fieldId: 'nb-plate' };
+    }
+    if (!firstName.trim()) {
+      return { label: 'ยังขาด: ชื่อลูกค้า', fieldId: 'nb-name' };
+    }
+    if (taxMissing) {
+      const targetId = missingForTax.includes(sizeLabel)
+        ? 'nb-size'
+        : missingForTax.includes('วันจดทะเบียน')
+          ? 'nb-regdate'
+          : missingForTax.includes('วันสิ้นอายุภาษีเดิม')
+            ? 'nb-taxexp'
+            : 'nb-tax';
+      return {
+        label: missingForTax.length ? `ยังขาด: ${missingForTax[0]}` : 'ยังขาด: ค่าภาษีรถ',
+        fieldId: targetId,
+      };
+    }
+    if (prbCoMissing) {
+      return { label: 'ยังขาด: บริษัท พ.ร.บ.', fieldId: 'nb-prbco' };
+    }
+    if (selectedMethods.size === 0 && !payLater) {
+      return { label: 'ยังขาด: วิธีรับชำระเงิน', fieldId: 'nb-pay' };
+    }
+    return null;
+  }, [
+    jobPicked,
+    summary.total,
+    plate,
+    firstName,
+    taxMissing,
+    missingForTax,
+    sizeLabel,
+    prbCoMissing,
+    selectedMethods.size,
+    payLater,
+  ]);
+
+  const mobilePayStatus = useMemo<{ text: string; tone: string } | null>(() => {
+    if (summary.total <= 0) return null;
+    if (payLater) {
+      return { text: 'ค้างชำระ', tone: 'border-amber-200 bg-amber-50 text-amber-800' };
+    }
+    if (selectedMethods.size === 0) {
+      return { text: 'ยังไม่เลือกจ่าย', tone: 'border-slate-200 bg-slate-100 text-slate-600' };
+    }
+    if (remainingPay > 0.004) {
+      return { text: 'ค้างชำระ', tone: 'border-amber-200 bg-amber-50 text-amber-800' };
+    }
+    return { text: 'รับครบ', tone: 'border-emerald-200 bg-emerald-50 text-emerald-700' };
+  }, [summary.total, payLater, selectedMethods.size, remainingPay]);
+
   const handleSaveBill = async () => {
     setErrorMsg(null);
 
     if (!branch?.id) {
       setErrorMsg('กรุณาเลือกสาขาก่อนเปิดบิล');
+      return;
+    }
+    if (!jobPicked && summary.total <= 0) {
+      failAt('กรุณาเลือกงานในข้อ 1 ก่อนบันทึกบิล', 'nb-job');
       return;
     }
     if (!plate.trim()) {
@@ -967,7 +1117,8 @@ export function NewBillPage({
   };
 
   // 1-click quick service presets (never wipe plate, province, customer name, or phone)
-  const activePreset = useMemo<JobId>(() => {
+  const activePreset = useMemo<JobId | null>(() => {
+    if (!jobPicked) return null;
     if (mode === 'insp') return isMotoType(carType) ? 'insp_moto' : 'insp_car';
     if (customJob) return 'custom';
     // ยังไม่ได้ระบุว่าตรวจหรือไม่ ใช้ผลที่ระบบคิดจากอายุรถ ให้ปุ่มตรงกับยอดเสมอ
@@ -976,9 +1127,10 @@ export function NewBillPage({
     // ไม่ซื้อ พ.ร.บ.: ตรวจ + ภาษี
     if (wantTax && !wantPrb && (wantInsp ?? taxBreakdown.insp > 0)) return 'tax_insp';
     return 'custom';
-  }, [mode, carType, customJob, wantTax, wantPrb, wantInsp, taxBreakdown.insp]);
+  }, [jobPicked, mode, carType, customJob, wantTax, wantPrb, wantInsp, taxBreakdown.insp]);
 
   const applyPreset = (preset: JobId) => {
+    setJobPicked(true);
     if (preset === activePreset) {
       if (preset === 'full_all' || preset === 'tax_insp') setWantInsp(true);
       return;
@@ -994,9 +1146,15 @@ export function NewBillPage({
       if (!isMotoType(carType)) setCarType('moto');
     } else {
       setMode('full');
+      const isTaxJob = preset === 'full_all' || preset === 'tax_prb' || preset === 'tax_insp';
       setWantPrb(preset !== 'custom' && preset !== 'tax_insp');
-      setWantTax(preset === 'full_all' || preset === 'tax_prb' || preset === 'tax_insp');
+      setWantTax(isTaxJob);
       setWantInsp(preset === 'full_all' || preset === 'tax_insp');
+      if (preset === 'prb_only') {
+        setPickDate('');
+      } else if (isTaxJob) {
+        setPickDate((prev) => prev || defaultPickDate(settings.pick_days || 3));
+      }
     }
     setOverrides(new Set());
   };
@@ -1010,8 +1168,11 @@ export function NewBillPage({
   const needRegDate = wantTax || wantInsp !== false;
 
   // งานโอน ประกัน และรายการอื่น: ซ่อนไว้จนกว่าจะกดหรือมียอดอยู่แล้ว
-  const hasMoreValues = [
+  const hasTransferFees = [
     transferFee, moveFee, colorChangeFee, transferInspFee, paperworkFee, stampDutyFee, serviceFee,
+  ].some((v) => numVal(v) > 0);
+  const showPickDateInline = mode === 'full' && (wantTax || hasTransferFees);
+  const hasMoreValues = hasTransferFees || [
     insFull, insDeposit, extra1Amt, extra2Amt, discountAmt,
   ].some((v) => numVal(v) > 0) || Boolean(note.trim());
   const moreOpen = showMore || hasMoreValues || activePreset === 'custom';
@@ -1054,7 +1215,7 @@ export function NewBillPage({
       )}
 
       {/* เลือกงาน: ช่องกรอกด้านล่างจะเหลือเฉพาะที่งานนั้นใช้ */}
-      <fieldset className="saas-card mb-3 p-4">
+      <fieldset id="nb-job" tabIndex={-1} className="saas-card mb-3 p-4 outline-none">
         <legend className="sr-only">เลือกงาน</legend>
         <div aria-hidden="true" className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-slate-900">
           <span className="saas-step-badge">1</span>
@@ -1107,8 +1268,8 @@ export function NewBillPage({
 
             <div className="p-4 sm:p-5">
               {/* ลูกค้าเดิม: เลือกแล้วเติมช่องด้านล่างให้ครบ */}
-              <div className="relative mb-4 border-b border-slate-100 pb-4">
-                <label htmlFor="nb-find" className="saas-label">เคยมาแล้ว ค้นหาได้เลย</label>
+              <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
+                <label htmlFor="nb-find" className="saas-label text-sky-900">เคยมาแล้ว ค้นหาได้เลย</label>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
@@ -1122,7 +1283,7 @@ export function NewBillPage({
                       setSearchOpen(true);
                     }}
                     placeholder="พิมพ์ทะเบียน ชื่อ หรือเบอร์โทร"
-                    className="saas-input pl-10 pr-10"
+                    className="saas-input bg-white pl-10 pr-10"
                   />
                   {searchText && (
                     <button
@@ -1137,46 +1298,46 @@ export function NewBillPage({
                       <X className="h-4 w-4" />
                     </button>
                   )}
-                </div>
 
-                {searchOpen && searchText.trim().length >= 2 && (
-                  <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
-                    {searching ? (
-                      <div className="px-4 py-3 text-xs text-slate-400">กำลังค้นหา...</div>
-                    ) : searchResults.length === 0 ? (
-                      <div className="px-4 py-3 text-xs text-slate-500">
-                        ไม่พบข้อมูลเดิม — สามารถกรอกข้อมูลลูกค้า/รถใหม่ด้านล่างได้เลย
-                      </div>
-                    ) : (
-                      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                        {searchResults.map((item) => (
-                          <button
-                            key={item.key}
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              applySearchPick(item);
-                            }}
-                            className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50/70"
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-semibold text-slate-900">
-                                {item.label}
+                  {searchOpen && searchText.trim().length >= 2 && (
+                    <div className="absolute left-0 z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
+                      {searching ? (
+                        <div className="px-4 py-3 text-xs text-slate-400">กำลังค้นหา...</div>
+                      ) : searchResults.length === 0 ? (
+                        <div className="px-4 py-3 text-xs text-slate-500">
+                          ไม่พบข้อมูลเดิม — สามารถกรอกข้อมูลลูกค้า/รถใหม่ด้านล่างได้เลย
+                        </div>
+                      ) : (
+                        <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                          {searchResults.map((item) => (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applySearchPick(item);
+                              }}
+                              className="flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-sky-50/70"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-slate-900">
+                                  {item.label}
+                                </div>
+                                <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
                               </div>
-                              <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
-                            </div>
-                            <span className="saas-badge saas-badge-sky shrink-0">เลือกใช้</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+                              <span className="saas-badge saas-badge-sky shrink-0">เลือกใช้</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 sm:gap-3.5 2xl:grid-cols-4">
-                <div>
-                  <label className="saas-label">
+                <div className="relative">
+                  <label htmlFor="nb-plate" className="saas-label">
                     ทะเบียนรถ <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -1184,10 +1345,44 @@ export function NewBillPage({
                     type="text"
                     autoComplete="off"
                     value={plate}
-                    onChange={(e) => setPlate(e.target.value)}
-                    placeholder="เช่น กข 1234"
+                    onFocus={() => setPlateOpen(true)}
+                    onBlur={() => window.setTimeout(() => setPlateOpen(false), 180)}
+                    onChange={(e) => {
+                      setPlate(e.target.value);
+                      setPlateOpen(true);
+                    }}
+                    placeholder=""
                     className="saas-input font-semibold"
                   />
+                  {plateOpen && plate.trim().length >= 2 && (plateSearching || plateResults.length > 0) && (
+                    <div className="absolute left-0 z-30 mt-1 w-full min-w-[240px] max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-popover)]">
+                      {plateSearching ? (
+                        <div className="px-3.5 py-2.5 text-xs text-slate-400">กำลังค้นหาทะเบียน...</div>
+                      ) : (
+                        <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
+                          {plateResults.map((item) => (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applySearchPick(item);
+                              }}
+                              className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-sky-50/70"
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-slate-900">
+                                  {item.label}
+                                </div>
+                                <div className="truncate text-xs text-slate-500">{item.sublabel}</div>
+                              </div>
+                              <span className="saas-badge saas-badge-sky shrink-0">เลือก</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -1230,7 +1425,7 @@ export function NewBillPage({
                   <label className="saas-label">
                     ชื่อลูกค้า <span className="text-rose-500">*</span>
                   </label>
-                  <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
                     <select
                       aria-label="คำนำหน้า"
                       value={prefix}
@@ -1264,7 +1459,7 @@ export function NewBillPage({
                       onChange={(e) => setLastName(e.target.value)}
                       aria-label="นามสกุล"
                       placeholder="นามสกุล"
-                      className="saas-input"
+                      className="saas-input col-span-2 sm:col-span-1"
                     />
                   </div>
                 </div>
@@ -1275,7 +1470,7 @@ export function NewBillPage({
                     type="tel"
                     value={tel}
                     onChange={(e) => setTel(e.target.value)}
-                    placeholder="08x-xxx-xxxx"
+                    placeholder=""
                     className="saas-input"
                   />
                 </div>
@@ -1292,7 +1487,7 @@ export function NewBillPage({
                         inputMode="numeric"
                         value={cc}
                         onChange={(e) => setCc(e.target.value)}
-                        placeholder={sizeKind === 'moto' ? 'เช่น 125' : 'เช่น 1500'}
+                        placeholder=""
                         className="saas-input tabular-nums"
                       />
                     </div>
@@ -1307,21 +1502,21 @@ export function NewBillPage({
                         inputMode="numeric"
                         value={weightKg}
                         onChange={(e) => setWeightKg(e.target.value)}
-                        placeholder="เช่น 1650"
+                        placeholder=""
                         className="saas-input tabular-nums"
                       />
                     </div>
                   )}
 
                   {needRegDate && (
-                    <div className="col-span-2 sm:col-span-1">
+                    <div id="nb-regdate" className="col-span-2 sm:col-span-1">
                       <label className="saas-label">วันจดทะเบียน</label>
                       <ThaiDateInput value={regDate} onChange={setRegDate} clearable />
                     </div>
                   )}
 
                   {wantTax && (
-                    <div className="col-span-2 sm:col-span-1">
+                    <div id="nb-taxexp" className="col-span-2 sm:col-span-1">
                       <label className="saas-label">วันสิ้นอายุภาษีเดิม</label>
                       <ThaiDateInput value={taxExp} onChange={setTaxExp} clearable />
                     </div>
@@ -1353,7 +1548,7 @@ export function NewBillPage({
                         type="text"
                         value={brand}
                         onChange={(e) => setBrand(e.target.value)}
-                        placeholder="เช่น Toyota, Honda"
+                        placeholder=""
                         className="saas-input"
                       />
                     </div>
@@ -1363,7 +1558,7 @@ export function NewBillPage({
                         type="text"
                         value={model}
                         onChange={(e) => setModel(e.target.value)}
-                        placeholder="เช่น Revo, Click"
+                        placeholder=""
                         className="saas-input"
                       />
                     </div>
@@ -1373,7 +1568,7 @@ export function NewBillPage({
                         type="text"
                         value={color}
                         onChange={(e) => setColor(e.target.value)}
-                        placeholder="เช่น ขาว, เทา"
+                        placeholder=""
                         className="saas-input"
                       />
                     </div>
@@ -1442,7 +1637,11 @@ export function NewBillPage({
 
             <div className="p-4 sm:p-5">
 
-              {mode === 'insp' ? (
+              {!jobPicked && summary.total <= 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-6 text-center text-sm text-slate-600">
+                  กรุณาเลือกงานที่ลูกค้ามาทำในข้อ 1 ด้านบน เพื่อแสดงรายการค่าบริการและคำนวณยอด
+                </div>
+              ) : mode === 'insp' ? (
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
                     <label className="saas-label">ค่าตรวจสภาพ (บาท)</label>
@@ -1451,7 +1650,7 @@ export function NewBillPage({
                       inputMode="decimal"
                       value={inspAmt}
                       onChange={(e) => setManualField('insp', setInspAmt, e.target.value)}
-                      placeholder="200"
+                      placeholder=""
                       className="saas-input h-11 text-right text-base font-bold tabular-nums"
                     />
                   </div>
@@ -1461,7 +1660,7 @@ export function NewBillPage({
                       type="text"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
-                      placeholder="เช่น ตรวจสภาพอย่างเดียว"
+                      placeholder=""
                       className="saas-input h-11"
                     />
                   </div>
@@ -1539,9 +1738,25 @@ export function NewBillPage({
                   )}
 
                   {missingForTax.length > 0 && (
-                    <p className="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">
-                      กรอก{missingForTax.join(', ')} ในข้อ 2 แล้วระบบจะคิดยอดให้ถูกต้อง
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">
+                      <span>
+                        กรอก{missingForTax.join(', ')} ในข้อ 2 แล้วระบบจะคิดยอดให้ถูกต้อง
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetId = missingForTax.includes(sizeLabel)
+                            ? 'nb-size'
+                            : missingForTax.includes('วันจดทะเบียน')
+                              ? 'nb-regdate'
+                              : 'nb-taxexp';
+                          jumpToField(targetId);
+                        }}
+                        className="saas-btn-secondary min-h-[44px] shrink-0 border-sky-300 bg-white px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                      >
+                        ไปกรอก
+                      </button>
+                    </div>
                   )}
 
                   {/* Primary Fee Grid */}
@@ -1667,6 +1882,17 @@ export function NewBillPage({
                     </div>
                   )}
 
+                  {showPickDateInline && (
+                    <div className="border-t border-slate-100 pt-3">
+                      <PickDateButtons
+                        id="nb-pick-label"
+                        value={pickDate}
+                        onChange={setPickDate}
+                        defaultDays={settings.pick_days || 3}
+                      />
+                    </div>
+                  )}
+
                   {!moreOpen && (
                     <button
                       type="button"
@@ -1748,7 +1974,7 @@ export function NewBillPage({
                               type="text"
                               value={insCompany}
                               onChange={(e) => setInsCompany(e.target.value)}
-                              placeholder="เช่น วิริยะ, เมืองไทย"
+                              placeholder=""
                               className="saas-input"
                             />
                           </div>
@@ -1855,12 +2081,14 @@ export function NewBillPage({
                             </div>
                           </div>
 
-                          <PickDateButtons
-                            id="nb-pick-label"
-                            value={pickDate}
-                            onChange={setPickDate}
-                            defaultDays={settings.pick_days || 3}
-                          />
+                          {!showPickDateInline && (
+                            <PickDateButtons
+                              id="nb-pick-label"
+                              value={pickDate}
+                              onChange={setPickDate}
+                              defaultDays={settings.pick_days || 3}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
@@ -1952,7 +2180,7 @@ export function NewBillPage({
                           <button
                             type="button"
                             onClick={() => fillFullBalance(opt.key)}
-                            className="saas-btn-secondary px-3 text-xs font-semibold text-sky-700"
+                            className="saas-btn-secondary min-h-[44px] px-3 text-xs font-semibold text-sky-700"
                           >
                             เต็มยอด
                           </button>
@@ -1960,13 +2188,36 @@ export function NewBillPage({
                             <button
                               type="button"
                               onClick={() => setShowQr((s) => !s)}
-                              className="saas-btn-secondary border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                              className="saas-btn-secondary min-h-[44px] border-sky-200 bg-sky-50 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                             >
                               <QrCode className="h-3.5 w-3.5" />
-                              QR
+                              แสดง QR พร้อมเพย์
                             </button>
                           )}
                         </div>
+                        {opt.key === 'cash' && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => fillFullBalance('cash')}
+                              className="saas-btn-secondary min-h-[44px] px-3 text-xs font-semibold text-sky-700"
+                            >
+                              พอดี
+                            </button>
+                            {[500, 1000, 2000].map((amt) => (
+                              <button
+                                key={amt}
+                                type="button"
+                                onClick={() =>
+                                  setPayAmounts((prev) => ({ ...prev, cash: String(amt) }))
+                                }
+                                className="saas-btn-secondary min-h-[44px] px-3 text-xs font-semibold tabular-nums text-slate-700"
+                              >
+                                {amt.toLocaleString('en-US')}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {opt.key === 'transfer' && (
                           <p className="mt-1.5 text-xs text-amber-700">
                             ยอดโอนจะเข้าสถานะรอตรวจสอบ สามารถยืนยันเงินเข้าบัญชีได้ในหน้ารายการบิล
@@ -2044,7 +2295,9 @@ export function NewBillPage({
             <div className="p-4 sm:p-5">
               {summary.displayLines.length === 0 ? (
                 <div className="py-6 text-center text-xs text-slate-400">
-                  กรอกข้อมูลรถหรือเลือกรายการบริการเพื่อคำนวณยอด
+                  {jobPicked
+                    ? 'กรอกข้อมูลรถหรือเลือกรายการบริการเพื่อคำนวณยอด'
+                    : 'เลือกงานในข้อ 1 ด้านบนเพื่อเริ่มคำนวณยอด'}
                 </div>
               ) : (
                 <div
@@ -2076,18 +2329,14 @@ export function NewBillPage({
                     {money(summary.total)} ฿
                   </span>
                 </div>
-                {summary.total > 0 && round2(summary.total - Math.floor(summary.total)) > 0.004 && (
+                {canRoundDown && (
                   <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => {
-                        const satang = round2(summary.total - Math.floor(summary.total));
-                        const nextDisc = round2(numVal(discountAmt) + satang);
-                        setDiscountAmt(nextDisc.toFixed(2));
-                      }}
-                      className="inline-flex items-center gap-1 rounded-md border border-sky-600/25 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-100 active:scale-[0.98]"
+                      onClick={handleRoundDown}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-sky-600/25 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-100 active:scale-[0.98]"
                     >
-                      ปัดเศษลง (-{round2(summary.total - Math.floor(summary.total)).toFixed(2)} ฿)
+                      ปัดเศษลง (-{satangAmt.toFixed(2)} ฿)
                     </button>
                   </div>
                 )}
@@ -2118,6 +2367,17 @@ export function NewBillPage({
               )}
 
               <div className="mt-4 space-y-2">
+                {!submitting && nextMissing && (
+                  <button
+                    type="button"
+                    onClick={() => jumpToField(nextMissing.fieldId)}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-left text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100/80"
+                  >
+                    <span className="truncate">{nextMissing.label}</span>
+                    <span className="shrink-0 text-amber-700 underline">ไปกรอก</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   disabled={submitting || summary.total <= 0}
@@ -2142,7 +2402,7 @@ export function NewBillPage({
                     type="button"
                     disabled={submitting}
                     onClick={() => onNavigate('income')}
-                    className="saas-btn-secondary min-h-[40px] flex-1 text-xs"
+                    className="saas-btn-secondary min-h-[44px] flex-1 text-xs"
                   >
                     ดูรายการบิล
                   </button>
@@ -2156,7 +2416,7 @@ export function NewBillPage({
       {/* Tablet / Mobile Collapsible Sticky Bottom Summary Bar (<lg) */}
       <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 shadow-2xl backdrop-blur lg:hidden">
         {mobileSummaryExpanded && (
-          <div className="max-h-56 overflow-y-auto border-b border-slate-100 px-4 py-3 text-xs">
+          <div className="max-h-64 overflow-y-auto border-b border-slate-100 px-4 py-3 text-xs">
             <div className="mb-2 font-semibold text-slate-700">
               รายละเอียด ({summary.items.length} รายการ)
             </div>
@@ -2174,6 +2434,26 @@ export function NewBillPage({
                 ))}
               </div>
             )}
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+              {canRoundDown && (
+                <button
+                  type="button"
+                  onClick={handleRoundDown}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg border border-sky-600/25 bg-sky-50 px-3 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-100 active:scale-[0.98]"
+                >
+                  ปัดเศษลง (-{satangAmt.toFixed(2)} ฿)
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={clearForm}
+                onBlur={() => setClearArmed(false)}
+                className={`saas-btn-secondary min-h-[44px] flex-1 text-xs ${clearArmed ? 'border-rose-300 text-rose-700' : ''}`}
+              >
+                {clearArmed ? 'กดอีกครั้งเพื่อล้าง' : 'ล้างฟอร์ม'}
+              </button>
+            </div>
           </div>
         )}
 
@@ -2197,9 +2477,18 @@ export function NewBillPage({
                 <ChevronUp className="h-3.5 w-3.5" />
               )}
             </span>
-            <span className="text-xl font-bold tracking-tight text-sky-700 tabular-nums">
-              {money(summary.total)} ฿
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xl font-bold tracking-tight text-sky-700 tabular-nums">
+                {money(summary.total)} ฿
+              </span>
+              {mobilePayStatus && (
+                <span
+                  className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${mobilePayStatus.tone}`}
+                >
+                  {mobilePayStatus.text}
+                </span>
+              )}
+            </div>
           </button>
 
           <button
