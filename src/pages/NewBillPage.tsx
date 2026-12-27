@@ -49,7 +49,7 @@ import {
   round2,
   toIsoDate,
 } from '../lib/format.ts';
-import { splitTitle } from '../lib/name.ts';
+import { COMMON_PREFIXES, splitTitle } from '../lib/name.ts';
 import { bkkDayRange } from '../lib/queries.ts';
 import { buildPayments, followDue } from '../lib/pay.ts';
 import { calculateTaxBreakdown, recalcBillSummary } from '../lib/tax.ts';
@@ -240,6 +240,7 @@ export function NewBillPage({
   // Customer fields
   const [prefix, setPrefix] = useState('คุณ');
   const [prefixOpen, setPrefixOpen] = useState(false);
+  const [prefixTyped, setPrefixTyped] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [tel, setTel] = useState('');
@@ -1598,24 +1599,50 @@ export function NewBillPage({
                   </label>
                   <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
                     <div className="relative">
-                      <button
-                        type="button"
-                        aria-label="คำนำหน้า"
-                        aria-haspopup="listbox"
+                      <input
+                        type="text"
+                        role="combobox"
+                        aria-label="คำนำหน้าหรือยศ"
                         aria-expanded={prefixOpen}
-                        onClick={() => setPrefixOpen((o) => !o)}
-                        onBlur={() => window.setTimeout(() => setPrefixOpen(false), 150)}
-                        className="saas-input flex w-full items-center justify-between gap-1 pr-2.5 text-left"
-                      >
-                        <span className="truncate">{prefix}</span>
-                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
-                      </button>
+                        aria-autocomplete="list"
+                        autoComplete="off"
+                        value={prefix}
+                        onFocus={() => {
+                          setPrefixOpen(true);
+                          setPrefixTyped(false);
+                        }}
+                        onClick={() => {
+                          if (!prefixOpen) {
+                            setPrefixOpen(true);
+                            setPrefixTyped(false);
+                          }
+                        }}
+                        onBlur={() => {
+                          window.setTimeout(() => {
+                            setPrefixOpen(false);
+                            setPrefixTyped(false);
+                          }, 150);
+                        }}
+                        onChange={(e) => {
+                          setPrefix(e.target.value);
+                          setPrefixTyped(true);
+                          setPrefixOpen(true);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setPrefixOpen(false);
+                        }}
+                        className="saas-input pr-7"
+                      />
+                      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       {prefixOpen && (
                         <ul
                           role="listbox"
-                          className="absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                          className="absolute left-0 top-full z-50 mt-1 max-h-60 min-w-[8.5rem] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
                         >
-                          {(['คุณ', 'นาย', 'นาง', 'น.ส.', 'หจก.', 'บจก.'] as const).map((p) => (
+                          {(prefixTyped && prefix.trim()
+                            ? COMMON_PREFIXES.filter((p) => p.includes(prefix.trim()))
+                            : COMMON_PREFIXES
+                          ).map((p) => (
                             <li
                               key={p}
                               role="option"
@@ -1624,6 +1651,7 @@ export function NewBillPage({
                                 e.preventDefault();
                                 setPrefix(p);
                                 setPrefixOpen(false);
+                                setPrefixTyped(false);
                               }}
                               className={`flex min-h-[44px] cursor-pointer items-center px-3 text-sm ${
                                 prefix === p ? 'bg-sky-50 font-semibold text-sky-800' : 'text-slate-800 hover:bg-slate-50'

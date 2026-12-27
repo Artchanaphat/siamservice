@@ -21,3 +21,12 @@ test('ชื่อจริงที่ขึ้นต้นคล้ายค�
 test('เลือกคำนำหน้าเองแล้ว ไม่แก้ทับ', () => {
   assert.deepEqual(splitTitle('นาย', 'นางนวล'), { prefix: 'นาย', name: 'นางนวล' });
 });
+
+test('พิมพ์ยศทหาร ตำรวจ แพทย์ หรือคำนำหน้าอื่นในช่องชื่อ ต้องแยกไปช่องคำนำหน้าได้', () => {
+  assert.deepEqual(splitTitle('คุณ', 'พ.ต.ท. สมชาย'), { prefix: 'พ.ต.ท.', name: 'สมชาย' });
+  assert.deepEqual(splitTitle('คุณ', 'ด.ต.อาหมัด'), { prefix: 'ด.ต.', name: 'อาหมัด' });
+  assert.deepEqual(splitTitle('คุณ', 'จ.ส.อ. ประเสริฐ'), { prefix: 'จ.ส.อ.', name: 'ประเสริฐ' });
+  assert.deepEqual(splitTitle('คุณ', 'ว่าที่ ร.ต. กิตติ'), { prefix: 'ว่าที่ ร.ต.', name: 'กิตติ' });
+  assert.deepEqual(splitTitle('คุณ', 'นพ. สมศักดิ์'), { prefix: 'นพ.', name: 'สมศักดิ์' });
+  assert.deepEqual(splitTitle('คุณ', 'พระ สมปอง'), { prefix: 'พระ', name: 'สมปอง' });
+});
