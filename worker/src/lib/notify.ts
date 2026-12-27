@@ -109,8 +109,8 @@ export async function dailyText(env: Env, day?: string): Promise<string> {
     const bill = await one(env, `select count(*) n,coalesce(sum(total-refund_total),0) s from bills where branch_id=? and status<>'void' and bill_at>=? and bill_at<?`, B, t0, t1);
     const veh = (
       await env.DB.prepare(
-        `select k,max(moto) moto from (select coalesce(json_extract(snapshot,'$.plate'),'')||'|'||coalesce(json_extract(snapshot,'$.prov'),'') k,max(instr(coalesce(json_extract(snapshot,'$.type'),''),'จักรยานยนต์')>0) moto from bills where branch_id=?1 and status<>'void' and bill_at>=?2 and bill_at<?3 group by 1
-        union all select plate||'|'||province,max(car_type in ('รย.12','รย.17')) from insp_queue q where branch_id=?1 and created_at>=?2 and created_at<?3 and billed=0
+        `select k,max(moto) moto from (select coalesce(json_extract(bi.snapshot,'$.plate'),'')||'|'||coalesce(json_extract(bi.snapshot,'$.prov'),'') k,max(instr(coalesce(json_extract(bi.snapshot,'$.type'),''),'จักรยานยนต์')>0 or instr(coalesce(json_extract(bi.snapshot,'$.type'),''),'จยย')>0 or instr(coalesce(json_extract(bi.snapshot,'$.ctype'),''),'moto')>0 or instr(coalesce(v.car_type,''),'moto')>0) moto from bills bi left join vehicles v on v.id=bi.vehicle_id where bi.branch_id=?1 and bi.status<>'void' and bi.bill_at>=?2 and bi.bill_at<?3 group by 1
+        union all select plate||'|'||province,max(car_type in ('รย.12','รย.17') or instr(car_type,'moto')>0) from insp_queue q where branch_id=?1 and created_at>=?2 and created_at<?3 and billed=0
         and not exists (select 1 from bills x where x.branch_id=?1 and x.bill_at>=?2 and x.bill_at<?3 and json_extract(x.snapshot,'$.plate')=q.plate and json_extract(x.snapshot,'$.prov')=q.province) group by 1) group by k`,
       )
         .bind(B, t0, t1)
@@ -120,7 +120,7 @@ export async function dailyText(env: Env, day?: string): Promise<string> {
     const moto = veh.length - car;
     const pay = await one(
       env,
-      `select coalesce(sum(case when instr(m,'สด')>0 then a end),0) cash,coalesce(sum(case when instr(m,'สด')=0 and instr(m,'โอน')>0 then a end),0) tr,coalesce(sum(case when instr(m,'สด')=0 and instr(m,'โอน')=0 then a end),0) oth
+      `select coalesce(sum(case when instr(m,'สด')>0 then a end),0) cash,coalesce(sum(case when instr(m,'สด')=0 and instr(m,'โอน')>0 then a end),0) tr,coalesce(sum(case when instr(m,'สด')=0 and instr(m,'โอน')=0 and instr(m,'บัตร')>0 then a end),0) card,coalesce(sum(case when instr(m,'สด')=0 and instr(m,'โอน')=0 and instr(m,'บัตร')=0 then a end),0) oth
       from (select coalesce(method,'') m,case when kind='refund' then -amount else amount end a from payments where branch_id=? and paid_at>=? and paid_at<? and rejected=0 and (verified=1 or kind='refund'))`,
       B, t0, t1,
     );
@@ -175,10 +175,11 @@ export async function dailyText(env: Env, day?: string): Promise<string> {
       const f = s === 'received' ? x.bill_at : s === 'submitted' ? x.submitted_at || x.bill_at : x.plate_at || x.bill_at;
       return Date.now() - new Date(f).getTime() > (s === 'received' ? lr : s === 'submitted' ? ls : lp) * 864e5;
     }).length;
-    const recv = pay.cash + pay.tr + pay.oth;
+    const recv = pay.cash + pay.tr + pay.card + pay.oth;
     txt +=
       `\n\n🏢 ${b.name}\n• รถเข้าวันนี้ ${car + moto} คัน (รถยนต์ ${car} / มอเตอร์ไซค์ ${moto})\n• บิลวันนี้ ${bill.n} ใบ ยอด ${money(bill.s)} บาท` +
       `\n• รับเงิน (ตรวจแล้ว): สด ${money(pay.cash)} / โอน ${money(pay.tr)}` +
+      (pay.card ? ` / บัตร ${money(pay.card)}` : '') +
       (pay.oth ? ` / อื่นๆ ${money(pay.oth)}` : '') +
       `\n• รวมรับ ${money(recv)} บาท` +
       (ref.n > 0 ? ` (หักคืนเงินแล้ว ${money(ref.s)} บาท ${ref.n} รายการ)` : '') +
