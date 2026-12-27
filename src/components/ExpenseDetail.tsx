@@ -32,6 +32,10 @@ interface Item {
   drawer_staff: string;
   br: string;
   has_photo: boolean;
+  vendor?: string;
+  receipt_no?: string;
+  wht_rate?: number;
+  wht_amount?: number;
 }
 
 interface Breakdown {
@@ -101,6 +105,14 @@ export function ExpenseDetail({
   const prevTotal = round2(cats.reduce((s, c) => s + c.prev, 0));
   const items = useMemo(() => (data ? data.items.filter((i) => cat === null || i.category === cat) : []), [data, cat]);
   const itemsTotal = round2(items.reduce((s, i) => s + Number(i.amount), 0));
+  const allWhtTotal = useMemo(
+    () => round2((data?.items ?? []).reduce((s, i) => s + (Number(i.wht_amount) || 0), 0)),
+    [data],
+  );
+  const itemsWhtTotal = useMemo(
+    () => round2(items.reduce((s, i) => s + (Number(i.wht_amount) || 0), 0)),
+    [items],
+  );
   const showPrev = Boolean(target?.prev && data?.has_prev);
   const word = target?.prev?.word ?? '';
 
@@ -124,8 +136,19 @@ export function ExpenseDetail({
     if (!target) return;
     downloadCsv(
       `siamservice-expenses-${target.from}-${target.to}.csv`,
-      ['วันที่', 'หมวด', 'จำนวนเงิน', 'สาขา', 'จ่ายจาก', 'หมายเหตุ', 'ผู้บันทึก'],
-      items.map((i) => [formatDateThai(i.exp_date), i.category, i.amount, i.br, paidFrom(i), i.note, i.by_name]),
+      ['วันที่', 'หมวด', 'ผู้ขาย', 'เลขที่ใบเสร็จ', 'จำนวนเงิน', 'หัก ณ ที่จ่าย', 'สาขา', 'จ่ายจาก', 'หมายเหตุ', 'ผู้บันทึก'],
+      items.map((i) => [
+        formatDateThai(i.exp_date),
+        i.category,
+        i.vendor || '',
+        i.receipt_no || '',
+        i.amount,
+        round2(Number(i.wht_amount) || 0),
+        i.br,
+        paidFrom(i),
+        i.note,
+        i.by_name,
+      ]),
     );
   };
 
@@ -166,6 +189,11 @@ export function ExpenseDetail({
               <div className="saas-stat-card min-w-0">
                 <div className="saas-kpi-label">รวมรายจ่าย {target?.label}</div>
                 <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">{money(total)}</div>
+                {allWhtTotal > 0 && (
+                  <div className="mt-1 text-xs font-medium tabular-nums text-slate-600">
+                    หัก ณ ที่จ่ายรวม {money(allWhtTotal)} บาท
+                  </div>
+                )}
               </div>
               {showPrev && (
                 <div className="saas-stat-card min-w-0">
@@ -224,7 +252,8 @@ export function ExpenseDetail({
             <section aria-label="รายการรายจ่าย">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-900">
-                  {cat ? `รายการหมวด ${cat}` : 'ทุกรายการ'} ({items.length.toLocaleString('en-US')} รายการ รวม {money(itemsTotal)})
+                  {cat ? `รายการหมวด ${cat}` : 'ทุกรายการ'} ({items.length.toLocaleString('en-US')} รายการ รวม {money(itemsTotal)}
+                  {itemsWhtTotal > 0 ? ` · หัก ณ ที่จ่าย ${money(itemsWhtTotal)}` : ''})
                 </h3>
                 {cat && (
                   <button type="button" onClick={() => setCat(null)} className="saas-btn-secondary min-h-[40px] px-3 text-xs">
@@ -257,7 +286,17 @@ export function ExpenseDetail({
                         <td data-label="จำนวนเงิน" className="text-right font-semibold tabular-nums"><span>{money(i.amount)}</span></td>
                         <td data-label="รายละเอียด">
                           <span className="block min-w-0 text-slate-600 [overflow-wrap:anywhere]">
-                            {[branchId === null ? i.br : '', paidFrom(i), i.note, i.by_name ? `บันทึกโดย ${i.by_name}` : '']
+                            {[
+                              branchId === null ? i.br : '',
+                              i.vendor || '',
+                              i.receipt_no ? `ใบเสร็จ ${i.receipt_no}` : '',
+                              Number(i.wht_amount) > 0
+                                ? `หัก ณ ที่จ่าย ${money(i.wht_amount)} บาท${i.wht_rate ? ` (${i.wht_rate}%)` : ''}`
+                                : '',
+                              paidFrom(i),
+                              i.note,
+                              i.by_name ? `บันทึกโดย ${i.by_name}` : '',
+                            ]
                               .filter(Boolean)
                               .join(' · ')}
                             {i.has_photo && (

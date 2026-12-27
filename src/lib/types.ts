@@ -313,6 +313,24 @@ export interface Expense {
   paid_from: string;
   drawer_staff: string;
   photo: string;
+  vendor?: string;
+  receipt_no?: string;
+  wht_rate?: number;
+  wht_amount?: number;
+}
+
+export interface InsInstallment {
+  id: number;
+  bill_id: number;
+  branch_id: number;
+  inst_no: number;
+  due_date: string;
+  amount: number;
+  paid_amount: number;
+  paid_at?: string | null;
+  status: 'pending' | 'paid';
+  note: string;
+  created_at?: string;
 }
 
 export interface Remit {
@@ -405,6 +423,47 @@ export interface ExpRequest {
   created_at: string;
 }
 
+export interface QuotePlan {
+  title: string;
+  company: string;
+  premium: number;
+  detail: string;
+}
+
+export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'lost';
+
+export interface Quote {
+  id: number;
+  branch_id: number;
+  quote_no: string;
+  customer_id: number | null;
+  vehicle_id: number | null;
+  snapshot: BillSnapshot;
+  plans: QuotePlan[];
+  note: string;
+  status: QuoteStatus;
+  bill_id?: number | null;
+  by_name: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export type RenewalKind = 'tax' | 'prb' | 'ins';
+export type RenewalStatus = 'todo' | 'called' | 'quoted' | 'promised' | 'renewed' | 'lost';
+
+export interface RenewalLog {
+  id: number;
+  branch_id: number;
+  vehicle_id: number;
+  kind: RenewalKind;
+  exp_date: string;
+  status: RenewalStatus;
+  note: string;
+  next_follow?: string | null;
+  by_name: string;
+  updated_at: string;
+}
+
 export interface NewsItem {
   id: number;
   title: string;
@@ -482,8 +541,20 @@ export interface AppSettings {
   rc: ReceiptOptions;
   /** อัตราค่าคอมประกัน (รูปแบบเดียวกับระบบเดิม) */
   comm?: { basis?: 'net' | 'gross'; def: [number, number]; co: Record<string, [number | null, number | null]> };
-  /** หน้าบัญชี: ยอดยกมาแยกสาขา (key = branch id) และวันที่เริ่มนับยอดยกมา */
-  books?: { open?: Record<string, { cash?: number; bank?: number }>; open_date?: string; locked_until?: string };
+  /** หน้าบัญชี: ยอดยกมาแยกสาขา (key = branch id), วันที่เริ่มนับยอดยกมา และยอด Statement สิ้นเดือน */
+  books?: {
+    open?: Record<string, { cash?: number; bank?: number }>;
+    open_date?: string;
+    locked_until?: string;
+    stmt?: Record<string, Record<string, number>>;
+  };
+  /** การแจ้งเตือนผิดปกติเข้า LINE เจ้าของทันที */
+  alerts?: {
+    enabled?: boolean;
+    void_refund?: boolean;
+    discount_min?: number;
+    cash_short_min?: number;
+  };
 }
 
 export type QueryOp = 'select' | 'insert' | 'upsert' | 'update' | 'delete';

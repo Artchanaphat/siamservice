@@ -5,6 +5,7 @@ import { canSee, fail, isMgr, now } from '../lib/auth.ts';
 import { decode, type Row } from '../lib/db.ts';
 import { assertUnlocked, bkkDate, log } from '../lib/hooks.ts';
 import { expiryFixes, rollbackStmt } from '../lib/expiry.ts';
+import { getAlertSettings, pushOwnerAlert } from '../lib/notify.ts';
 
 export const money = (n: unknown): string =>
   (+(n as number) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -262,6 +263,10 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
     ];
     if (qid) logs.push(['insp_queue', 'update', {}, { id: qid, branch_id: br, bill_id: nb.id }]);
     await logRows(env, u, logs);
+    const alerts = await getAlertSettings(env);
+    if (alerts.enabled && alerts.discount_min > 0 && disc >= alerts.discount_min) {
+      await pushOwnerAlert(env, `แจ้งเตือนส่วนลด: บิล ${nb.bill_no} ส่วนลด ${money(disc)} บาท โดย ${u.name}`);
+    }
     return { id: nb.id, bill_no: nb.bill_no, customer_id: nb.customer_id, vehicle_id: nb.vehicle_id, dup: false, pay_ids: pr.map((x) => x.id) };
   },
 
@@ -641,6 +646,13 @@ export const BILL: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
       ['bill_requests', 'update', r, { ...r, status: 'approved' }],
       ['bills', 'update', b, await getBill(env, b.id as number)],
     ]);
+    const alerts = await getAlertSettings(env);
+    if (alerts.enabled && alerts.void_refund) {
+      await pushOwnerAlert(
+        env,
+        `แจ้งเตือน${kindTh}: บิล ${b.bill_no} ยอด ${money(amt)} บาท อนุมัติโดย ${u.name} เหตุผล: ${s(r.reason).trim() || '-'}`,
+      );
+    }
     return { id: p_id, status: 'approved', amount: amt };
   },
 

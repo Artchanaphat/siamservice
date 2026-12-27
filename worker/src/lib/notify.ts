@@ -19,6 +19,60 @@ const addDays = (d: string, n: number): string => {
   return x.toISOString().slice(0, 10);
 };
 
+export interface AlertSettings {
+  enabled: boolean;
+  void_refund: boolean;
+  discount_min: number;
+  cash_short_min: number;
+}
+
+export async function getAlertSettings(env: Env): Promise<AlertSettings> {
+  const def: AlertSettings = { enabled: true, void_refund: true, discount_min: 100, cash_short_min: 50 };
+  try {
+    const row = await one<{ value?: string }>(env, `select value from app_settings where key='main'`);
+    const a = (row?.value ? JSON.parse(row.value)?.alerts : null) as
+      | { enabled?: boolean; void_refund?: boolean; discount_min?: number; cash_short_min?: number }
+      | null
+      | undefined;
+    if (!a || typeof a !== 'object') return def;
+    return {
+      enabled: a.enabled !== false,
+      void_refund: a.void_refund !== false,
+      discount_min: a.discount_min != null && Number.isFinite(Number(a.discount_min)) ? Number(a.discount_min) : 100,
+      cash_short_min: a.cash_short_min != null && Number.isFinite(Number(a.cash_short_min)) ? Number(a.cash_short_min) : 50,
+    };
+  } catch {
+    return def;
+  }
+}
+
+export async function pushOwnerAlert(env: Env, text: string): Promise<boolean> {
+  try {
+    const [tok, rawTo] = await Promise.all([getS(env, 'line_token'), getS(env, 'line_to')]);
+    const tos = rawTo.split(/\s*,\s*/).filter(Boolean);
+    if (!tok || !tos.length) return false;
+    const bodyText = String(text).slice(0, 4900);
+    let sent = 0;
+    for (const to of tos) {
+      try {
+        const r = await fetch('https://api.line.me/v2/bot/message/push', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok },
+          body: JSON.stringify({ to, messages: [{ type: 'text', text: bodyText }] }),
+        });
+        if (r.ok) sent++;
+        else console.warn('owner_alert', r.status, await r.text());
+      } catch (e) {
+        console.warn('owner_alert', e);
+      }
+    }
+    return sent > 0;
+  } catch (e) {
+    console.warn('owner_alert', e);
+    return false;
+  }
+}
+
 export async function lineSend(env: Env, to: string, text: string, reply?: string | null): Promise<string | null> {
   const tok = await getS(env, 'line_token');
   if (!tok) fail('ยังไม่ได้ใส่ Channel access token ในหน้าตั้งค่า');

@@ -314,6 +314,9 @@ export function FinancePage({
     amount: '',
     paid_from: 'drawer',
     drawer_staff: user.name,
+    vendor: '',
+    receipt_no: '',
+    wht_rate: 0,
     note: '',
   });
   const [savingExp, setSavingExp] = useState(false);
@@ -829,6 +832,8 @@ export function FinancePage({
     setSavingExp(true);
     try {
       if (isMgr) {
+        const whtRate = expForm.wht_rate || 0;
+        const whtAmount = whtRate > 0 ? round2((amt * whtRate) / 100) : 0;
         const res = await api.from('expenses').insert({
           branch_id: branch.id,
           exp_date: expForm.date,
@@ -836,6 +841,10 @@ export function FinancePage({
           amount: amt,
           paid_from: expForm.paid_from,
           drawer_staff: expForm.paid_from === 'drawer' ? expForm.drawer_staff.trim() : '',
+          vendor: expForm.vendor.trim(),
+          receipt_no: expForm.receipt_no.trim(),
+          wht_rate: whtRate,
+          wht_amount: whtAmount,
           note: expForm.note.trim(),
           by_name: user.name,
         });
@@ -861,6 +870,9 @@ export function FinancePage({
         amount: '',
         paid_from: 'drawer',
         drawer_staff: user.name,
+        vendor: '',
+        receipt_no: '',
+        wht_rate: 0,
         note: '',
       });
       onDataChanged();
@@ -1196,8 +1208,11 @@ export function FinancePage({
     const rows = expenses.map((e) => [
       formatDateThai(e.exp_date),
       e.category,
+      e.vendor || '',
+      e.receipt_no || '',
       e.note || '',
       round2(Number(e.amount) || 0).toFixed(2),
+      round2(Number(e.wht_amount) || 0).toFixed(2),
       `${PAID_FROM_LABELS[e.paid_from] || e.paid_from || ''}${
         e.paid_from === 'drawer' && e.drawer_staff ? ` (${e.drawer_staff})` : ''
       }`,
@@ -1205,7 +1220,7 @@ export function FinancePage({
     ]);
     downloadCsv(
       `รายจ่าย-${expFrom}-ถึง-${expTo}.csv`,
-      ['วันที่', 'หมวดหมู่', 'รายละเอียด', 'จำนวนเงิน', 'จ่ายจาก', 'ผู้บันทึก'],
+      ['วันที่', 'หมวดหมู่', 'ผู้ขาย', 'เลขที่ใบเสร็จ', 'รายละเอียด', 'จำนวนเงิน', 'หัก ณ ที่จ่าย', 'จ่ายจาก', 'ผู้บันทึก'],
       rows,
     );
     onNotify('ส่งออกไฟล์ Excel (CSV) รายจ่ายเรียบร้อย', 'success');
@@ -2128,8 +2143,19 @@ export function FinancePage({
                           : ''}
                       </td>
                       <td data-label="หมายเหตุ" className="text-xs text-slate-500">
-                        {e.note || '–'}
-                        {e.by_name ? ` · โดย ${e.by_name}` : ''}
+                        <span className="block min-w-0 [overflow-wrap:anywhere]">
+                          {[
+                            e.vendor || '',
+                            e.receipt_no ? `ใบเสร็จ ${e.receipt_no}` : '',
+                            Number(e.wht_amount) > 0
+                              ? `หัก ณ ที่จ่าย ${money(e.wht_amount)} บาท${e.wht_rate ? ` (${e.wht_rate}%)` : ''}`
+                              : '',
+                            e.note || '',
+                            e.by_name ? `โดย ${e.by_name}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || '–'}
+                        </span>
                       </td>
                       <td data-label="จำนวนเงิน" className="text-right font-bold text-rose-600 tabular-nums">
                         {money(e.amount)}
@@ -2544,37 +2570,102 @@ export function FinancePage({
           </div>
 
           {isMgr && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="saas-label">จ่ายจาก</label>
-                <select
-                  value={expForm.paid_from}
-                  onChange={(e) => setExpForm({ ...expForm, paid_from: e.target.value })}
-                  className="saas-select"
-                >
-                  <option value="drawer">เงินสดในลิ้นชัก</option>
-                  <option value="bank">โอนจากบัญชีร้าน</option>
-                  <option value="owner">เจ้าของจ่ายเอง</option>
-                </select>
-              </div>
-              {expForm.paid_from === 'drawer' && (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="saas-label">ลิ้นชักพนักงาน *</label>
+                  <label className="saas-label">จ่ายจาก</label>
                   <select
-                    required
-                    value={expForm.drawer_staff}
-                    onChange={(e) => setExpForm({ ...expForm, drawer_staff: e.target.value })}
+                    value={expForm.paid_from}
+                    onChange={(e) => setExpForm({ ...expForm, paid_from: e.target.value })}
                     className="saas-select"
                   >
-                    {staffNameOptions.map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
+                    <option value="drawer">เงินสดในลิ้นชัก</option>
+                    <option value="bank">โอนจากบัญชีร้าน</option>
+                    <option value="owner">เจ้าของจ่ายเอง</option>
                   </select>
                 </div>
-              )}
-            </div>
+                {expForm.paid_from === 'drawer' && (
+                  <div>
+                    <label className="saas-label">ลิ้นชักพนักงาน *</label>
+                    <select
+                      required
+                      value={expForm.drawer_staff}
+                      onChange={(e) => setExpForm({ ...expForm, drawer_staff: e.target.value })}
+                      className="saas-select"
+                    >
+                      {staffNameOptions.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="saas-label" htmlFor="exp-vendor">ผู้ขาย / ร้านค้า</label>
+                  <input
+                    id="exp-vendor"
+                    type="text"
+                    value={expForm.vendor}
+                    onChange={(e) => setExpForm({ ...expForm, vendor: e.target.value })}
+                    placeholder=""
+                    className="saas-input"
+                  />
+                </div>
+                <div>
+                  <label className="saas-label" htmlFor="exp-receipt-no">เลขที่ใบเสร็จ</label>
+                  <input
+                    id="exp-receipt-no"
+                    type="text"
+                    value={expForm.receipt_no}
+                    onChange={(e) => setExpForm({ ...expForm, receipt_no: e.target.value })}
+                    placeholder=""
+                    className="saas-input"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="saas-label">หัก ณ ที่จ่าย (WHT)</span>
+                <div role="group" aria-label="หัก ณ ที่จ่าย (WHT)" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    { rate: 0, label: 'ไม่มี (0%)' },
+                    { rate: 1, label: '1%' },
+                    { rate: 3, label: '3%' },
+                    { rate: 5, label: '5%' },
+                  ].map((opt) => {
+                    const selected = expForm.wht_rate === opt.rate;
+                    return (
+                      <button
+                        key={opt.rate}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setExpForm({ ...expForm, wht_rate: opt.rate })}
+                        className={`min-h-[44px] rounded-lg border px-2.5 py-2 text-sm transition-colors ${
+                          selected
+                            ? 'border-sky-600 bg-sky-50 font-semibold text-sky-900'
+                            : 'border-slate-300/90 bg-white font-medium text-slate-700 hover:border-slate-400/90 hover:bg-slate-50'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {expForm.wht_rate > 0 && (() => {
+                  const amt = Number(expForm.amount) || 0;
+                  const whtAmt = round2((amt * expForm.wht_rate) / 100);
+                  return (
+                    <p className="mt-1.5 text-xs font-medium tabular-nums text-sky-800">
+                      หัก ณ ที่จ่าย {money(whtAmt)} บาท (จ่ายสุทธิ {money(round2(amt - whtAmt))} บาท)
+                    </p>
+                  );
+                })()}
+              </div>
+            </>
           )}
 
           <div>

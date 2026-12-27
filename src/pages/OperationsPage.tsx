@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Copy,
+  MessageCircle,
   Play,
   Plus,
   Printer,
@@ -280,6 +281,9 @@ export function OperationsPage({
     message: string;
   } | null>(null);
   const [sendingNotifySms, setSendingNotifySms] = useState(false);
+  const [notifyLineUserId, setNotifyLineUserId] = useState<string | null>(null);
+  const [loadingNotifyLine, setLoadingNotifyLine] = useState(false);
+  const [sendingNotifyLine, setSendingNotifyLine] = useState(false);
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -647,7 +651,63 @@ export function OperationsPage({
       .filter(Boolean)
       .join(' ');
     const message = `${shop.title} แจ้งลูกค้า${platePart ? ` ทะเบียน ${platePart}` : ''} ป้าย/เล่มเอกสารเรียบร้อยแล้ว สามารถมารับได้ที่ร้านครับ${shop.phone ? ` โทร ${shop.phone}` : ''}`;
+    setNotifyLineUserId(null);
     setNotifyModal({ bill, message });
+  };
+
+  useEffect(() => {
+    const custId = notifyModal?.bill.customer_id;
+    if (!notifyModal || !custId) {
+      setNotifyLineUserId(null);
+      setLoadingNotifyLine(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingNotifyLine(true);
+    void api
+      .from<{ line_user_id?: string | null }>('customers')
+      .select('line_user_id')
+      .eq('id', custId)
+      .maybeSingle()
+      .then((res) => {
+        if (cancelled) return;
+        setNotifyLineUserId(res.data?.line_user_id || null);
+      })
+      .catch(() => {
+        if (!cancelled) setNotifyLineUserId(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingNotifyLine(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [notifyModal?.bill.id, notifyModal?.bill.customer_id]);
+
+  const handleSendNotifyLine = async () => {
+    if (!notifyModal) return;
+    const message = notifyModal.message.trim();
+    if (!message) {
+      onNotify('กรุณากรอกข้อความก่อนส่ง LINE', 'error');
+      return;
+    }
+    setSendingNotifyLine(true);
+    try {
+      const res = await api.rpc<{ ok: boolean; error?: string }>('line_notify_pickup', {
+        p_bill_id: notifyModal.bill.id,
+        p_message: message,
+      });
+      if (res.error) throw new Error(res.error.message);
+      if (res.data && !res.data.ok) {
+        throw new Error(res.data.error || 'ส่งแจ้งเตือนผ่าน LINE ไม่สำเร็จ');
+      }
+      onNotify('ส่งแจ้งเตือนผ่าน LINE OA เรียบร้อยแล้ว', 'success');
+      setNotifyModal(null);
+    } catch (err) {
+      onNotify(friendlyErr(err, 'ส่งแจ้งเตือนผ่าน LINE ไม่สำเร็จ'), 'error');
+    } finally {
+      setSendingNotifyLine(false);
+    }
   };
 
   const handleCopyNotifyMessage = async () => {
@@ -1995,7 +2055,7 @@ export function OperationsPage({
       {/* Modal: Notify Customer Ready for Pickup */}
       <Modal
         open={Boolean(notifyModal)}
-        onClose={() => !sendingNotifySms && setNotifyModal(null)}
+        onClose={() => !sendingNotifySms && !sendingNotifyLine && setNotifyModal(null)}
         title="แจ้งลูกค้ามารับเอกสาร"
         subtitle={
           notifyModal
@@ -2006,11 +2066,12 @@ export function OperationsPage({
         footer={
           notifyModal && (() => {
             const mobile = smsMobile(notifyModal.bill.snapshot?.tel);
+            const notifyBusy = sendingNotifySms || sendingNotifyLine;
             return (
               <>
                 <button
                   type="button"
-                  disabled={sendingNotifySms}
+                  disabled={notifyBusy}
                   onClick={() => setNotifyModal(null)}
                   className="saas-btn-secondary min-h-[44px]"
                 >
@@ -2018,7 +2079,7 @@ export function OperationsPage({
                 </button>
                 <button
                   type="button"
-                  disabled={sendingNotifySms || !notifyModal.message.trim()}
+                  disabled={notifyBusy || !notifyModal.message.trim()}
                   onClick={() => void handleCopyNotifyMessage()}
                   className="saas-btn-secondary min-h-[44px]"
                 >
@@ -2028,12 +2089,23 @@ export function OperationsPage({
                 {mobile && (
                   <button
                     type="button"
-                    disabled={sendingNotifySms || !notifyModal.message.trim()}
+                    disabled={notifyBusy || !notifyModal.message.trim()}
                     onClick={() => void handleSendNotifySms()}
                     className="saas-btn-primary min-h-[44px]"
                   >
                     <Send className="h-4 w-4" />
                     {sendingNotifySms ? 'กำลังส่ง SMS...' : 'ส่ง SMS'}
+                  </button>
+                )}
+                {notifyLineUserId && (
+                  <button
+                    type="button"
+                    disabled={notifyBusy || !notifyModal.message.trim()}
+                    onClick={() => void handleSendNotifyLine()}
+                    className="saas-btn-success min-h-[44px]"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    {sendingNotifyLine ? 'กำลังส่ง LINE...' : 'ส่ง LINE ฟรี'}
                   </button>
                 )}
               </>
@@ -2061,6 +2133,19 @@ export function OperationsPage({
                     <span className="font-semibold text-slate-900">{tel || 'ไม่ระบุ'}</span>
                   </div>
                 </div>
+                {loadingNotifyLine ? (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    กำลังตรวจสอบสถานะ LINE OA...
+                  </p>
+                ) : notifyLineUserId ? (
+                  <p className="mt-1.5 text-xs font-medium text-emerald-700">
+                    ลูกค้าผูก LINE OA แล้ว สามารถส่งแจ้งเตือนได้ฟรี
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    ลูกค้ายังไม่ได้ผูก LINE OA
+                  </p>
+                )}
                 {!mobile && (
                   <p className="mt-1.5 text-xs text-amber-700">
                     เบอร์โทรนี้ไม่รองรับการส่ง SMS กรุณาคัดลอกข้อความเพื่อแจ้งผ่านช่องทางอื่น

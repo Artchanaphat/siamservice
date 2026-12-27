@@ -2,7 +2,7 @@
 // เพิ่มตาราง/ช่องใหม่: เพิ่มคำสั่งท้ายรายการ MIGRATIONS แล้วเพิ่มเลข VERSION
 import type { Env } from '../env.ts';
 
-export const VERSION = 4;
+export const VERSION = 6;
 
 export const SCHEMA = `-- cf/schema.sql : โครงฐานข้อมูล Cloudflare D1 (SQLite) แปลงจาก Supabase SQL 01–30
 -- ชนิดข้อมูล: jsonb -> TEXT (JSON), boolean -> INTEGER 0/1, timestamptz -> TEXT ISO (UTC, ลงท้าย Z), date -> TEXT YYYY-MM-DD, numeric -> REAL
@@ -171,6 +171,18 @@ export const MIGRATIONS: string[] = [
   drawer_staff text not null default '', note text not null default '', by_name text not null default '',
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
 create index if not exists cash_ins_branch_date on cash_ins(branch_id, in_date);`,
+  // v5: ตารางผ่อนชำระประกัน (ins_installments) + ช่องผู้ขาย/เลขใบเสร็จ/หัก ณ ที่จ่าย ใน expenses
+  `create table if not exists ins_installments (id integer primary key autoincrement, bill_id integer not null references bills(id), branch_id integer not null, inst_no integer not null, due_date text not null, amount real not null check (amount > 0), paid_amount real not null default 0, paid_at text, status text not null default 'pending' check (status in ('pending','paid')), note text not null default '', created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+create index if not exists ins_installments_branch_due on ins_installments(branch_id, due_date);
+alter table expenses add column vendor text not null default '';
+alter table expenses add column receipt_no text not null default '';
+alter table expenses add column wht_rate real not null default 0;
+alter table expenses add column wht_amount real not null default 0;`,
+  // v6: ใบเสนอราคาประกัน (quotes) + บันทึกการติดตามต่ออายุ (renewal_logs)
+  `create table if not exists quotes (id integer primary key autoincrement, branch_id integer not null, quote_no text not null default '', customer_id integer references customers(id), vehicle_id integer references vehicles(id), snapshot text not null default '{}', plans text not null default '[]', note text not null default '', status text not null default 'draft' check (status in ('draft','sent','accepted','lost')), bill_id integer, by_name text not null default '', created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+create index if not exists quotes_branch_at on quotes(branch_id, created_at);
+create table if not exists renewal_logs (id integer primary key autoincrement, branch_id integer not null, vehicle_id integer not null references vehicles(id), kind text not null check (kind in ('tax','prb','ins')), exp_date text not null, status text not null default 'todo' check (status in ('todo','called','quoted','promised','renewed','lost')), note text not null default '', next_follow text, by_name text not null default '', updated_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')), unique (vehicle_id, kind, exp_date));
+create index if not exists renewal_logs_branch on renewal_logs(branch_id, status);`,
 ];
 
 const stmts = (s: string): string[] =>

@@ -1,6 +1,6 @@
 // สำรอง/กู้คืน, รหัส LINE/SMS, รหัสผูก LINE ลูกค้า
 import type { AuthUser, Env } from '../env.ts';
-import { fail, now } from '../lib/auth.ts';
+import { canSee, fail, now } from '../lib/auth.ts';
 import { cols, decode, encode, JSONC, type Row } from '../lib/db.ts';
 import { NOTIFY } from '../lib/notify.ts';
 
@@ -38,6 +38,9 @@ export const BK: readonly [string, string, string?][] = [
   ['remits', 'id'],
   ['cash_outs', 'id'],
   ['cash_ins', 'id'],
+  ['ins_installments', 'id'],
+  ['quotes', 'id'],
+  ['renewal_logs', 'id'],
   ['exp_requests', 'id'],
   ['close_acks', 'branch_id'],
   ['app_settings', 'key'],
@@ -279,6 +282,33 @@ export const MISC: Record<string, (env: Env, u: AuthUser, args: any) => Promise<
         .bind(new Date(Date.now() - 45 * 864e5).toISOString())
         .all()
     ).results;
+  },
+
+  async line_notify_pickup(env, u, { p_bill_id, p_message }) {
+    const billId = Number(p_bill_id);
+    if (!billId) fail('ไม่พบบิล');
+    const msg = String(p_message || '').trim();
+    if (!msg) fail('กรุณาระบุข้อความที่จะส่ง');
+    const bill = await env.DB.prepare('select branch_id,customer_id from bills where id=?')
+      .bind(billId)
+      .first<{ branch_id: number; customer_id: number | null }>();
+    if (!bill) fail('ไม่พบบิล');
+    if (!canSee(u, bill.branch_id)) fail('ไม่มีสิทธิ์เข้าถึงบิลของสาขาอื่น', 403);
+    const cust = bill.customer_id
+      ? await env.DB.prepare('select line_user_id from customers where id=?')
+          .bind(bill.customer_id)
+          .first<{ line_user_id: string | null }>()
+      : null;
+    if (!cust?.line_user_id) return { ok: false, error: 'ลูกค้ายังไม่ได้ผูก LINE OA' };
+    const token = await getSecret(env, 'line_token');
+    if (!token) return { ok: false, error: 'ยังไม่ได้ตั้งค่า LINE Channel Access Token' };
+    const r = await fetch('https://api.line.me/v2/bot/message/push', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ to: cust.line_user_id, messages: [{ type: 'text', text: msg }] }),
+    });
+    if (r.ok) return { ok: true };
+    return { ok: false, error: 'ส่ง LINE ไม่สำเร็จ (' + r.status + ')' };
   },
 
   ...NOTIFY,

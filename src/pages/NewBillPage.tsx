@@ -1533,6 +1533,46 @@ export function NewBillPage({
                   <label className="saas-label">
                     ประเภทรถ <span className="text-rose-500">*</span>
                   </label>
+                  <div className="mb-2 grid grid-cols-2 gap-2" role="group" aria-label="เลือกกลุ่มประเภทรถด่วน">
+                    <button
+                      type="button"
+                      aria-pressed={!isMotoType(carType)}
+                      onClick={() => {
+                        if (isMotoType(carType)) {
+                          prbCoFromVehicleRef.current = false;
+                          setCarType('sedan');
+                          setOverrides(new Set());
+                        }
+                      }}
+                      className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                        !isMotoType(carType)
+                          ? 'border-sky-600 bg-sky-600 text-white'
+                          : 'border-slate-300/90 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100'
+                      }`}
+                    >
+                      <Car className={`h-4 w-4 shrink-0 ${!isMotoType(carType) ? 'text-white' : 'text-slate-500'}`} />
+                      <span>รถยนต์</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isMotoType(carType)}
+                      onClick={() => {
+                        if (!isMotoType(carType)) {
+                          prbCoFromVehicleRef.current = false;
+                          setCarType('moto');
+                          setOverrides(new Set());
+                        }
+                      }}
+                      className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                        isMotoType(carType)
+                          ? 'border-sky-600 bg-sky-600 text-white'
+                          : 'border-slate-300/90 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100'
+                      }`}
+                    >
+                      <Bike className={`h-4 w-4 shrink-0 ${isMotoType(carType) ? 'text-white' : 'text-slate-500'}`} />
+                      <span>รถจักรยานยนต์</span>
+                    </button>
+                  </div>
                   <select
                     value={carType}
                     onChange={(e) => {

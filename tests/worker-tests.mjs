@@ -9,7 +9,7 @@ import { runSelect, runWrite } from '../worker/src/lib/db.ts';
 import { log as auditLog } from '../worker/src/lib/hooks.ts';
 import { RPC } from '../worker/src/routes/rpc.ts';
 import { files, signUrl } from '../worker/src/lib/files.ts';
-import { lineWebhook, sendReminders, runCron } from '../worker/src/lib/notify.ts';
+import { lineWebhook, pushOwnerAlert, sendReminders, runCron } from '../worker/src/lib/notify.ts';
 
 const stmts = (s) =>
   s
@@ -867,6 +867,8 @@ test('migration v2 adds staff.perm to an existing v1 database', async () => {
   const env = makeEnv();
   env.db.exec('alter table staff drop column perm');
   env.db.exec('alter table remits drop column comm_deduct');
+  env.db.exec('drop table if exists ins_installments');
+  for (const c of ['vendor', 'receipt_no', 'wht_rate', 'wht_amount']) env.db.exec(`alter table expenses drop column ${c}`);
   env.db.prepare(`update secrets set value='1' where name='schema_v'`).run();
   resetMigrate();
   await migrate(env);
@@ -879,6 +881,8 @@ test('migration v2 adds staff.perm to an existing v1 database', async () => {
 test('migration v3 adds remits.comm_deduct to an existing v2 database', async () => {
   const env = makeEnv();
   env.db.exec('alter table remits drop column comm_deduct');
+  env.db.exec('drop table if exists ins_installments');
+  for (const c of ['vendor', 'receipt_no', 'wht_rate', 'wht_amount']) env.db.exec(`alter table expenses drop column ${c}`);
   env.db.prepare(`update secrets set value='2' where name='schema_v'`).run();
   resetMigrate();
   await migrate(env);
@@ -1258,14 +1262,16 @@ test('cross-device sync: writing cash_closes inserts a changes row', async () =>
 
 test('migration v4 adds cash_ins table, permissions, drawer_staff check, audit/sync, and backup/restore', async () => {
   const env = makeEnv();
-  // Simulate upgrading from v3 -> v4
+  // Simulate upgrading from v3 -> v4+
   env.db.exec('drop table cash_ins');
+  env.db.exec('drop table if exists ins_installments');
+  for (const c of ['vendor', 'receipt_no', 'wht_rate', 'wht_amount']) env.db.exec(`alter table expenses drop column ${c}`);
   env.db.prepare(`update secrets set value='3' where name='schema_v'`).run();
   resetMigrate();
   await migrate(env);
   const cols = env.db.prepare('pragma table_info(cash_ins)').all().map((c) => c.name);
   assert.ok(cols.includes('in_date') && cols.includes('paid_to') && cols.includes('drawer_staff'));
-  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, '4');
+  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, String(VERSION));
 
   // Permissions: staff & acct cannot write; head can write own branch only
   await assert.rejects(
@@ -1446,4 +1452,453 @@ test('books: returns cashIns, passByCo, remitsByCo, locked_until, and cash_ins l
   assert.deepEqual([rBy('prb', 'กลาง').upto, rBy('prb', 'กลาง').per], [323, 323]);
   assert.deepEqual([rBy('ins', 'ไม่ระบุบริษัท').upto, rBy('ins', 'ไม่ระบุบริษัท').per], [4500, 4500]);
   assert.equal(r.remitsByCo.some((x) => x.kind === 'tax'), false);
+});
+
+test('Migration v5: ins_installments table + permissions/audit/sync + expenses vendor/wht columns + backup/restore', async () => {
+  assert.ok(VERSION >= 5);
+  const env = makeEnv();
+
+  // Simulate upgrading from v4 -> latest
+  env.db.exec('drop table ins_installments');
+  for (const c of ['vendor', 'receipt_no', 'wht_rate', 'wht_amount']) env.db.exec(`alter table expenses drop column ${c}`);
+  env.db.prepare(`update secrets set value='4' where name='schema_v'`).run();
+  resetMigrate();
+  await migrate(env);
+  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, String(VERSION));
+
+  // Verify expenses has vendor, receipt_no, wht_rate, wht_amount columns
+  const expCols = env.db.prepare('pragma table_info(expenses)').all().map((c) => c.name);
+  for (const c of ['vendor', 'receipt_no', 'wht_rate', 'wht_amount']) {
+    assert.ok(expCols.includes(c), `missing expenses.${c}`);
+  }
+
+  // Verify ins_installments index exists
+  const idx = env.db.prepare(`select name from sqlite_master where type='index' and name='ins_installments_branch_due'`).get();
+  assert.ok(idx);
+
+  // Create a bill for FK reference
+  const b = await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'k-inst-1',
+      branch_id: 1,
+      cust: { first_name: 'สมชาย' },
+      veh: { plate: 'กข 5555', province: 'นราธิวาส' },
+      bill: { items: [['ประกันภาคสมัครใจ', 9000]], discount: 0, total: 9000 },
+      pays: [],
+    },
+  });
+
+  // Staff in branch 1 can insert & update ins_installments; other branch and delete by non-owner blocked
+  const i1 = await runWrite(env, U_STAFF1, {
+    op: 'insert',
+    t: 'ins_installments',
+    vals: { bill_id: b.id, branch_id: 1, inst_no: 1, due_date: '2026-12-01', amount: 3000, note: 'งวด 1' },
+    ret: '*',
+  });
+  assert.equal(i1.length, 1);
+  assert.equal(i1[0].status, 'pending');
+  assert.equal(i1[0].paid_amount, 0);
+
+  const i1u = await runWrite(env, U_STAFF1, {
+    op: 'update',
+    t: 'ins_installments',
+    f: [['id', 'eq', i1[0].id]],
+    vals: { paid_amount: 3000, status: 'paid', paid_at: '2026-12-01T05:00:00.000Z' },
+    ret: '*',
+  });
+  assert.equal(i1u[0].status, 'paid');
+
+  // Other branch staff cannot insert into branch 1 or delete
+  await assert.rejects(
+    () =>
+      runWrite(env, U_STAFF2B, {
+        op: 'insert',
+        t: 'ins_installments',
+        vals: { bill_id: b.id, branch_id: 1, inst_no: 2, due_date: '2027-01-01', amount: 3000 },
+      }),
+    /ไม่มีสิทธิ์/,
+  );
+  await assert.rejects(
+    () => runWrite(env, U_STAFF1, { op: 'delete', t: 'ins_installments', f: [['id', 'eq', i1[0].id]] }),
+    /ไม่มีสิทธิ์/,
+  );
+
+  // Audit log and sync changes recorded
+  const al = env.db.prepare(`select count(*) n from audit_log where tbl='ins_installments'`).get();
+  assert.equal(al.n, 2);
+  const ch = env.db.prepare(`select count(*) n from changes where tbl='ins_installments'`).get();
+  assert.equal(ch.n, 2);
+
+  // Backup and restore includes ins_installments
+  const snap = await RPC.backup_get(env, U_OWNER, { p_id: await RPC.backup_now(env, U_OWNER) });
+  assert.equal(snap.data.ins_installments.length, 1);
+  assert.equal(snap.data.ins_installments[0].amount, 3000);
+
+  env.db.prepare('delete from ins_installments').run();
+  assert.equal(env.db.prepare('select count(*) n from ins_installments').get().n, 0);
+  const restored = await RPC.restore_backup(env, U_OWNER, { p: { app: 'siam-service-backup', ...snap } });
+  assert.equal(restored.inserted.ins_installments, 1);
+  assert.equal(env.db.prepare('select count(*) n from ins_installments').get().n, 1);
+});
+
+test('expense_breakdown: returns vendor, receipt_no, wht_rate, wht_amount', async () => {
+  const env = makeEnv();
+  await runWrite(env, U_HEAD1, {
+    op: 'insert',
+    t: 'expenses',
+    vals: {
+      branch_id: 1,
+      exp_date: '2026-12-10',
+      category: 'ค่าเช่า',
+      amount: 10000,
+      vendor: 'บจก. สยามพร็อพเพอร์ตี้',
+      receipt_no: 'RC-2026-001',
+      wht_rate: 5,
+      wht_amount: 500,
+      paid_from: 'bank',
+    },
+  });
+  const r = await RPC.expense_breakdown(env, U_OWNER, {
+    p_from: '2026-12-01',
+    p_to: '2026-12-31',
+    p_pfrom: null,
+    p_pto: null,
+    p_branch: 1,
+  });
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].vendor, 'บจก. สยามพร็อพเพอร์ตี้');
+  assert.equal(r.items[0].receipt_no, 'RC-2026-001');
+  assert.equal(r.items[0].wht_rate, 5);
+  assert.equal(r.items[0].wht_amount, 500);
+});
+
+test('line_notify_pickup: handles unlinked customer, missing token, branch auth, and push result', async () => {
+  const env = makeEnv();
+  const bUnlinked = await RPC.create_bill(env, U_STAFF1, {
+    p: {
+      client_key: 'k-ln-1',
+      branch_id: 1,
+      cust: { first_name: 'ลูกค้ายังไม่ผูก' },
+      veh: { plate: 'กข 1111', province: 'นราธิวาส' },
+      bill: { items: [['ค่าตรวจสภาพ', 200]], discount: 0, total: 200 },
+      pays: [],
+    },
+  });
+
+  // Unlinked customer returns clean error object
+  const resUnlinked = await RPC.line_notify_pickup(env, U_STAFF1, {
+    p_bill_id: bUnlinked.id,
+    p_message: 'เอกสารเสร็จแล้วมารับได้ครับ',
+  });
+  assert.deepEqual(resUnlinked, { ok: false, error: 'ลูกค้ายังไม่ได้ผูก LINE OA' });
+
+  // Other branch rejected
+  await assert.rejects(
+    () => RPC.line_notify_pickup(env, U_STAFF2B, { p_bill_id: bUnlinked.id, p_message: 'ทดสอบ' }),
+    /ไม่มีสิทธิ์/,
+  );
+
+  // Link customer, but no line_token configured yet
+  const custId = env.db.prepare('select customer_id from bills where id=?').get(bUnlinked.id).customer_id;
+  env.db.prepare(`update customers set line_user_id='U1234567890abcdef1234567890abcdef' where id=?`).run(custId);
+  const resNoToken = await RPC.line_notify_pickup(env, U_STAFF1, {
+    p_bill_id: bUnlinked.id,
+    p_message: 'เอกสารเสร็จแล้วครับ',
+  });
+  assert.deepEqual(resNoToken, { ok: false, error: 'ยังไม่ได้ตั้งค่า LINE Channel Access Token' });
+
+  // Configure token and mock LINE push API
+  env.db.prepare(`insert into secrets (name,value) values ('line_token','test-line-token')`).run();
+  const origFetch = globalThis.fetch;
+  let captured = null;
+  globalThis.fetch = async (url, init) => {
+    captured = { url, init };
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    const okRes = await RPC.line_notify_pickup(env, U_STAFF1, {
+      p_bill_id: bUnlinked.id,
+      p_message: 'ป้ายทะเบียนมาแล้วครับ',
+    });
+    assert.deepEqual(okRes, { ok: true });
+    assert.equal(captured.url, 'https://api.line.me/v2/bot/message/push');
+    assert.equal(captured.init.headers.authorization, 'Bearer test-line-token');
+    assert.deepEqual(JSON.parse(captured.init.body), {
+      to: 'U1234567890abcdef1234567890abcdef',
+      messages: [{ type: 'text', text: 'ป้ายทะเบียนมาแล้วครับ' }],
+    });
+
+    globalThis.fetch = async () => new Response('bad', { status: 500 });
+    const failRes = await RPC.line_notify_pickup(env, U_STAFF1, {
+      p_bill_id: bUnlinked.id,
+      p_message: 'ป้ายทะเบียนมาแล้วครับ',
+    });
+    assert.deepEqual(failRes, { ok: false, error: 'ส่ง LINE ไม่สำเร็จ (500)' });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Migration v6: quotes + renewal_logs tables, JSONC, permissions/audit/sync, and backup/restore', async () => {
+  assert.equal(VERSION, 6);
+  const env = makeEnv();
+
+  // Simulate upgrading from v5 -> v6
+  env.db.exec('drop table quotes');
+  env.db.exec('drop table renewal_logs');
+  env.db.prepare(`update secrets set value='5' where name='schema_v'`).run();
+  resetMigrate();
+  await migrate(env);
+  assert.equal(env.db.prepare(`select value from secrets where name='schema_v'`).get().value, '6');
+
+  // Verify indexes exist
+  assert.ok(env.db.prepare(`select name from sqlite_master where type='index' and name='quotes_branch_at'`).get());
+  assert.ok(env.db.prepare(`select name from sqlite_master where type='index' and name='renewal_logs_branch'`).get());
+
+  // Seed customer & vehicle for FK references
+  const cid = env.db.prepare(`insert into customers (first_name,tel) values ('สมชาย','0812345678')`).run().lastInsertRowid;
+  const vid = env.db
+    .prepare(`insert into vehicles (customer_id,plate,province,tax_exp) values (?,'กข 6000','นราธิวาส','2026-12-31')`)
+    .run(cid).lastInsertRowid;
+
+  // Insert & update quote (checks JSONC decode/encode + branch write permission)
+  const q1 = await runWrite(env, U_STAFF1, {
+    op: 'insert',
+    t: 'quotes',
+    vals: {
+      branch_id: 1,
+      quote_no: 'Q-690001',
+      customer_id: Number(cid),
+      vehicle_id: Number(vid),
+      snapshot: { plate: 'กข 6000', cust: 'สมชาย' },
+      plans: [{ tier: 'ชั้น 1', company: 'วิริยะ', price: 15000 }],
+      note: 'เสนอ 3 แผน',
+      by_name: 'พนักงาน 1',
+    },
+    ret: '*',
+  });
+  assert.equal(q1.length, 1);
+  assert.equal(q1[0].status, 'draft');
+  assert.deepEqual(q1[0].snapshot, { plate: 'กข 6000', cust: 'สมชาย' });
+  assert.deepEqual(q1[0].plans, [{ tier: 'ชั้น 1', company: 'วิริยะ', price: 15000 }]);
+
+  const q1u = await runWrite(env, U_STAFF1, {
+    op: 'update',
+    t: 'quotes',
+    f: [['id', 'eq', q1[0].id]],
+    vals: { status: 'sent', note: 'ส่งให้ลูกค้าแล้ว' },
+    ret: '*',
+  });
+  assert.equal(q1u[0].status, 'sent');
+
+  // Insert & upsert renewal_logs
+  const r1 = await runWrite(env, U_STAFF1, {
+    op: 'upsert',
+    t: 'renewal_logs',
+    conflict: 'vehicle_id,kind,exp_date',
+    vals: {
+      branch_id: 1,
+      vehicle_id: Number(vid),
+      kind: 'tax',
+      exp_date: '2026-12-31',
+      status: 'called',
+      note: 'โทรแจ้งแล้ว',
+      next_follow: '2026-12-20',
+      by_name: 'พนักงาน 1',
+    },
+    ret: '*',
+  });
+  assert.equal(r1.length, 1);
+  assert.equal(r1[0].status, 'called');
+
+  const r1u = await runWrite(env, U_STAFF1, {
+    op: 'upsert',
+    t: 'renewal_logs',
+    conflict: 'vehicle_id,kind,exp_date',
+    vals: {
+      branch_id: 1,
+      vehicle_id: Number(vid),
+      kind: 'tax',
+      exp_date: '2026-12-31',
+      status: 'promised',
+      note: 'นัดเข้ามาวันศุกร์',
+      by_name: 'พนักงาน 1',
+    },
+    ret: '*',
+  });
+  assert.equal(r1u[0].id, r1[0].id);
+  assert.equal(r1u[0].status, 'promised');
+
+  // Other branch blocked; non-owner delete blocked
+  await assert.rejects(
+    () => runWrite(env, U_STAFF2B, { op: 'insert', t: 'quotes', vals: { branch_id: 1, quote_no: 'Q-2' } }),
+    /ไม่มีสิทธิ์/,
+  );
+  await assert.rejects(
+    () => runWrite(env, U_STAFF1, { op: 'delete', t: 'quotes', f: [['id', 'eq', q1[0].id]] }),
+    /ไม่มีสิทธิ์/,
+  );
+  await assert.rejects(
+    () => runWrite(env, U_STAFF2B, { op: 'insert', t: 'renewal_logs', vals: { branch_id: 1, vehicle_id: Number(vid), kind: 'prb', exp_date: '2026-12-31' } }),
+    /ไม่มีสิทธิ์/,
+  );
+  await assert.rejects(
+    () => runWrite(env, U_STAFF1, { op: 'delete', t: 'renewal_logs', f: [['id', 'eq', r1[0].id]] }),
+    /ไม่มีสิทธิ์/,
+  );
+
+  // Audit log & sync changes recorded
+  assert.equal(env.db.prepare(`select count(*) n from audit_log where tbl='quotes'`).get().n, 2);
+  assert.equal(env.db.prepare(`select count(*) n from changes where tbl='quotes'`).get().n, 2);
+  assert.equal(env.db.prepare(`select count(*) n from audit_log where tbl='renewal_logs'`).get().n, 2);
+  assert.equal(env.db.prepare(`select count(*) n from changes where tbl='renewal_logs'`).get().n, 2);
+
+  // Backup and restore includes both quotes and renewal_logs
+  const snap = await RPC.backup_get(env, U_OWNER, { p_id: await RPC.backup_now(env, U_OWNER) });
+  assert.equal(snap.data.quotes.length, 1);
+  assert.deepEqual(snap.data.quotes[0].plans, [{ tier: 'ชั้น 1', company: 'วิริยะ', price: 15000 }]);
+  assert.equal(snap.data.renewal_logs.length, 1);
+  assert.equal(snap.data.renewal_logs[0].status, 'promised');
+
+  env.db.prepare('delete from quotes').run();
+  env.db.prepare('delete from renewal_logs').run();
+  const restored = await RPC.restore_backup(env, U_OWNER, { p: { app: 'siam-service-backup', ...snap } });
+  assert.equal(restored.inserted.quotes, 1);
+  assert.equal(restored.inserted.renewal_logs, 1);
+  const qAfter = await runSelect(env, U_STAFF1, { t: 'quotes', sel: '*' });
+  assert.deepEqual(qAfter[0].snapshot, { plate: 'กข 6000', cust: 'สมชาย' });
+  assert.deepEqual(qAfter[0].plans, [{ tier: 'ชั้น 1', company: 'วิริยะ', price: 15000 }]);
+});
+
+test('Owner LINE anomaly alerts: discount, approved void/refund, short cash close, disabled & missing-secret safety', async () => {
+  const env = makeEnv();
+  const origFetch = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body), auth: init.headers.authorization });
+    return new Response('{}', { status: 200 });
+  };
+
+  try {
+    // 1. Missing token/to -> safely no-op without throwing or calling fetch
+    assert.equal(await pushOwnerAlert(env, 'ทดสอบไม่มีรหัส'), false);
+    assert.equal(sent.length, 0);
+
+    // Configure LINE secrets (multiple recipients)
+    env.db
+      .prepare(`insert into secrets (name,value) values ('line_token','owner-tok'),('line_to','U11111111111111111111111111111111,U22222222222222222222222222222222')`)
+      .run();
+
+    // 2. create_bill: discount below default 100 -> no alert; >= 100 -> alert
+    await RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: 'k-al-low',
+        branch_id: 1,
+        cust: { first_name: 'ลูกค้า1' },
+        veh: { plate: 'กก 101', province: 'นราธิวาส' },
+        bill: { items: [['ค่าตรวจสภาพ', 500]], discount: 50, total: 450 },
+        pays: [{ amount: 450, method: 'เงินสด' }],
+      },
+    });
+    assert.equal(sent.length, 0);
+
+    const bHigh = await RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: 'k-al-high',
+        branch_id: 1,
+        cust: { first_name: 'ลูกค้า2' },
+        veh: { plate: 'กก 102', province: 'นราธิวาส' },
+        bill: { items: [['ค่าตรวจสภาพ', 500]], discount: 150, total: 350 },
+        pays: [{ amount: 350, method: 'เงินสด', by_name: 'พนักงาน 1' }],
+      },
+    });
+    assert.equal(sent.length, 2);
+    assert.match(sent[0].body.messages[0].text, /แจ้งเตือนส่วนลด/);
+    assert.match(sent[0].body.messages[0].text, new RegExp(bHigh.bill_no));
+    assert.match(sent[0].body.messages[0].text, /150\.00/);
+    assert.match(sent[0].body.messages[0].text, /พนักงาน 1/);
+
+    // 3. decide_bill_action: rejected -> no alert; approved void -> alert
+    sent.length = 0;
+    const reqRej = await RPC.request_bill_action(env, U_STAFF1, {
+      p_bill: bHigh.id,
+      p_kind: 'refund',
+      p_amount: 100,
+      p_method: 'เงินสด',
+      p_reason: 'ขอคืนผิด',
+    });
+    await RPC.decide_bill_action(env, U_HEAD1, { p_id: reqRej.id, p_approve: false, p_note: 'ไม่ให้' });
+    assert.equal(sent.length, 0);
+
+    const reqVoid = await RPC.request_bill_action(env, U_STAFF1, {
+      p_bill: bHigh.id,
+      p_kind: 'void',
+      p_reason: 'เปิดบิลซ้ำ',
+    });
+    await RPC.decide_bill_action(env, U_HEAD1, { p_id: reqVoid.id, p_approve: true });
+    assert.equal(sent.length, 2);
+    assert.match(sent[0].body.messages[0].text, /แจ้งเตือนยกเลิกบิล/);
+    assert.match(sent[0].body.messages[0].text, /350\.00/);
+    assert.match(sent[0].body.messages[0].text, /หัวหน้า 1/);
+    assert.match(sent[0].body.messages[0].text, /เปิดบิลซ้ำ/);
+
+    // 4. cash_closes: short >= 50 triggers alert; short < 50 does not
+    sent.length = 0;
+    const day = '2026-12-25';
+    await runWrite(env, U_OWNER, {
+      op: 'insert',
+      t: 'cash_closes',
+      vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 1', float_cash: 500, counted_cash: 480, note: 'ขาดนิดหน่อย' },
+    });
+    assert.equal(sent.length, 0);
+
+    await runWrite(env, U_OWNER, {
+      op: 'insert',
+      t: 'cash_closes',
+      vals: { branch_id: 1, close_date: day, staff_name: 'พนักงาน 2', float_cash: 500, counted_cash: 420, note: 'ทอนเงินผิด' },
+    });
+    assert.equal(sent.length, 2);
+    assert.match(sent[0].body.messages[0].text, /แจ้งเตือนปิดยอดเงินสดขาด/);
+    assert.match(sent[0].body.messages[0].text, /พนักงาน 2/);
+    assert.match(sent[0].body.messages[0].text, /80\.00/);
+    assert.match(sent[0].body.messages[0].text, /ทอนเงินผิด/);
+
+    // 5. Disabled via app_settings.main.alerts -> no-op
+    sent.length = 0;
+    env.db
+      .prepare(`insert into app_settings (key,value) values ('main',?) on conflict(key) do update set value=excluded.value`)
+      .run(JSON.stringify({ alerts: { enabled: false } }));
+    await RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: 'k-al-disabled',
+        branch_id: 1,
+        cust: { first_name: 'ลูกค้า3' },
+        veh: { plate: 'กก 103', province: 'นราธิวาส' },
+        bill: { items: [['ค่าตรวจสภาพ', 500]], discount: 200, total: 300 },
+        pays: [],
+      },
+    });
+    assert.equal(sent.length, 0);
+
+    // 6. Network error in fetch -> safely caught, does not break create_bill
+    env.db
+      .prepare(`insert into app_settings (key,value) values ('main',?) on conflict(key) do update set value=excluded.value`)
+      .run(JSON.stringify({ alerts: { enabled: true, discount_min: 100 } }));
+    globalThis.fetch = async () => {
+      throw new Error('network down');
+    };
+    const bNet = await RPC.create_bill(env, U_STAFF1, {
+      p: {
+        client_key: 'k-al-neterr',
+        branch_id: 1,
+        cust: { first_name: 'ลูกค้า4' },
+        veh: { plate: 'กก 104', province: 'นราธิวาส' },
+        bill: { items: [['ค่าตรวจสภาพ', 500]], discount: 200, total: 300 },
+        pays: [],
+      },
+    });
+    assert.ok(bNet.id > 0);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

@@ -1,13 +1,15 @@
 // งานที่เคยเป็น trigger ใน Supabase: อัปเดตเวลาแก้ไข, ประวัติการใช้งาน (audit_log), ปิดยอด, ไฟล์แนบ, ซิงก์ข้ามเครื่อง
 import type { AuthUser, Env } from '../env.ts';
 import { canSee, fail, isMgr, now } from './auth.ts';
+import { getAlertSettings, pushOwnerAlert } from './notify.ts';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
+const fmtMoney = (n: number): string => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const TOUCH = ['customers', 'vehicles', 'dlt_jobs', 'cash_closes', 'insp_queue', 'app_settings'];
+const TOUCH = ['customers', 'vehicles', 'dlt_jobs', 'cash_closes', 'insp_queue', 'app_settings', 'quotes', 'renewal_logs'];
 const AUDIT = [
   'bills', 'payments', 'customers', 'vehicles', 'expenses', 'cash_closes', 'dlt_jobs',
-  'insp_queue', 'staff', 'branches', 'app_settings', 'remits', 'cash_outs', 'cash_ins', 'exp_requests', 'close_acks',
+  'insp_queue', 'staff', 'branches', 'app_settings', 'remits', 'cash_outs', 'cash_ins', 'ins_installments', 'quotes', 'renewal_logs', 'exp_requests', 'close_acks',
 ];
 const SYNC = [
   'bills',
@@ -25,6 +27,9 @@ const SYNC = [
   'remits',
   'cash_outs',
   'cash_ins',
+  'ins_installments',
+  'quotes',
+  'renewal_logs',
 ];
 
 const LOCK_MSG = 'งวดบัญชีเดือนนี้ถูกล็อกแล้ว กรุณาให้เจ้าของร้านปลดล็อกที่หน้าบัญชีก่อน';
@@ -340,4 +345,19 @@ export async function afterWrite(
     }
   }
   await log(env, u, t, op, old, nw);
+  if (t === 'cash_closes' && op !== 'delete' && nw && nw.counted_cash != null && nw.counted_cash !== '') {
+    try {
+      const alerts = await getAlertSettings(env);
+      const expected = round2(Number(nw.cash || 0) + Number(nw.float_cash || 0) - Number(nw.cash_out || 0));
+      const short = round2(expected - Number(nw.counted_cash));
+      if (alerts.enabled && alerts.cash_short_min > 0 && short >= alerts.cash_short_min) {
+        await pushOwnerAlert(
+          env,
+          `แจ้งเตือนปิดยอดเงินสดขาด: ${nw.staff_name} วันที่ ${nw.close_date} ขาด ${fmtMoney(short)} บาท หมายเหตุ: ${String(nw.note || '').trim() || '-'}`,
+        );
+      }
+    } catch (e) {
+      console.warn('cash_close_alert', e);
+    }
+  }
 }

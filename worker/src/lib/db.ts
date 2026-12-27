@@ -6,6 +6,7 @@ import { afterWrite, beforeWrite } from './hooks.ts';
 export const JSONC: Record<string, string[]> = {
   bills: ['snapshot', 'items', 'files_pending'],
   bill_edits: ['before', 'after'],
+  quotes: ['snapshot', 'plans'],
   app_settings: ['value'],
   audit_log: ['old_data', 'new_data'],
   backup_snapshots: ['counts', 'skipped'],
@@ -35,6 +36,7 @@ export const REL: Record<string, Record<string, [string, string, number?]>> = {
     bill_requests: ['bill_id', 'id'],
     insp_queue: ['bill_id', 'id', 1],
     bill_files: ['bill_id', 'id'],
+    ins_installments: ['bill_id', 'id'],
   },
   vehicles: {
     customers: ['id', 'customer_id', 1],
@@ -49,7 +51,7 @@ export const HIDE: Record<string, string[]> = {
 export const TABLES: readonly string[] = [
   'branches', 'staff', 'customers', 'vehicles', 'bills', 'payments', 'bill_edits', 'dlt_jobs',
   'bill_files', 'bill_requests', 'insp_queue', 'cash_closes', 'close_acks', 'expenses', 'remits',
-  'cash_outs', 'cash_ins', 'exp_requests', 'app_settings', 'news', 'audit_log', 'line_reminders', 'sms_sent',
+  'cash_outs', 'cash_ins', 'ins_installments', 'quotes', 'renewal_logs', 'exp_requests', 'app_settings', 'news', 'audit_log', 'line_reminders', 'sms_sent',
   'backup_snapshots',
 ];
 
@@ -116,7 +118,7 @@ const col = async (env: Env, t: string, c: string): Promise<string> => {
 // ---------- สิทธิ์อ่าน: คืนเงื่อนไข SQL ----------
 const BR = [
   'bills', 'payments', 'dlt_jobs', 'bill_files', 'bill_requests', 'insp_queue',
-  'cash_closes', 'close_acks', 'expenses', 'remits', 'cash_outs', 'cash_ins', 'exp_requests', 'sms_sent',
+  'cash_closes', 'close_acks', 'expenses', 'remits', 'cash_outs', 'cash_ins', 'ins_installments', 'quotes', 'renewal_logs', 'exp_requests', 'sms_sent',
 ];
 
 function readScope(u: AuthUser, t: string): [string, unknown[]] {
@@ -166,6 +168,9 @@ function canWrite(u: AuthUser, t: string, op: string, row: Row): boolean {
     case 'cash_closes':
       return op === 'delete' ? own : br;
     case 'dlt_jobs':
+    case 'ins_installments':
+    case 'quotes':
+    case 'renewal_logs':
       return op === 'delete' ? own : br;
     case 'insp_queue':
       return br;

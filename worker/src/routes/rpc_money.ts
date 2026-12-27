@@ -195,7 +195,7 @@ export const MONEY: Record<string, (env: Env, u: AuthUser, args: any) => Promise
       hasPrev ? sum(p_pfrom, p_pto) : Promise.resolve([]),
       all(
         env,
-        `select e.id,e.exp_date,e.category,e.amount,e.note,e.by_name,e.paid_from,e.drawer_staff,br.name br,length(e.photo)>0 has_photo
+        `select e.id,e.exp_date,e.category,e.amount,e.note,e.by_name,e.paid_from,e.drawer_staff,e.vendor,e.receipt_no,e.wht_rate,e.wht_amount,br.name br,length(e.photo)>0 has_photo
         from expenses e join branches br on br.id=e.branch_id where e.branch_id in (select id from branches where ? is null or id=?) and e.exp_date between ? and ? order by e.exp_date desc,e.id desc limit 1001`,
         br, br, p_from, p_to,
       ),

@@ -35,6 +35,9 @@ export const TABLE_LABELS: Record<string, string> = {
   news: 'ข่าวสาร',
   sms_sent: 'ประวัติส่ง SMS',
   line_reminders: 'ประวัติเตือนทาง LINE',
+  ins_installments: 'งวดผ่อนประกัน',
+  quotes: 'ใบเสนอราคา',
+  renewal_logs: 'ติดตามต่ออายุ',
 };
 
 const MAX_FILE = 90 * 1024 * 1024;

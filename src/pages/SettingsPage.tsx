@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Bell,
   Building2,
   Database,
   Download,
@@ -165,6 +166,17 @@ export function SettingsPage({
   });
   const [savingLine, setSavingLine] = useState(false);
 
+  // --- OWNER LINE ANOMALY ALERTS ---
+  const [alertEnabled, setAlertEnabled] = useState(settings.alerts?.enabled !== false);
+  const [alertVoidRefund, setAlertVoidRefund] = useState(settings.alerts?.void_refund !== false);
+  const [alertDiscountMin, setAlertDiscountMin] = useState(
+    String(settings.alerts?.discount_min ?? 100),
+  );
+  const [alertCashShortMin, setAlertCashShortMin] = useState(
+    String(settings.alerts?.cash_short_min ?? 50),
+  );
+  const [savingAlerts, setSavingAlerts] = useState(false);
+
   // Sync branch form when selection changes
   useEffect(() => {
     const target =
@@ -187,6 +199,10 @@ export function SettingsPage({
     setExpCatsText((settings.exp_cats || []).join(', '));
     setPassthruText((settings.passthru || []).join(', '));
     setLineOa(settings.line_oa || '');
+    setAlertEnabled(settings.alerts?.enabled !== false);
+    setAlertVoidRefund(settings.alerts?.void_refund !== false);
+    setAlertDiscountMin(String(settings.alerts?.discount_min ?? 100));
+    setAlertCashShortMin(String(settings.alerts?.cash_short_min ?? 50));
   }, [settings]);
 
   const loadStaff = useCallback(async () => {
@@ -385,9 +401,10 @@ export function SettingsPage({
     try {
       const next: AppSettings = {
         ...draftSettings,
-        // ค่าคอม/ยอดยกมาบันทึกแยก ใช้ค่าล่าสุดเสมอ
+        // ค่าคอม/ยอดยกมา/แจ้งเตือนบันทึกแยก ใช้ค่าล่าสุดเสมอ
         comm: settings.comm,
         books: settings.books,
+        alerts: settings.alerts,
         exp_cats: expCatsText
           .split(',')
           .map((s) => s.trim())
@@ -459,6 +476,36 @@ export function SettingsPage({
       onNotify(friendlyErr(err, 'บันทึกการตั้งค่า LINE ไม่สำเร็จ'), 'error');
     } finally {
       setSavingLine(false);
+    }
+  };
+
+  const handleSaveAlerts = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOwner) return;
+    setSavingAlerts(true);
+    try {
+      const discountMin = Math.max(0, Math.floor(Number(alertDiscountMin) || 0));
+      const cashShortMin = Math.max(0, Math.floor(Number(alertCashShortMin) || 0));
+      const next: AppSettings = {
+        ...settings,
+        alerts: {
+          enabled: alertEnabled,
+          void_refund: alertVoidRefund,
+          discount_min: discountMin,
+          cash_short_min: cashShortMin,
+        },
+      };
+      const res = await api.from('app_settings').upsert(
+        { key: 'main', value: next, updated_by_name: user.name },
+        { onConflict: 'key' },
+      );
+      if (res.error) throw new Error(res.error.message);
+      onSettingsUpdated(next);
+      onNotify('บันทึกการตั้งค่าแจ้งเตือนเจ้าของเรียบร้อย', 'success');
+    } catch (err) {
+      onNotify(friendlyErr(err, 'บันทึกการตั้งค่าแจ้งเตือนไม่สำเร็จ'), 'error');
+    } finally {
+      setSavingAlerts(false);
     }
   };
 
@@ -1017,98 +1064,181 @@ export function SettingsPage({
 
       {/* TAB: LINE */}
       {activeTab === 'line' && isOwner && (
-        <form onSubmit={handleSaveLine} className="saas-card max-w-3xl overflow-hidden">
-          <div className="saas-section-header">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-5 w-5 text-emerald-600" />
-              <h2 className="text-base font-bold text-slate-900">LINE ของร้าน</h2>
-            </div>
-          </div>
-
-          <div className="space-y-3.5 p-5">
-            <div>
-              <label className="saas-label">ชื่อ LINE ร้าน (แสดงบนใบเสร็จ)</label>
-              <input
-                type="text"
-                value={lineOa}
-                onChange={(e) => setLineOa(e.target.value)}
-                placeholder="@siamservice"
-                className="saas-input"
-              />
-            </div>
-
-            <div>
-              <label className="saas-label">
-                กุญแจส่งข้อความ (Channel Access Token){lineStatus?.token ? ` ใส่แล้ว: ${lineStatus.token}` : ''}
-              </label>
-              <input
-                type="password"
-                value={lineToken}
-                onChange={(e) => setLineToken(e.target.value)}
-                placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
-                className="saas-input"
-              />
-            </div>
-
-            <div>
-              <label className="saas-label">
-                ส่งสรุปยอดถึงใคร (LINE User ID หลายคนคั่นด้วย ,)
-              </label>
-              <input
-                type="text"
-                value={lineTo}
-                onChange={(e) => setLineTo(e.target.value)}
-                placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                className="saas-input"
-              />
-            </div>
-
-            <div>
-              <label className="saas-label">
-                กุญแจรับข้อความ (Channel Secret){lineStatus?.secret ? ` ใส่แล้ว: ${lineStatus.secret}` : ''}
-              </label>
-              <input
-                type="password"
-                value={lineSecret}
-                onChange={(e) => setLineSecret(e.target.value)}
-                placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
-                className="saas-input"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="saas-label">เวลาส่งสรุปยอดประจำวัน</label>
-                <input
-                  type="time"
-                  value={lineSchedule.daily}
-                  onChange={(e) =>
-                    setLineSchedule({ ...lineSchedule, daily: e.target.value })
-                  }
-                  className="saas-input tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="saas-label">เวลาส่งเตือนลูกค้าหมดอายุ</label>
-                <input
-                  type="time"
-                  value={lineSchedule.remind}
-                  onChange={(e) =>
-                    setLineSchedule({ ...lineSchedule, remind: e.target.value })
-                  }
-                  className="saas-input tabular-nums"
-                />
+        <div className="max-w-3xl space-y-4">
+          <form onSubmit={handleSaveLine} className="saas-card overflow-hidden">
+            <div className="saas-section-header">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-emerald-600" />
+                <h2 className="text-base font-bold text-slate-900">LINE ของร้าน</h2>
               </div>
             </div>
 
-            <div className="flex justify-end pt-1">
-              <button type="submit" disabled={savingLine} className="saas-btn-primary">
-                <Save className="h-4 w-4" />
-                {savingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า LINE'}
-              </button>
+            <div className="space-y-3.5 p-5">
+              <div>
+                <label className="saas-label">ชื่อ LINE ร้าน (แสดงบนใบเสร็จ)</label>
+                <input
+                  type="text"
+                  value={lineOa}
+                  onChange={(e) => setLineOa(e.target.value)}
+                  placeholder="@siamservice"
+                  className="saas-input"
+                />
+              </div>
+
+              <div>
+                <label className="saas-label">
+                  กุญแจส่งข้อความ (Channel Access Token){lineStatus?.token ? ` ใส่แล้ว: ${lineStatus.token}` : ''}
+                </label>
+                <input
+                  type="password"
+                  value={lineToken}
+                  onChange={(e) => setLineToken(e.target.value)}
+                  placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
+                  className="saas-input"
+                />
+              </div>
+
+              <div>
+                <label className="saas-label">
+                  ส่งสรุปยอดถึงใคร (LINE User ID หลายคนคั่นด้วย ,)
+                </label>
+                <input
+                  type="text"
+                  value={lineTo}
+                  onChange={(e) => setLineTo(e.target.value)}
+                  placeholder="Uxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  className="saas-input"
+                />
+              </div>
+
+              <div>
+                <label className="saas-label">
+                  กุญแจรับข้อความ (Channel Secret){lineStatus?.secret ? ` ใส่แล้ว: ${lineStatus.secret}` : ''}
+                </label>
+                <input
+                  type="password"
+                  value={lineSecret}
+                  onChange={(e) => setLineSecret(e.target.value)}
+                  placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน"
+                  className="saas-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="saas-label">เวลาส่งสรุปยอดประจำวัน</label>
+                  <input
+                    type="time"
+                    value={lineSchedule.daily}
+                    onChange={(e) =>
+                      setLineSchedule({ ...lineSchedule, daily: e.target.value })
+                    }
+                    className="saas-input tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="saas-label">เวลาส่งเตือนลูกค้าหมดอายุ</label>
+                  <input
+                    type="time"
+                    value={lineSchedule.remind}
+                    onChange={(e) =>
+                      setLineSchedule({ ...lineSchedule, remind: e.target.value })
+                    }
+                    className="saas-input tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button type="submit" disabled={savingLine} className="saas-btn-primary">
+                  <Save className="h-4 w-4" />
+                  {savingLine ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า LINE'}
+                </button>
+              </div>
             </div>
-          </div>
-        </form>
+          </form>
+
+          <form onSubmit={handleSaveAlerts} className="saas-card overflow-hidden">
+            <div className="saas-section-header">
+              <div className="flex items-center gap-2">
+                <Bell className="h-5 w-5 text-amber-600" />
+                <h2 className="text-base font-bold text-slate-900">แจ้งเตือนผิดปกติเข้า LINE เจ้าของทันที</h2>
+              </div>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <p className="text-sm text-slate-600">
+                ส่งข้อความแจ้งเตือนไปยัง LINE ผู้รับสรุปยอดด้านบนทันทีเมื่อเกิดรายการที่ควรตรวจสอบ
+              </p>
+
+              <div className="space-y-2">
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={alertEnabled}
+                    onChange={(e) => setAlertEnabled(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                  />
+                  <span>เปิดใช้แจ้งเตือนทันที</span>
+                </label>
+
+                <label
+                  className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 ${
+                    alertEnabled ? '' : 'opacity-60'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={!alertEnabled}
+                    checked={alertVoidRefund}
+                    onChange={(e) => setAlertVoidRefund(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                  />
+                  <span>แจ้งเมื่ออนุมัติยกเลิกบิล / คืนเงิน</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="saas-label">แจ้งเมื่อส่วนลดตั้งแต่ (บาท)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    disabled={!alertEnabled}
+                    value={alertDiscountMin}
+                    onChange={(e) => setAlertDiscountMin(e.target.value)}
+                    placeholder=""
+                    className="saas-input tabular-nums"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">ใส่ 0 หากต้องการปิดการแจ้งเตือนส่วนลด</p>
+                </div>
+
+                <div>
+                  <label className="saas-label">แจ้งเมื่อปิดยอดเงินสดขาดตั้งแต่ (บาท)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    disabled={!alertEnabled}
+                    value={alertCashShortMin}
+                    onChange={(e) => setAlertCashShortMin(e.target.value)}
+                    placeholder=""
+                    className="saas-input tabular-nums"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">ใส่ 0 หากต้องการปิดการแจ้งเตือนเงินสดขาด</p>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button type="submit" disabled={savingAlerts} className="saas-btn-primary min-h-[44px]">
+                  <Save className="h-4 w-4" />
+                  {savingAlerts ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าแจ้งเตือน'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* TAB: BACKUP & CONNECTION */}

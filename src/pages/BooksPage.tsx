@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Landmark, Lock, Printer, Unlock, Wallet } from 'lucide-react';
 import { api, friendlyErr } from '../lib/api.ts';
 import { downloadCsv } from '../lib/csv.ts';
-import { TH_MONTHS_FULL, formatDateThai, formatDateTimeThai, money, toIsoDate } from '../lib/format.ts';
+import { TH_MONTHS_FULL, formatDateThai, formatDateTimeThai, money, round2, toIsoDate } from '../lib/format.ts';
 import { activeStaff } from '../lib/queries.ts';
 import { commLines, commTotals, normRates, type CommBill } from '../lib/commission.ts';
 import {
@@ -91,6 +91,8 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
   const [savingRemit, setSavingRemit] = useState(false);
   const [lockConfirm, setLockConfirm] = useState<'lock' | 'unlock' | null>(null);
   const [savingLock, setSavingLock] = useState(false);
+  const [stmtDrafts, setStmtDrafts] = useState<Record<string, string>>({});
+  const [savingStmt, setSavingStmt] = useState<number | null>(null);
   const [showOweCo, setShowOweCo] = useState(false);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [tick, setTick] = useState(0);
@@ -242,6 +244,46 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
       onNotify(friendlyErr(err, 'บันทึกยอดยกมาไม่สำเร็จ'), 'error');
     } finally {
       setSavingOpen(false);
+    }
+  };
+
+  const saveStmt = async (bId: number, stmtYm: string, rawVal: string) => {
+    const trimmed = rawVal.trim();
+    const bKey = String(bId);
+    const nextStmt: Record<string, Record<string, number>> = { ...(settings.books?.stmt ?? {}) };
+    const branchStmt: Record<string, number> = { ...(nextStmt[bKey] ?? {}) };
+    if (trimmed === '') {
+      delete branchStmt[stmtYm];
+      if (Object.keys(branchStmt).length > 0) nextStmt[bKey] = branchStmt;
+      else delete nextStmt[bKey];
+    } else {
+      const num = Number(trimmed);
+      if (!Number.isFinite(num)) {
+        onNotify('กรุณากรอกยอด Statement เป็นตัวเลข', 'error');
+        return;
+      }
+      branchStmt[stmtYm] = round2(num);
+      nextStmt[bKey] = branchStmt;
+    }
+    setSavingStmt(bId);
+    try {
+      const nextBooks: NonNullable<AppSettings['books']> = { ...(settings.books ?? {}), stmt: nextStmt };
+      const next: AppSettings = { ...settings, books: nextBooks };
+      const res = await api
+        .from('app_settings')
+        .upsert({ key: 'main', value: next, updated_by_name: userName }, { onConflict: 'key' });
+      if (res.error) throw new Error(res.error.message);
+      onSettingsUpdated(next);
+      setStmtDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[`${bId}:${stmtYm}`];
+        return copy;
+      });
+      onNotify(trimmed === '' ? 'ล้างยอด Statement เรียบร้อย' : 'บันทึกยอด Statement เรียบร้อย', 'success');
+    } catch (err) {
+      onNotify(friendlyErr(err, 'บันทึกยอด Statement ไม่สำเร็จ'), 'error');
+    } finally {
+      setSavingStmt(null);
     }
   };
 
@@ -734,27 +776,94 @@ export function BooksPage({ branches, settings, refreshKey, userName, onSettings
               )}
             </div>
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-              {view.bal.map((b) => (
-                <div key={b.b} className="rounded-lg border border-slate-200 p-3">
-                  {multi && <div className="mb-2 text-sm font-bold text-slate-900">{b.name}</div>}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                        <Wallet className="h-4 w-4" /> เงินสดในลิ้นชัก
+              {view.bal.map((b) => {
+                const stmtYm = to.slice(0, 7);
+                const draftKey = `${b.b}:${stmtYm}`;
+                const savedStmt = settings.books?.stmt?.[String(b.b)]?.[stmtYm];
+                const rawDraft =
+                  draftKey in stmtDrafts
+                    ? stmtDrafts[draftKey]
+                    : savedStmt !== undefined
+                      ? String(savedStmt)
+                      : '';
+                const parsedDraft = rawDraft.trim() !== '' ? Number(rawDraft) : null;
+                const activeStmt = parsedDraft !== null && Number.isFinite(parsedDraft) ? parsedDraft : null;
+                const stmtDiff = activeStmt !== null ? round2(activeStmt - b.bank) : null;
+                const stmtMatched = stmtDiff !== null && Math.abs(stmtDiff) < 0.005;
+                return (
+                  <div key={b.b} className="rounded-lg border border-slate-200 p-3">
+                    {multi && <div className="mb-2 text-sm font-bold text-slate-900">{b.name}</div>}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                          <Wallet className="h-4 w-4" /> เงินสดในลิ้นชัก
+                        </div>
+                        <div className={`mt-1 text-lg font-bold tabular-nums ${amtClass(b.cash)}`}>{money(b.cash)}</div>
+                        <div className="text-xs text-slate-500">ยกมา {money(b.openCash)}</div>
                       </div>
-                      <div className={`mt-1 text-lg font-bold tabular-nums ${amtClass(b.cash)}`}>{money(b.cash)}</div>
-                      <div className="text-xs text-slate-500">ยกมา {money(b.openCash)}</div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                          <Landmark className="h-4 w-4" /> บัญชีธนาคารร้าน
+                        </div>
+                        <div className={`mt-1 text-lg font-bold tabular-nums ${amtClass(b.bank)}`}>{money(b.bank)}</div>
+                        <div className="text-xs text-slate-500">ยกมา {money(b.openBank)}</div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                        <Landmark className="h-4 w-4" /> บัญชีธนาคารร้าน
+
+                    <div className="mt-3 border-t border-slate-100 pt-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <label
+                          htmlFor={`bk-stmt-${b.b}`}
+                          className="text-xs font-semibold text-slate-600"
+                        >
+                          เทียบยอด Statement ธนาคารสิ้นเดือน
+                        </label>
+                        {stmtDiff !== null && (
+                          <span
+                            className={`saas-badge tabular-nums ${
+                              stmtMatched ? 'saas-badge-emerald' : 'saas-badge-rose'
+                            }`}
+                          >
+                            {stmtMatched
+                              ? 'ตรงยอดพอดี'
+                              : `ต่างกัน ${stmtDiff > 0 ? '+' : ''}${money(stmtDiff)}`}
+                          </span>
+                        )}
                       </div>
-                      <div className={`mt-1 text-lg font-bold tabular-nums ${amtClass(b.bank)}`}>{money(b.bank)}</div>
-                      <div className="text-xs text-slate-500">ยกมา {money(b.openBank)}</div>
+                      {readOnly ? (
+                        <div className="mt-1.5 text-xs tabular-nums text-slate-600">
+                          {savedStmt !== undefined
+                            ? `ยอด Statement ${money(savedStmt)} บาท`
+                            : 'ยังไม่ได้บันทึกยอด Statement'}
+                        </div>
+                      ) : (
+                        <div className="no-print mt-2 flex flex-wrap items-center gap-2">
+                          <input
+                            id={`bk-stmt-${b.b}`}
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            value={rawDraft}
+                            onChange={(e) =>
+                              setStmtDrafts((prev) => ({ ...prev, [draftKey]: e.target.value }))
+                            }
+                            placeholder=""
+                            className="saas-input min-w-0 flex-1 tabular-nums"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingStmt === b.b}
+                            onClick={() => void saveStmt(b.b, stmtYm, rawDraft)}
+                            className="saas-btn-secondary min-h-[44px] shrink-0 px-3 text-xs"
+                          >
+                            {savingStmt === b.b ? 'กำลังบันทึก...' : 'บันทึก Statement'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             <h3 className="px-4 pb-2 text-sm font-bold text-slate-900">เงินเข้า-ออกเดือนนี้</h3>
             {view.flow.lines.length === 0 ? (
