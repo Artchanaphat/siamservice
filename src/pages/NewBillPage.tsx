@@ -1382,7 +1382,7 @@ export function NewBillPage({
         {/* Left: Form Sections */}
         <div className="min-w-0 space-y-4">
           {/* Card 1: Vehicle & Customer */}
-          <section className="saas-card overflow-hidden">
+          <section className="saas-card">
             <div className="saas-section-header">
               <div className="flex items-center gap-2.5">
                 <span className="saas-step-badge">2</span>
@@ -1595,20 +1595,27 @@ export function NewBillPage({
                   <label className="saas-label">
                     ชื่อลูกค้า <span className="text-rose-500">*</span>
                   </label>
-                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
-                    <select
-                      aria-label="คำนำหน้า"
-                      value={prefix}
-                      onChange={(e) => setPrefix(e.target.value)}
-                      className="saas-select"
-                    >
-                      <option value="คุณ">คุณ</option>
-                      <option value="นาย">นาย</option>
-                      <option value="นาง">นาง</option>
-                      <option value="น.ส.">น.ส.</option>
-                      <option value="หจก.">หจก.</option>
-                      <option value="บจก.">บจก.</option>
-                    </select>
+                  <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="คำนำหน้า">
+                    {(['คุณ', 'นาย', 'นาง', 'น.ส.', 'หจก.', 'บจก.'] as const).map((p) => {
+                      const active = prefix === p;
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setPrefix(p)}
+                          className={`min-h-[44px] rounded-lg border px-3 text-sm font-medium transition-colors ${
+                            active
+                              ? 'border-sky-600 bg-sky-600 text-white'
+                              : 'border-slate-300/90 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <input
                       type="text"
                       value={firstName}
@@ -1629,7 +1636,7 @@ export function NewBillPage({
                       onChange={(e) => setLastName(e.target.value)}
                       aria-label="นามสกุล"
                       placeholder="นามสกุล"
-                      className="saas-input col-span-2 sm:col-span-1"
+                      className="saas-input"
                     />
                   </div>
                 </div>
